@@ -1,0 +1,79 @@
+import { useState } from 'preact/hooks';
+import { html } from './html.js';
+import { useApp } from './context.js';
+import { Mascot } from './Mascot.js';
+import { Sheet, Confirm } from './Sheet.js';
+import { ProfileFields, DegreeFields, SubjectPicker } from './Onboarding.js';
+import { Countdown } from './LearnTab.js';
+import { subjectsForProfile, TRACK_LABEL } from '../content/catalog.js';
+import { currentStreak } from '../logic/streak.js';
+import { exportBackup, importBackup } from '../state/backup.js';
+import * as A from '../state/actions.js';
+
+function EditProfile() {
+  const app = useApp();
+  const [p, setP] = useState(app.state.profile);
+  const set = patch => setP(prev => ({ ...prev, ...patch }));
+  const toggle = id => set({ subjects: p.subjects.includes(id) ? p.subjects.filter(x => x !== id) : [...p.subjects, id] });
+  const save = () => { app.dispatch(A.updateProfile, p); app.closeSheet(); app.toast('Gespeichert'); };
+  return html`<${Sheet} onClose=${app.closeSheet} label="Profil bearbeiten">
+    <h2>Profil bearbeiten</h2>
+    <${ProfileFields} p=${p} set=${set} />
+    <${DegreeFields} p=${p} set=${set} />
+    <div class="field"><label for="f-exam2">Datum deiner Abschlussprüfung</label><input id="f-exam2" type="date" value=${p.examDate} onInput=${e => set({ examDate: e.target.value })} /></div>
+    <p style="font-weight:700;margin-bottom:8px">Fächer</p>
+    <${SubjectPicker} selected=${p.subjects} onToggle=${toggle} />
+    <div class="sheet-actions"><button class="btn primary block" disabled=${!p.name.trim() || !p.degree || !p.track || !p.subjects.length} onClick=${save}>Speichern</button></div>
+  <//>`;
+}
+
+export function ProfileTab() {
+  const app = useApp();
+  const { state, today, store, caps } = app;
+  const p = state.profile;
+  const streak = currentStreak(state.activeDays, today);
+  const subjects = subjectsForProfile(p).filter(s => s.topics.length);
+  const backup = async () => {
+    try {
+      await caps.downloads.save({ filename: 'paukbar-sicherung.json', data: exportBackup(app.getState()) });
+      app.toast('Sicherung gespeichert');
+    } catch { app.toast('Sicherung wurde nicht gespeichert'); }
+  };
+  const restore = async e => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try { app.dispatch(A.replaceState, importBackup(await f.text())); app.toast('Wiederhergestellt'); }
+    catch { app.toast('Das ist keine Paukbar-Sicherung'); }
+  };
+  return html`<div class="page">
+    <div class="profile-top">
+      <div class="avatar"><${Mascot} mood="happy" /></div>
+      <div><h1>${p.name}</h1><p>${[p.school, p.grade ? `Klasse ${p.grade}` : '', p.degree ? `${p.degree === 'abi' ? 'Abi' : 'Fachabi'} ${TRACK_LABEL[p.track] || ''}` : ''].filter(Boolean).join(' · ')}</p>
+        ${state.premium && html`<span class="pill" style="background:var(--marker);color:var(--marker-ink);margin-top:6px">Premium aktiv</span>`}</div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box"><b>${streak}</b><span>Tage Serie</span></div>
+      <div class="stat-box"><b>${state.xp}</b><span>XP</span></div>
+      <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
+    </div>
+    <div class="card"><h2>Countdown</h2><${Countdown} /></div>
+    ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
+      ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
+    </div>`}
+    ${store.mode !== 'db' && html`<div class="card"><h2>Speichern</h2>
+      <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu, damit nichts verloren geht.</p>
+      <div class="sheet-actions" style="margin-top:0">
+        ${caps.downloads && html`<button class="btn line block" onClick=${backup}>Fortschritt sichern</button>`}
+        <label class="btn ghost block">Wiederherstellen<input type="file" accept="application/json,.json" data-restore hidden onChange=${restore} /></label>
+      </div></div>`}
+    <div class="card">
+      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
+      ${state.premium
+        ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`
+        : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`}
+      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${Confirm} title="Fortschritt zurücksetzen?" text="XP, Lernserie und geschaffte Stationen werden gelöscht. Profil und Käufe bleiben." yes="Ja, zurücksetzen" onYes=${() => { app.dispatch(A.resetProgress); app.closeSheet(); app.toast('Zurückgesetzt'); }} onClose=${app.closeSheet} />`)}>Fortschritt zurücksetzen<span></span></button>
+    </div>
+    <p class="disclaimer">Paukbar ist ein Prototyp: Bezahlen, Premium und der Zettel-Markt sind nur simuliert, es fließt kein echtes Geld. Lerninhalte ohne Gewähr.</p>
+  </div>`;
+}

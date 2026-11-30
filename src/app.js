@@ -10,6 +10,7 @@ import { Quiz } from './ui/Quiz.js';
 import { SheetView } from './ui/SheetView.js';
 import { Paywall } from './ui/Paywall.js';
 import { KiTab } from './ui/KiTab.js';
+import { ProfileTab } from './ui/ProfileTab.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -68,7 +69,7 @@ export function App({ store, initialState, caps }) {
     planner: html`<${Placeholder} title="Dein Planer kommt bald" text="Hausaufgaben, Klausuren und Termine eintragen – in ein paar Tagen ist der Planer da." />`,
     market: html`<${Placeholder} title="Der Zettel-Markt kommt bald" text="Hier findest du bald Lernzettel von anderen Schülern und kannst eigene verkaufen." />`,
     ki: html`<${KiTab} />`,
-    profile: html`<${Placeholder} title="Profil" text="Kommt gleich." />`,
+    profile: html`<${ProfileTab} />`,
   }[tab];
   return html`<${AppCtx.Provider} value=${ctx}>
     <div class="app">
