@@ -35,7 +35,8 @@ test('learning path, locked jump, perfect quiz', async () => {
   await page.getByRole('heading', { name: 'Station noch gesperrt' }).waitFor();
   await page.getByRole('button', { name: 'Trotzdem öffnen' }).click();
   await page.getByRole('dialog').getByRole('heading', { name: plain(subject.topics[1].title) }).waitFor();
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.locator('.backdrop').waitFor({ state: 'detached' });
 
   await stations.nth(0).click();
   await page.getByRole('button', { name: 'Quiz starten' }).click();
