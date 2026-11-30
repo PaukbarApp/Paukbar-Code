@@ -4,7 +4,7 @@ import { App } from './app.js';
 import { Mascot } from './ui/Mascot.js';
 import { createStore } from './state/store.js';
 import { getCap } from './ai/capabilities.js';
-import { getTopic } from './content/catalog.js';
+import { getTopic, getSubject } from './content/catalog.js';
 
 function safeLocalStorage() {
   try { const ls = window.localStorage; ls.getItem('paukbar:probe'); return ls; } catch { return null; }
@@ -13,7 +13,7 @@ function safeLocalStorage() {
 async function boot() {
   const root = document.getElementById('app');
   render(html`<div class="loading"><${Mascot} mood="happy" /></div>`, root);
-  if (location.search.includes('test=1')) window.__PAUKBAR_TEST__ = { getTopic, lastTask: null };
+  if (location.search.includes('test=1')) window.__PAUKBAR_TEST__ = { getTopic, getSubject, lastTask: null };
   const [db, user, sample, downloads] = await Promise.all(['db', 'user', 'sample', 'downloads'].map(getCap));
   let userId = null;
   try { userId = (await user?.id()) ?? null; } catch { userId = null; }

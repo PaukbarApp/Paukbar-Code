@@ -4,6 +4,7 @@ export const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
 const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 const inline = s => s
   .replace(/\$/g, '')
+  .replace(/(\d) (?=(%|€|‰|GE|ME|Mrd|Mio|Tsd)\b|%|€|‰)/g, '$1\u00a0')
   .replace(/([A-Za-z)\]])\^\{?(\d+)\}?/g, (_, b, d) => b + [...d].map(c => SUP[c]).join(''))
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');

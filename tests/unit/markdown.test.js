@@ -29,3 +29,6 @@ test('line breaks inside a paragraph', () => {
 test('escapeHtml covers quotes', () => {
   assert.equal(escapeHtml(`<a href="x">'`), '&lt;a href=&quot;x&quot;&gt;&#39;');
 });
+test('numbers stay on one line with their unit', () => {
+  assert.ok(renderMarkdown('von 4 % auf 5 € und 3 ME').includes('4 % auf 5 € und 3 ME'));
+});

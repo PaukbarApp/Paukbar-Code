@@ -6,6 +6,7 @@ import { TabBar } from './ui/TabBar.js';
 import { Onboarding } from './ui/Onboarding.js';
 import { LearnTab } from './ui/LearnTab.js';
 import { Placeholder } from './ui/Placeholder.js';
+import { Quiz } from './ui/Quiz.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -15,6 +16,7 @@ export function App({ store, initialState, caps }) {
   const [overlay, setOverlay] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
+  const [kiCtx, setKiCtx] = useState(null);
   const ref = useRef(state);
   const today = todayKey();
 
@@ -35,7 +37,7 @@ export function App({ store, initialState, caps }) {
       return next;
     };
     let toastTimer;
-    return {
+    const a = {
       dispatch,
       getState: () => ref.current,
       goTab: id => { setOverlay(null); setSheet(null); setTab(id); scrollTo(0, 0); },
@@ -45,9 +47,13 @@ export function App({ store, initialState, caps }) {
       closeOverlay: () => setOverlay(null),
       toast: msg => { clearTimeout(toastTimer); setToastMsg(msg); toastTimer = setTimeout(() => setToastMsg(null), 2600); },
     };
+    a.startQuiz = topicId => { const key = `${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Quiz} topicId=${topicId} key=${key} />` }); };
+    a.openZettel = topicId => a.toast('Lernzettel kommen gleich');
+    a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
+    return a;
   }, [store]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay };
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;

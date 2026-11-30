@@ -1,5 +1,5 @@
 // Betriebs- und Volkswirtschaft – LG 12-4 „Ergebnisse wirtschaftspolitischer Entscheidungsprozesse nationaler und internationaler Akteure beurteilen“
-// Lerninhalte für die Klausur: Schaubilder, Wirtschaftskreislauf, BIP, Preisbildung.
+// Lerninhalte für die Klausur: Schaubilder, Wirtschaftskreislauf, BIP, Preisbildung, Karikaturen.
 
 export const TOPICS = [
   {
@@ -402,6 +402,108 @@ export const TOPICS = [
         ],
         answer: 2,
         explain: 'Der hohe Preis lenkt die Produktionsfaktoren Arbeit und Kapital in den Bereich, in dem sie dringend gebraucht werden und hohe Gewinne versprechen. Die Wertaufbewahrung ist eine Funktion des Geldes, nicht des Preises.',
+      },
+    ],
+  },
+  {
+    id: 'bv-karikatur',
+    title: 'Karikaturen analysieren',
+    short: 'Wie du eine Karikatur zu einem wirtschaftspolitischen Thema in drei Schritten beschreibst, deutest und beurteilst.',
+    sheet: {
+      overview: {
+        text: 'Eine Karikatur ist eine zugespitzte, oft ironische Zeichnung, mit der jemand einen Missstand kommentiert und kritisiert – sie zeigt also immer nur eine Sichtweise. In der Klausur gehst du in drei Schritten vor: Beschreiben (AFB I), Deuten (AFB II) und Beurteilen bzw. Stellung nehmen (AFB III). Erst wenn du genau beschrieben hast, deutest du.',
+        merksatz: 'Sehen – Verstehen – Urteilen: erst beschreiben, was gezeichnet ist, dann deuten, was gemeint ist, zuletzt bewerten, ob die Kritik berechtigt ist.',
+      },
+      mustKnow: [
+        '**Was ist eine Karikatur?** Eine bewusst übertriebene, oft ironische Zeichnung zu einem politischen, wirtschaftlichen, gesellschaftlichen oder geschichtlichen Problem. Der Zeichner will nicht neutral informieren, sondern Stellung beziehen und Kritik üben – die Darstellung ist daher einseitig.',
+        '**Schritt 1 – Beschreiben (AFB I):** Einleitung mit Titel bzw. Bildunterschrift, Zeichner (falls angegeben), Quelle, Erscheinungsjahr und Thema. Danach die Bildelemente sachlich und geordnet wiedergeben: Personen und Figuren, Gegenstände, Handlung, Text in Sprechblasen, Vorder- und Hintergrund – noch ohne Deutung.',
+        '**Gestaltungs- und Stilmittel erkennen:** Übertreibung und Verzerrung (z. B. riesiger Geldsack, winzige Figur), Metapher (z. B. sinkendes Schiff für eine Wirtschaft in der Krise), Personifikation (z. B. die Inflation als gefräßiges Monster), Symbole (z. B. €-Zeichen, Schere für die Kluft zwischen Arm und Reich), Redewendungen (z. B. „den Gürtel enger schnallen“), Farben und Größenverhältnisse.',
+        '**Schritt 2 – Deuten (AFB II):** Jedes wichtige Bildelement entschlüsseln (Wofür steht es?), die Karikatur in den wirtschaftspolitischen Zusammenhang einordnen und die Kernaussage herausarbeiten: Was wird kritisiert? Welche Position vertritt der Zeichner? An wen richtet sich die Karikatur und was will sie bewirken?',
+        '**Schritt 3 – Beurteilen bzw. Stellung nehmen (AFB III):** Prüfen, ob die Kritik sachlich berechtigt ist, was die Karikatur ausblendet (Einseitigkeit) und ob Bild und Text überzeugend zusammenwirken. Dann ein eigenes, mit Fachwissen begründetes Urteil formulieren – Zustimmung, teilweise Zustimmung oder Ablehnung.',
+        '**Operatoren:** „beschreiben“ = sachlich wiedergeben, was zu sehen ist; „analysieren“, „deuten“, „herausarbeiten“ = Bedeutung und Aussage erschließen; „beurteilen“, „Stellung nehmen“, „diskutieren“ = eigenes, mit Argumenten begründetes Urteil. Schreibe im Präsens und mit Fachbegriffen.',
+        '**Fachwissen einbauen:** Die Deutung gelingt nur mit Hintergrundwissen, z. B. zu Staatseinnahmen und -ausgaben, Staatsverschuldung, BIP und Wachstum oder Preisbildung (Höchstpreise, Subventionen). Ohne Fachbegriffe bleibt die Deutung oberflächlich.',
+        '**Formulierungshilfen:** „Die Karikatur mit dem Titel … aus … (Jahr) thematisiert …“ – „Im Vordergrund ist … zu sehen, im Hintergrund …“ – „… steht symbolisch für …“ – „Der Zeichner kritisiert, dass …“ – „Die Karikatur spielt auf … an.“ – „Ich stimme der Aussage teilweise zu, weil …; allerdings …“',
+      ],
+      example: {
+        task: 'Analysiere die folgende (erfundene) Karikatur aus einer Tageszeitung von 2025 mit dem Titel „Wachstum um jeden Preis?“: Im Vordergrund steht ein übergewichtiger Mann im Anzug mit der Aufschrift „BIP“ auf einem Siegerpodest und hält stolz einen riesigen Pokal mit der Aufschrift „+2 %“ hoch. Seine Sprechblase: „Uns geht es so gut wie nie!“ Im Hintergrund rauchen Fabrikschornsteine, ein Wald ist abgeholzt und eine lange Schlange erschöpfter Menschen wartet an einer Essensausgabe. Am Bildrand hustet eine kleine Figur, deren Kopf eine Erdkugel ist.',
+        steps: [
+          '**Beschreiben:** Die Karikatur mit dem Titel „Wachstum um jeden Preis?“ aus einer Tageszeitung von 2025 thematisiert das Wirtschaftswachstum. Im Vordergrund steht ein beleibter Mann mit der Aufschrift „BIP“ auf einem Siegerpodest und hält einen Pokal mit „+2 %“ hoch. Im Hintergrund sind rauchende Schornsteine, ein abgeholzter Wald und eine Warteschlange an einer Essensausgabe zu sehen; am Rand hustet eine kleine Erdfigur.',
+          '**Stilmittel benennen:** Personifikation (das BIP als selbstzufriedener, übergewichtiger Mann), Übertreibung (riesiger Pokal, winzige Erdfigur), Symbole (Pokal = Erfolg, Schornsteine = Umweltbelastung, Essensausgabe = Armut) und Ironie in der Sprechblase.',
+          '**Deuten:** Der Zeichner kritisiert, dass Politik und Medien ein steigendes BIP als Erfolg feiern, obwohl Umweltschäden und Armut darin nicht sichtbar werden. Die hustende Erdfigur zeigt, dass Wachstum auf Kosten der Natur gehen kann; die Warteschlange zeigt, dass nicht alle vom Wachstum profitieren. Die Karikatur richtet sich an Politik und Öffentlichkeit und fordert ein umfassenderes Wohlstandsmaß.',
+          '**Beurteilen:** Die Kritik ist teilweise berechtigt: Das BIP erfasst weder Umweltschäden noch Verteilung oder Lebensqualität. Einseitig ist aber, dass Wachstum nur negativ erscheint – es sichert auch Arbeitsplätze, erhöht die Steuereinnahmen und erleichtert die Finanzierung der sozialen Sicherung.',
+        ],
+        result: 'Kernaussage: Ein steigendes BIP bedeutet nicht automatisch mehr Wohlstand, weil Umweltkosten und ungleiche Verteilung unsichtbar bleiben. Begründetes Fazit: Das BIP sollte durch weitere Indikatoren (z. B. Human Development Index, Nationaler Wohlfahrtsindex) ergänzt, aber nicht abgeschafft werden.',
+      },
+      traps: [
+        'Beschreibung und Deutung vermischen („Der Mann ist die gierige Wirtschaft …“) – im ersten Schritt sagst du nur, was zu sehen ist.',
+        'Die Einleitung vergessen: Titel, Quelle, Erscheinungsjahr, Zeichner (falls bekannt) und Thema gehören an den Anfang.',
+        'Bildelemente nur aufzählen, aber nicht entschlüsseln – jedes wichtige Element braucht eine Deutung (Wofür steht es?).',
+        'Die Karikatur für eine neutrale Tatsachendarstellung halten: Sie ist bewusst übertrieben und einseitig; das sprichst du im Urteil an.',
+        'Ein Urteil ohne Begründung („Ich finde die Karikatur gut.“) – du argumentierst mit Fachwissen und wägst Gegenargumente ab.',
+      ],
+      checklist: [
+        'Kann ich die drei Schritte Beschreiben – Deuten – Beurteilen den Anforderungsbereichen I bis III zuordnen?',
+        'Kann ich eine Einleitung mit Titel, Quelle, Jahr, Zeichner und Thema formulieren?',
+        'Kann ich Stilmittel wie Übertreibung, Metapher, Personifikation und Symbol erkennen und benennen?',
+        'Kann ich die Kernaussage und die Position des Zeichners in einem Satz formulieren?',
+        'Kann ich ein begründetes, abwägendes Urteil mit Fachbegriffen schreiben?',
+      ],
+    },
+    quiz: [
+      {
+        type: 'mc',
+        q: 'Zu welchem Schritt der Karikaturanalyse gehört der Satz: „Im Vordergrund steht ein Mann im Anzug, der einen leeren Geldbeutel umdreht.“?',
+        options: ['Deuten', 'Beurteilen', 'Stellung nehmen', 'Beschreiben'],
+        answer: 3,
+        explain: 'Der Satz gibt nur sachlich wieder, was zu sehen ist, ohne zu erklären, wofür Mann oder Geldbeutel stehen. Das ist Beschreiben (AFB I); Deuten und Beurteilen bauen darauf auf.',
+      },
+      {
+        type: 'tf',
+        q: 'Eine Karikatur stellt ein Thema ausgewogen dar und berücksichtigt alle Sichtweisen.',
+        answer: false,
+        explain: 'Karikaturen kommentieren und kritisieren bewusst aus einer Sicht und übertreiben dabei. Deshalb prüfst du im Urteil, was die Karikatur ausblendet.',
+      },
+      {
+        type: 'order',
+        q: 'Bring die Arbeitsschritte der Karikaturanalyse in die richtige Reihenfolge.',
+        items: [
+          'Einleitung: Titel, Quelle, Jahr, Zeichner und Thema nennen',
+          'Personen, Gegenstände, Handlung und Text sachlich beschreiben',
+          'Bildelemente und Stilmittel entschlüsseln und in den Zusammenhang einordnen',
+          'Kernaussage und Position des Zeichners herausarbeiten',
+          'Eigenes, begründetes Urteil formulieren',
+        ],
+        explain: 'Die Analyse führt vom Sichtbaren zum Gemeinten und erst am Ende zur eigenen Meinung: Beschreiben (AFB I), Deuten (AFB II), Beurteilen (AFB III).',
+      },
+      {
+        type: 'mc',
+        q: 'In einer Karikatur schleppt eine junge Frau mit der Aufschrift „nächste Generation“ einen riesigen Felsbrocken mit der Aufschrift „Staatsschulden“, während oben auf dem Felsen Politiker feiern. Welches Stilmittel steht im Mittelpunkt?',
+        options: [
+          'Metapher: Die Schulden werden als schwere Last gezeigt, die künftige Generationen tragen müssen.',
+          'Personifikation: Die Schulden treten als handelnde Person auf.',
+          'Redewendung: Die Szene setzt ein bekanntes Sprichwort wörtlich ins Bild.',
+          'Farbsymbolik: Die Schulden werden durch die Farbe Rot hervorgehoben.',
+        ],
+        answer: 0,
+        explain: 'Der Felsbrocken ist ein Bild (Metapher) für die Last der Staatsverschuldung: Zinsen und Tilgung belasten spätere Generationen, während heute ausgegeben wird. Die Schulden sind keine Person, und weder Sprichwort noch Farben werden erwähnt.',
+      },
+      {
+        type: 'tf',
+        q: 'Beim Deuten ordnest du die Karikatur in den wirtschaftspolitischen Zusammenhang ein und arbeitest heraus, was der Zeichner kritisiert.',
+        answer: true,
+        explain: 'Das ist der Kern der Deutung (AFB II): Bildelemente entschlüsseln, mit Fachwissen in den Zusammenhang stellen und die Kritik bzw. Position des Zeichners benennen.',
+      },
+      {
+        type: 'mc',
+        q: 'Welche Formulierung gehört in den Schritt „Beurteilen bzw. Stellung nehmen“?',
+        options: [
+          '„Im Hintergrund sind drei rauchende Fabriken zu sehen.“',
+          '„Der Pokal symbolisiert den wirtschaftlichen Erfolg.“',
+          '„Die Kritik ist berechtigt, weil das BIP Umweltschäden nicht abzieht; allerdings blendet die Karikatur aus, dass Wachstum Arbeitsplätze sichert.“',
+          '„Die Karikatur erschien 2025 in einer Tageszeitung.“',
+        ],
+        answer: 2,
+        explain: 'Ein Urteil wägt mit Fachwissen ab und begründet die eigene Position. Die anderen Sätze beschreiben (Fabriken, Erscheinungsjahr) oder deuten (Pokal als Symbol).',
       },
     ],
   },
