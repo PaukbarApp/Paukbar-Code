@@ -9,6 +9,7 @@ import { Placeholder } from './ui/Placeholder.js';
 import { Quiz } from './ui/Quiz.js';
 import { SheetView } from './ui/SheetView.js';
 import { Paywall } from './ui/Paywall.js';
+import { KiTab } from './ui/KiTab.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -19,6 +20,7 @@ export function App({ store, initialState, caps }) {
   const [sheet, setSheet] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [kiCtx, setKiCtx] = useState(null);
+  const [chat, setChat] = useState([]);
   const ref = useRef(state);
   const today = todayKey();
 
@@ -56,7 +58,7 @@ export function App({ store, initialState, caps }) {
     return a;
   }, [store]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx };
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
@@ -65,7 +67,7 @@ export function App({ store, initialState, caps }) {
     learn: html`<${LearnTab} />`,
     planner: html`<${Placeholder} title="Dein Planer kommt bald" text="Hausaufgaben, Klausuren und Termine eintragen – in ein paar Tagen ist der Planer da." />`,
     market: html`<${Placeholder} title="Der Zettel-Markt kommt bald" text="Hier findest du bald Lernzettel von anderen Schülern und kannst eigene verkaufen." />`,
-    ki: html`<${Placeholder} title="KI-Hilfe" text="Kommt gleich." />`,
+    ki: html`<${KiTab} />`,
     profile: html`<${Placeholder} title="Profil" text="Kommt gleich." />`,
   }[tab];
   return html`<${AppCtx.Provider} value=${ctx}>
