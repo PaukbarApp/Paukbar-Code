@@ -21,7 +21,7 @@ const fakeRuntime = () => {
   window.claude = { use: async n => (n === 'sample' ? sample : null) };
 };
 
-test('KI chat streams, counts quota, handles errors and paywall', async () => {
+test('KI chat streams, escapes html, handles errors, has no daily limit', async () => {
   const page = await newPhone(browser);
   await page.addInitScript(fakeRuntime);
   await page.goto(server.url);
@@ -31,23 +31,19 @@ test('KI chat streams, counts quota, handles errors and paywall', async () => {
   await page.locator('.msg.ai strong', { hasText: 'Schritt 1:' }).waitFor();
   assert.equal(await page.evaluate(() => window.__xss), undefined);
   assert.ok(await page.locator('.msg.ai', { hasText: '<img' }).count() === 1);
-  await page.getByText('4 von 5 Fragen heute übrig').waitFor();
   assert.ok(await page.getByRole('button', { name: 'Foto hinzufügen' }).isVisible());
 
   await page.evaluate(() => { window.__failNext = 'rate_limited'; });
   await page.getByLabel('Deine Frage').fill('Was ist das BIP?');
   await page.getByRole('button', { name: 'Senden' }).click();
   await page.locator('.msg.err').waitFor();
-  await page.getByText('4 von 5 Fragen heute übrig').waitFor();
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.getByLabel('Deine Frage').fill('Frage ' + i);
     await page.getByRole('button', { name: 'Senden' }).click();
-    await page.getByText(`${3 - i} von 5 Fragen heute übrig`).waitFor();
+    await page.locator('.msg.ai').nth(i + 2).locator('strong').waitFor();
   }
-  await page.getByLabel('Deine Frage').fill('noch eine');
-  await page.getByRole('button', { name: 'Senden' }).click();
-  await page.getByRole('dialog', { name: 'Paukbar Premium' }).waitFor();
+  assert.equal(await page.getByRole('dialog', { name: 'Paukbar Premium' }).count(), 0);
   await page.context().close();
 });
 
@@ -69,13 +65,14 @@ test('KI fragen from a station carries the topic as context', async () => {
   await page.context().close();
 });
 
-test('without Claude runtime the KI tab explains and the app keeps working', async () => {
+test('without Claude runtime the KI tab and KI buttons are hidden', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
-  await page.getByRole('tab', { name: 'KI' }).click();
-  await page.getByText('KI ist in dieser Ansicht nicht verfügbar').waitFor();
-  await page.getByRole('tab', { name: 'Lernen' }).click();
-  await page.locator('.station').first().waitFor();
+  assert.equal(await page.getByRole('tab').count(), 4);
+  assert.equal(await page.getByRole('tab', { name: 'KI' }).count(), 0);
+  await page.locator('.station').first().click();
+  await page.getByRole('button', { name: 'Quiz starten' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /KI zu diesem Thema/ }).count(), 0);
   await page.context().close();
 });

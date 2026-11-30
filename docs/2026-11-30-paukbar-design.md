@@ -274,3 +274,11 @@ Framework (z. B. ohne Build-Schritt mit Bibliotheken vom CDN) und Aufteilung in 
 ## 17. Für einen echten Start später (nicht Teil dieses Prototyps)
 
 Konten mit Elternzustimmung unter 16 · Schule und Klasse sind personenbezogene Daten Minderjähriger (Datenschutz) · Push-Erinnerungen für Hausaufgaben · Teilen von Hausaufgaben in der Klasse · Bezahlung über Apple/Google (15–30 % Gebühr) · Verkäufer unter 18: Elternzustimmung, Auszahlung, Steuern · Prüfung hochgeladener Zettel (Urheberrecht, Qualität) · Markenprüfung „Paukbar“ · Inhalte je Bundesland · native App.
+
+## 18. Änderungen vom 30.11. (abends, vom Auftraggeber)
+
+- **KI optional:** Der KI-Tab erscheint nur, wo `sample` verfügbar ist; sonst 4 Tabs. Station-Sheet zeigt „KI fragen“ nur dann.
+- **Alles gratis (vorerst nur für die eigene Schule):** Premium-Sperre aus – alle Lernzettel frei, kein KI-Tageslimit. Premium-Code bleibt für später im Hintergrund (Schalter `PREMIUM_ENABLED = false`).
+- **Grafische Lernzettel zum Herunterladen:** pro Thema eine gestaltete A4-Seite (PNG, 1240 × 1754 px) mit Kopfband, Merksatz, Kernwissen, Beispiel, Prüfungsfallen, Checkliste; Download über Capability `downloads`, außerhalb von Claude über einen normalen Download-Link.
+- **Feedback & Unterstützung im Profil:** Formular „Fehler melden / Idee“ (gespeichert in `db` wo möglich, sonst E-Mail/Kopieren an den Kontakt des Auftraggebers) und Karte „Paukbar unterstützen (1–2 €, freiwillig)“ mit Link des Auftraggebers. Kontakt und Zahlungslink liefert der Auftraggeber; ohne sie bleiben die Knöpfe ausgeblendet.
+- Reihenfolge: 1) KI optional + gratis, 2) Mathe + Klausur-Training (Klausur 7.12.), 3) grafische Lernzettel, 4) Feedback & Unterstützung.

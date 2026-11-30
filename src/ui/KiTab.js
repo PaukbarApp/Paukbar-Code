@@ -5,7 +5,8 @@ import { Mascot } from './Mascot.js';
 import { IconSend, IconCamera, IconStop, IconX } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
-import { buildTurns, ask, kiRemaining, KI_FREE_PER_DAY } from '../ai/tutor.js';
+import { buildTurns, ask, kiAllowance, KI_FREE_PER_DAY } from '../ai/tutor.js';
+import { PREMIUM_ENABLED } from '../config.js';
 import { downscaleImage, dataUrlToBlob } from '../logic/image.js';
 import * as A from '../state/actions.js';
 
@@ -28,7 +29,7 @@ export function KiTab() {
   const inputRef = useRef(null);
   const endRef = useRef(null);
   const topic = kiCtx?.topicId ? getTopic(kiCtx.topicId)?.topic : null;
-  const remaining = kiRemaining(state, today);
+  const remaining = kiAllowance(state, today, PREMIUM_ENABLED);
 
   useEffect(() => { sample?.limits?.().then(l => setCanPhoto(!!l?.images)).catch(() => setCanPhoto(false)); }, [sample]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [chat.length, busy]);
@@ -42,7 +43,7 @@ export function KiTab() {
   const send = async text => {
     const q = (text ?? input).trim();
     if ((!q && !photo) || busy) return;
-    if (remaining <= 0) return app.openPaywall('ki');
+    if (remaining <= 0) return PREMIUM_ENABLED ? app.openPaywall('ki') : undefined;
     const userMsg = { role: 'user', text: q || 'Schau dir bitte mein Foto an.', img: photo };
     const history = [...chat.filter(m => !m.err), userMsg];
     setChat([...chat, userMsg, { role: 'assistant', text: '', pending: true }]);
@@ -93,7 +94,7 @@ export function KiTab() {
           ? html`<button class="send" aria-label="Stopp" onClick=${() => busy.abort()}><${IconStop} /></button>`
           : html`<button class="send" aria-label="Senden" disabled=${!input.trim() && !photo} onClick=${() => send()}><${IconSend} /></button>`}
       </div>
-      <div class="quota">${state.premium ? 'Premium: unbegrenzt viele Fragen' : `${Math.max(0, remaining)} von ${KI_FREE_PER_DAY} Fragen heute übrig`}</div>
+      ${PREMIUM_ENABLED && html`<div class="quota">${state.premium ? 'Premium: unbegrenzt viele Fragen' : `${remaining} von ${KI_FREE_PER_DAY} Fragen heute übrig`}</div>`}
     </div>
   </div>`;
 }

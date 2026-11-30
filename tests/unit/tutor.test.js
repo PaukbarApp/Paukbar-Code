@@ -66,3 +66,10 @@ test('failed ask does not consume quota', async () => {
   const r2 = await askAndCount(s, T, good, [{ role: 'user', content: 'x' }]);
   assert.equal(r2.state.ki.count, 1);
 });
+test('no daily limit while premium is switched off', async () => {
+  const { kiAllowance } = await import('../../src/ai/tutor.js');
+  let s = defaultState();
+  for (let i = 0; i < 9; i++) s = consumeKi(s, T);
+  assert.equal(kiAllowance(s, T, false), Infinity);
+  assert.equal(kiAllowance(s, T, true), 0);
+});

@@ -24,9 +24,7 @@ test('profile shows data, edits persist, reset and restore work', async () => {
   await page.getByRole('tab', { name: 'Profil' }).click();
   assert.match(await page.locator('.profile-top').innerText(), /BBS Neu/);
 
-  await page.getByRole('button', { name: 'Premium holen' }).click();
-  await page.getByRole('button', { name: 'Premium holen (Test)' }).click();
-  await page.getByText('Premium aktiv').waitFor();
+  assert.equal(await page.getByRole('button', { name: /Premium/ }).count(), 0);
 
   const backup = JSON.stringify({ app: 'paukbar', v: 1, exportedAt: 'x', state: { ...(await page.evaluate(() => JSON.parse(localStorage.getItem('paukbar:v1')))), xp: 555 } });
   const file = '/tmp/claude-0/-home-user/85c10ac0-f13e-5a2f-8e28-ef2380e0dca1/scratchpad/backup-test.json';

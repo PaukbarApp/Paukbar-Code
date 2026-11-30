@@ -9,6 +9,7 @@ import { subjectsForProfile, TRACK_LABEL } from '../content/catalog.js';
 import { currentStreak } from '../logic/streak.js';
 import { exportBackup, importBackup } from '../state/backup.js';
 import * as A from '../state/actions.js';
+import { PREMIUM_ENABLED } from '../config.js';
 
 function EditProfile() {
   const app = useApp();
@@ -50,7 +51,7 @@ export function ProfileTab() {
     <div class="profile-top">
       <div class="avatar"><${Mascot} mood="happy" /></div>
       <div><h1>${p.name}</h1><p>${[p.school, p.grade ? `Klasse ${p.grade}` : '', p.degree ? `${p.degree === 'abi' ? 'Abi' : 'Fachabi'} ${TRACK_LABEL[p.track] || ''}` : ''].filter(Boolean).join(' · ')}</p>
-        ${state.premium && html`<span class="pill" style="background:var(--marker);color:var(--marker-ink);margin-top:6px">Premium aktiv</span>`}</div>
+        ${PREMIUM_ENABLED && state.premium && html`<span class="pill" style="background:var(--marker);color:var(--marker-ink);margin-top:6px">Premium aktiv</span>`}</div>
     </div>
     <div class="stat-grid">
       <div class="stat-box"><b>${streak}</b><span>Tage Serie</span></div>
@@ -69,11 +70,11 @@ export function ProfileTab() {
       </div></div>`}
     <div class="card">
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
-      ${state.premium
+      ${PREMIUM_ENABLED && (state.premium
         ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`
-        : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`}
+        : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`)}
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${Confirm} title="Fortschritt zurücksetzen?" text="XP, Lernserie und geschaffte Stationen werden gelöscht. Profil und Käufe bleiben." yes="Ja, zurücksetzen" onYes=${() => { app.dispatch(A.resetProgress); app.closeSheet(); app.toast('Zurückgesetzt'); }} onClose=${app.closeSheet} />`)}>Fortschritt zurücksetzen<span></span></button>
     </div>
-    <p class="disclaimer">Paukbar ist ein Prototyp: Bezahlen, Premium und der Zettel-Markt sind nur simuliert, es fließt kein echtes Geld. Lerninhalte ohne Gewähr.</p>
+    <p class="disclaimer">Paukbar ist ein Prototyp und gratis. Lerninhalte ohne Gewähr.</p>
   </div>`;
 }

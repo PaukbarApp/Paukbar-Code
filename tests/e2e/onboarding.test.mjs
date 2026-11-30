@@ -14,7 +14,7 @@ test('onboarding leads to the Lernen tab and persists', async () => {
   await finishOnboarding(page);
   await page.getByRole('heading', { name: /Hallo Alex/ }).waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Lernen' }).getAttribute('aria-selected'), 'true');
-  for (const t of ['Planer', 'Zettel', 'KI', 'Profil']) assert.equal(await page.getByRole('tab', { name: t }).count(), 1);
+  for (const t of ['Planer', 'Zettel', 'Profil']) assert.equal(await page.getByRole('tab', { name: t }).count(), 1);
   assert.match(await page.locator('.stats').innerText(), /0[\s\S]*0/);
   assert.match(await page.locator('.countdown').innerText(), /Fachabi in \d+ Tagen/);
   const chips = await page.locator('.subject-chip').allInnerTexts();

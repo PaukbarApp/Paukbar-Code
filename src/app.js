@@ -76,7 +76,7 @@ export function App({ store, initialState, caps }) {
       <${Header} />
       <main>${page}</main>
     </div>
-    <${TabBar} tab=${tab} onTab=${api.goTab} />
+    <${TabBar} tab=${tab} onTab=${api.goTab} hasKi=${!!caps.sample} />
     ${overlay?.render?.()}
     ${sheet?.()}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}

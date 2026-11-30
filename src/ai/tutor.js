@@ -2,6 +2,7 @@ import { consumeKi } from '../state/actions.js';
 
 export const KI_FREE_PER_DAY = 5;
 export const kiRemaining = (state, today) => (state.premium ? Infinity : KI_FREE_PER_DAY - (state.ki.day === today ? state.ki.count : 0));
+export const kiAllowance = (state, today, premiumEnabled) => (premiumEnabled ? Math.max(0, kiRemaining(state, today)) : Infinity);
 
 const DEGREE = { fachabi: 'Fachabi (Fachhochschulreife)', abi: 'Abitur' };
 const TRACK = { wirtschaft: 'Wirtschaft', technik: 'Technik', soziales: 'Soziales', allgemein: 'allgemeines Gymnasium' };

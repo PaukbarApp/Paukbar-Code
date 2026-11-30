@@ -5,6 +5,7 @@ import { IconBack, IconBookmark, IconPlay, IconLock } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
 import * as A from '../state/actions.js';
+import { PREMIUM_ENABLED } from '../config.js';
 
 export const officialId = topicId => `off-${topicId}`;
 
@@ -27,7 +28,7 @@ export function SheetView({ topicId }) {
   const app = useApp();
   const { subject, topic } = getTopic(topicId);
   const sh = topic.sheet;
-  const premium = app.state.premium;
+  const premium = !PREMIUM_ENABLED || app.state.premium;
   const saved = app.state.saved.includes(officialId(topicId));
   return html`<div class="overlay" role="dialog" aria-label=${`Lernzettel: ${plain(topic.title)}`}><div class="overlay-inner">
     <div class="ov-head">

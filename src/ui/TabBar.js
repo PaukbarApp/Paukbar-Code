@@ -9,10 +9,10 @@ export const TABS = [
   { id: 'profile', label: 'Profil', Icon: IconUser },
 ];
 
-export function TabBar({ tab, onTab }) {
+export function TabBar({ tab, onTab, hasKi }) {
   return html`<nav class="tabbar" aria-label="Hauptnavigation">
     <div class="tabbar-inner" role="tablist">
-      ${TABS.map(({ id, label, Icon }) => html`<button class="tab" role="tab" aria-selected=${tab === id ? 'true' : 'false'} onClick=${() => onTab(id)}>
+      ${TABS.filter(t => hasKi || t.id !== 'ki').map(({ id, label, Icon }) => html`<button class="tab" role="tab" aria-selected=${tab === id ? 'true' : 'false'} onClick=${() => onTab(id)}>
         <span class="tab-ico"><${Icon} /></span>${label}
       </button>`)}
     </div>

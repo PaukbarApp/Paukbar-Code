@@ -4,6 +4,7 @@ import { useApp } from './context.js';
 import { IconPlay, IconBook, IconSpark } from './icons.js';
 import { getTopic } from '../content/catalog.js';
 import { plain } from './Rich.js';
+import { PREMIUM_ENABLED } from '../config.js';
 
 export function StationSheet({ topicId }) {
   const app = useApp();
@@ -15,8 +16,8 @@ export function StationSheet({ topicId }) {
     <p class="sub">${plain(topic.short)}</p>
     <div class="sheet-actions">
       <button class="btn primary block" onClick=${() => app.startQuiz(topicId)}><${IconPlay} />Quiz starten</button>
-      <button class="btn line block" onClick=${() => app.openZettel(topicId)}><${IconBook} />Lernzettel lesen${app.state.premium ? '' : ' (Vorschau)'}</button>
-      <button class="btn ghost block" onClick=${() => app.openKi({ topicId })}><${IconSpark} />KI zu diesem Thema fragen</button>
+      <button class="btn line block" onClick=${() => app.openZettel(topicId)}><${IconBook} />Lernzettel lesen${PREMIUM_ENABLED && !app.state.premium ? ' (Vorschau)' : ''}</button>
+      ${app.caps.sample && html`<button class="btn ghost block" onClick=${() => app.openKi({ topicId })}><${IconSpark} />KI zu diesem Thema fragen</button>`}
     </div>
   <//>`;
 }
