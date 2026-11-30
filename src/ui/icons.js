@@ -1,0 +1,22 @@
+import { html } from './html.js';
+
+const I = d => (p = {}) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ...${p}>${d}</svg>`;
+export const IconPath = I(html`<path d="M6 20c0-4 12-3 12-8S6 8 6 4"/><circle cx="6" cy="4" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="20" r="2"/>`);
+export const IconCalendar = I(html`<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>`);
+export const IconSheets = I(html`<path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>`);
+export const IconSpark = I(html`<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>`);
+export const IconUser = I(html`<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>`);
+export const IconFlame = I(html`<path d="M12 22c4 0 7-2.8 7-7 0-4-3-6.5-4-10-2 2-3 3.5-3 6-1.5-1-2-2.5-2-4C7 9 5 11.5 5 15c0 4.2 3 7 7 7z" fill="currentColor" stroke="none"/>`);
+export const IconStar = I(html`<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.2 6.6L12 17.3l-5.8 3.2 1.2-6.6L2.5 9.3l6.6-.8z" fill="currentColor" stroke="none"/>`);
+export const IconLock = I(html`<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`);
+export const IconCheck = I(html`<path d="M5 12.5l4.5 4.5L19 7.5"/>`);
+export const IconX = I(html`<path d="M6 6l12 12M18 6L6 18"/>`);
+export const IconBack = I(html`<path d="M15 5l-7 7 7 7"/>`);
+export const IconPlay = I(html`<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>`);
+export const IconBook = I(html`<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/>`);
+export const IconSend = I(html`<path d="M4 12l16-8-6 17-3-7z"/>`);
+export const IconCamera = I(html`<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`);
+export const IconStop = I(html`<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>`);
+export const IconBookmark = I(html`<path d="M6 3h12v18l-6-4-6 4z"/>`);
+export const IconClock = I(html`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`);
+export const IconTrophy = I(html`<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/>`);

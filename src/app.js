@@ -1,0 +1,72 @@
+import { useState, useRef, useEffect, useMemo } from 'preact/hooks';
+import { html } from './ui/html.js';
+import { AppCtx } from './ui/context.js';
+import { Header } from './ui/Header.js';
+import { TabBar } from './ui/TabBar.js';
+import { Onboarding } from './ui/Onboarding.js';
+import { LearnTab } from './ui/LearnTab.js';
+import { Placeholder } from './ui/Placeholder.js';
+import * as A from './state/actions.js';
+import { todayKey } from './logic/dates.js';
+
+export function App({ store, initialState, caps }) {
+  const [state, setState] = useState(initialState);
+  const [tab, setTab] = useState('learn');
+  const [overlay, setOverlay] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const [toastMsg, setToastMsg] = useState(null);
+  const ref = useRef(state);
+  const today = todayKey();
+
+  useEffect(() => {
+    const flush = () => store.flush();
+    addEventListener('pagehide', flush);
+    const onVis = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onVis); };
+  }, [store]);
+
+  const api = useMemo(() => {
+    const dispatch = (fn, ...args) => {
+      const next = fn(ref.current, ...args);
+      ref.current = next;
+      setState(next);
+      store.save(next);
+      return next;
+    };
+    let toastTimer;
+    return {
+      dispatch,
+      getState: () => ref.current,
+      goTab: id => { setOverlay(null); setSheet(null); setTab(id); scrollTo(0, 0); },
+      openSheet: render => setSheet(() => render),
+      closeSheet: () => setSheet(null),
+      openOverlay: o => { setSheet(null); setOverlay(o); },
+      closeOverlay: () => setOverlay(null),
+      toast: msg => { clearTimeout(toastTimer); setToastMsg(msg); toastTimer = setTimeout(() => setToastMsg(null), 2600); },
+    };
+  }, [store]);
+
+  const ctx = { ...api, state, today, caps, store, tab, overlay };
+
+  if (!state.profile.onboarded) {
+    return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
+  }
+  const page = {
+    learn: html`<${LearnTab} />`,
+    planner: html`<${Placeholder} title="Dein Planer kommt bald" text="Hausaufgaben, Klausuren und Termine eintragen – in ein paar Tagen ist der Planer da." />`,
+    market: html`<${Placeholder} title="Der Zettel-Markt kommt bald" text="Hier findest du bald Lernzettel von anderen Schülern und kannst eigene verkaufen." />`,
+    ki: html`<${Placeholder} title="KI-Hilfe" text="Kommt gleich." />`,
+    profile: html`<${Placeholder} title="Profil" text="Kommt gleich." />`,
+  }[tab];
+  return html`<${AppCtx.Provider} value=${ctx}>
+    <div class="app">
+      <${Header} />
+      <main>${page}</main>
+    </div>
+    <${TabBar} tab=${tab} onTab=${api.goTab} />
+    ${overlay?.render?.()}
+    ${sheet?.()}
+    ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
+  <//>`;
+}

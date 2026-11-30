@@ -1,0 +1,42 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname } from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+export const { chromium, devices } = require('playwright');
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };
+export function startServer(dir = 'dist') {
+  return new Promise(resolve => {
+    const srv = http.createServer(async (req, res) => {
+      const path = new URL(req.url, 'http://x').pathname;
+      try {
+        const body = await readFile(join(dir, path === '/' ? 'preview.html' : path));
+        res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'text/html; charset=utf-8' });
+        res.end(body);
+      } catch { res.writeHead(404); res.end(); }
+    });
+    srv.listen(0, () => resolve({ url: `http://localhost:${srv.address().port}/preview.html?test=1`, close: () => srv.close() }));
+  });
+}
+export async function newPhone(browser, device = 'iPhone 13', extra = {}) {
+  const ctx = await browser.newContext({ ...devices[device], ...extra });
+  // Google Fonts are not reachable in tests; block them so pages load fast.
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  return ctx.newPage();
+}
+export async function finishOnboarding(page, { name = 'Alex' } = {}) {
+  await page.getByRole('button', { name: "Los geht's" }).click();
+  await page.getByLabel('Vorname oder Spitzname').fill(name);
+  await page.getByLabel('Schule').fill('Muster-BBS');
+  await page.getByLabel('Schulform').selectOption('Fachoberschule');
+  await page.getByLabel('Klasse').selectOption('12');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: /Fachabi/ }).click();
+  await page.getByRole('button', { name: /Wirtschaft/ }).click();
+  await page.getByLabel('Bundesland').selectOption('Niedersachsen');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Weiter' }).click(); // exam date: keep suggestion
+  await page.getByRole('button', { name: 'Fertig' }).click(); // subjects: keep preselection
+}
+export const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
