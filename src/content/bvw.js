@@ -29,7 +29,7 @@ export const TOPICS = [
           '**Erklären:** Der Sprung 2020 lässt sich vermutlich mit einem Konjunktureinbruch erklären: In Krisen stellen Betriebe zuerst weniger Berufseinsteiger ein. Die anschließende Erholung und der Fachkräftemangel senken die Quote. Der leichte Anstieg 2024 könnte auf eine schwächere Konjunktur hindeuten – das zeigt das Diagramm selbst aber nicht.',
           '**Bewerten:** Die Quelle ist seriös. Weil die y-Achse erst bei 5 % beginnt, wirken die Schwankungen größer, als sie sind. Es fehlen absolute Zahlen (Wie viele Jugendliche sind betroffen?) und Vergleichswerte anderer Länder.',
         ],
-        result: 'Kernaussage: Die Jugendarbeitslosigkeit reagiert stark auf die Konjunktur – nach einem krisenbedingten Anstieg um 2,1 Prozentpunkte ist sie bis 2024 wieder auf das Niveau von 2019 (6,0 %) zurückgegangen. Punkte gibt es für Prozentpunkte statt Prozent, Höchst- und Tiefstwert sowie die Trennung von Fakten (Beschreiben) und Vermutungen (Erklären).',
+        result: 'Kernaussage: Die Jugendarbeitslosigkeit reagiert vermutlich stark auf die Konjunktur – nach einem Anstieg um 2,1 Prozentpunkte ist sie bis 2024 wieder auf das Niveau von 2019 (6,0 %) zurückgegangen. Punkte gibt es für Prozentpunkte statt Prozent, Höchst- und Tiefstwert sowie die Trennung von Fakten (Beschreiben) und Vermutungen (Erklären).',
       },
       traps: [
         'Prozent und Prozentpunkte verwechseln: Von 6 % auf 8 % sind es 2 Prozentpunkte, aber rund 33 % Anstieg.',

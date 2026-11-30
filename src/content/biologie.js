@@ -105,7 +105,7 @@ export const TOPICS = [
         '**Vakuole**: großer, von einer Membran umschlossener Speicherraum für Nährstoffe, Reservestoffe und sogar Giftstoffe. Nimmt sie Wasser auf oder gibt es ab, ändert sich der Zellinnendruck, der **Turgor**.',
         '**Zellmembran**: grenzt jede Zelle nach außen ab und steuert den **Stoffaustausch** – Kanäle in der Membran lassen gezielt bestimmte Stoffe hinein und hinaus. Bei Pflanzen liegt sie innen an der Zellwand an.',
         '**Zellkern** (Nucleus): von einer Doppelmembran mit Poren umgeben, enthält die Chromosomen mit der Erbinformation und **steuert** den Zellbetrieb. **Zellplasma**: wässrige Grundsubstanz mit Mineralien und Nährstoffen, in der die Organellen liegen.',
-        '**Minifabrik Zelle**: Zellkern = Steuerzentrale mit Bibliothek (DNA-Baupläne), Ribosomen = Proteinwerkstätten, ER = Produktionshalle und Transportnetz, Golgi-Apparat = Sortier- und Versandstation, Mitochondrien = Kraftwerke, Lysosomen = Recyclinghof, Zellmembran = Werkstor für Rohstoffe.',
+        '**Minifabrik Zelle**: Zellkern = Steuerzentrale mit Bibliothek (DNA-Baupläne), Ribosomen = Proteinwerkstätten, ER = Produktionshalle und Transportnetz, Golgi-Apparat = Umschlag- und Versandstation (sortiert und adressiert), Mitochondrien = Kraftwerke, Lysosomen = Recyclinghof bzw. „Magen und Darm“ der Zelle, Zellmembran = Werkstor für Rohstoffe.',
         '**Mikroskop**: Im **Lichtmikroskop** erkennst du Zellwand, Zellkern, Chloroplasten und Vakuole. Den **Feinaufbau** (ER, Golgi-Apparat, Ribosomen, innerer Bau der Mitochondrien) zeigt erst das **Elektronenmikroskop** im Detail.',
       ],
       example: {
@@ -192,14 +192,14 @@ export const TOPICS = [
         merksatz: '**Chloroplast baut auf, Mitochondrium baut ab**: Die Produkte der Fotosynthese (Glucose, O₂) sind die Ausgangsstoffe der Zellatmung – und umgekehrt.',
       },
       mustKnow: [
-        'Weitere Organellen: **Ribosomen** stellen Proteine her (ohne Membran). **ER**: verzweigtes Membransystem für Transport und Herstellung von Proteinen und Lipiden; raues ER mit, glattes ER ohne Ribosomen. **Golgi-Apparat** (Stapel aus Dictyosomen): Proteine fertig umbauen, sortieren, in Bläschen ausschleusen. **Lysosomen**: bauen Abfall ab.',
+        'Weitere Organellen: **Ribosomen** stellen Proteine her (ohne Membran). **ER**: verzweigtes Membransystem für Transport und Herstellung von Proteinen und Lipiden; raues ER mit, glattes ER ohne Ribosomen. **Golgi-Apparat** (aus Dictyosomen, den Stapeln flacher Membranhohlräume): Proteine fertig umbauen, sortieren, in Bläschen ausschleusen. **Lysosomen**: bauen Abfall ab.',
         '**Mitochondrium – Bau**: stäbchenförmig, etwa 1–10 µm groß, **Doppelmembran**. Die innere Membran ist stark gefaltet (große Oberfläche). Zwischen den Membranen liegt der **Intermembranraum**, innen die **Matrix** mit Ribosomen und ringförmiger DNA.',
         '**Mitochondrium – Funktion**: **Zellatmung**. Das Mitochondrium „verbrennt“ Glucose (genauer: deren Abbauprodukte) mithilfe von Sauerstoff; übrig bleiben Kohlenstoffdioxid und Wasser. Die gewonnene Energie landet in **ATP** (Adenosintriphosphat), dem universellen Energieträger der Zelle.',
         '**Chloroplast – Bau**: linsenförmig, etwa 5–10 µm groß, **Doppelmembran**. Innen liegt die Grundsubstanz **Stroma**, durch die sich flache Membransäckchen ziehen, die **Thylakoide**. Wo mehrere Thylakoide wie Münzen aufeinanderliegen, spricht man von **Grana**. Auch hier: ringförmige DNA und Ribosomen.',
         '**Chloroplast – Funktion**: **Fotosynthese**. Das grüne **Chlorophyll** in den Thylakoidmembranen fängt Licht ein, im **Stroma** wird daraus mit CO₂ und Wasser Glucose aufgebaut; Sauerstoff wird frei.',
         'Gleichungen: Fotosynthese 6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂ (mit Lichtenergie). Zellatmung C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + Energie (ATP).',
         '**Vorkommen und Gemeinsamkeiten**: Chloroplasten nur in Pflanzen- und Algenzellen (etwa 50–200 pro Blattzelle), Mitochondrien in Tier- **und** Pflanzenzellen (Leberzelle: über 1000). Beide haben Doppelmembran, eigene ringförmige DNA, eigene Ribosomen und vermehren sich durch **Zweiteilung**.',
-        '**Concept-Map**: Begriffe (Substantive) werden durch Pfeile verbunden, die mit einem **Verb** beschriftet sind, z. B. „Mitochondrium – bildet → ATP“. Anders als bei der Mind-Map wird jede Beziehung benannt; man liest meist von oben (allgemein) nach unten (konkret).',
+        '**Concept-Map**: Begriffe (Substantive oder Adjektive) werden durch Pfeile verbunden, die mit einem **Verb** beschriftet sind, z. B. „Mitochondrium – bildet → ATP“. Anders als bei der Mind-Map wird jede Beziehung benannt; man liest meist von oben (allgemein) nach unten (konkret).',
       ],
       example: {
         task: 'Vergleiche Chloroplasten und Mitochondrien in einer Tabelle nach Vorkommen, Aufbau und Funktion und stelle die Gemeinsamkeiten heraus.',
