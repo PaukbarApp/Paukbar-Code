@@ -2,7 +2,10 @@ import { defaultState, migrate } from './schema.js';
 
 const KEY = 'paukbar:v1';
 const THUMB = id => `paukbar:thumb:${id}`;
-const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+function withTimeout(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej({ code: 'timeout' }), ms); })]).finally(() => clearTimeout(t));
+}
 
 // Persistence: per-viewer db subtree when available, localStorage mirror/fallback, else memory.
 export function createStore({ db, userId, local, debounceMs = 500 }) {
