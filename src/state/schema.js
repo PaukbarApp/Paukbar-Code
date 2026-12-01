@@ -13,6 +13,7 @@ export function defaultState() {
     uploads: [],
     planner: { entries: [], customSubjects: [] },
     ki: { day: '', count: 0 },
+    tourDone: false,
   };
 }
 

@@ -92,3 +92,12 @@ test('recordTraining gives xp for a correct Klausur task and marks the day', () 
   assert.equal(s.xp, 20);
   assert.deepEqual(s.activeDays, [T]);
 });
+test('tour is shown until finished and can be restarted', () => {
+  let s = defaultState();
+  assert.equal(s.tourDone, false);
+  s = A.finishTour(s);
+  assert.equal(s.tourDone, true);
+  assert.equal(migrate(s).tourDone, true);
+  s = A.restartTour(s);
+  assert.equal(s.tourDone, false);
+});

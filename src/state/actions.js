@@ -41,5 +41,7 @@ export const recordTraining = (s, today, correct) => ({
   xp: s.xp + (correct ? 20 : 0),
   activeDays: s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today],
 });
+export const finishTour = s => ({ ...s, tourDone: true });
+export const restartTour = s => ({ ...s, tourDone: false });
 export const resetProgress = s => ({ ...s, progress: {}, xp: 0, activeDays: [] });
 export const replaceState = (_s, next) => next;

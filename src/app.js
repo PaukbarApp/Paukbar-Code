@@ -12,6 +12,7 @@ import { Paywall } from './ui/Paywall.js';
 import { KiTab } from './ui/KiTab.js';
 import { ProfileTab } from './ui/ProfileTab.js';
 import { KlausurTraining } from './ui/KlausurTraining.js';
+import { Tour } from './ui/Tour.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -81,6 +82,7 @@ export function App({ store, initialState, caps }) {
     <${TabBar} tab=${tab} onTab=${api.goTab} hasKi=${!!caps.sample} />
     ${overlay?.render?.()}
     ${sheet?.()}
+    ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
   <//>`;
 }

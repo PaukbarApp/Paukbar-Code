@@ -372,3 +372,18 @@ p { margin: 0 0 .6em; }
 .checks input:checked::after { content: '✓'; font: 700 16px/1 'Kalam', cursive; color: var(--pen); }
 .paper-foot { text-align: center; font: 500 12px/1.3 'Figtree', sans-serif; color: #7a7590; margin-top: 18px !important; }
 .paper .locked-area .unlock-card { color: var(--ink); }
+
+/* ---------- App-Tour ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-dim { position: absolute; inset: 0; background: rgba(15, 10, 30, .62); }
+.tour-hole { position: absolute; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(15, 10, 30, .62); outline: 3px solid var(--marker); transition: all .25s ease; pointer-events: none; }
+.tour-bubble { position: absolute; left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 32px)); background: var(--bg); border-radius: 22px; padding: 16px; box-shadow: 0 14px 40px rgba(0, 0, 0, .3); }
+.tour-bubble.center { top: 50%; transform: translate(-50%, -50%); }
+.tour-top { display: flex; gap: 12px; align-items: flex-start; }
+.tour-top svg.mascot { width: 56px; height: 56px; flex: none; }
+.tour-text h2 { font: 700 18px/1.2 var(--display); margin-bottom: 4px; }
+.tour-text p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.tour-dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0 10px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.tour-dots i.on { background: var(--primary); width: 18px; border-radius: 999px; }
+.tour-actions { display: flex; gap: 8px; align-items: center; }

@@ -25,7 +25,7 @@ export async function newPhone(browser, device = 'iPhone 13', extra = {}) {
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   return ctx.newPage();
 }
-export async function finishOnboarding(page, { name = 'Alex' } = {}) {
+export async function finishOnboarding(page, { name = 'Alex', keepTour = false } = {}) {
   await page.getByRole('button', { name: "Los geht's" }).click();
   await page.getByLabel('Vorname oder Spitzname').fill(name);
   await page.getByLabel('Schule').fill('Muster-BBS');
@@ -38,5 +38,6 @@ export async function finishOnboarding(page, { name = 'Alex' } = {}) {
   await page.getByRole('button', { name: 'Weiter' }).click();
   await page.getByRole('button', { name: 'Weiter' }).click(); // exam date: keep suggestion
   await page.getByRole('button', { name: 'Fertig' }).click(); // subjects: keep preselection
+  if (!keepTour) await page.getByRole('dialog', { name: 'App-Tour' }).getByRole('button', { name: 'Überspringen' }).click();
 }
 export const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
