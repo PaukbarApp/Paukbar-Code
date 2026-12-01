@@ -15,6 +15,7 @@ const mapEntry = (s, id, fn) => withPlanner(s, { entries: s.planner.entries.map(
 
 export const completeOnboarding = (s, profile) => ({ ...s, profile: { ...s.profile, ...profile, onboarded: true } });
 export const updateProfile = (s, patch) => ({ ...s, profile: { ...s.profile, ...patch } });
+export const setLook = (s, patch) => ({ ...s, profile: { ...s.profile, look: { ...(s.profile.look || {}), ...patch } } });
 
 export function recordQuiz(s, topicId, correct, total, today) {
   const prev = s.progress[topicId] || { best: 0, passed: false, attempts: 0 };

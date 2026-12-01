@@ -3,7 +3,7 @@ export const STATE_VERSION = 1;
 export function defaultState() {
   return {
     v: STATE_VERSION,
-    profile: { onboarded: false, name: '', school: '', schoolType: '', grade: null, degree: null, track: null, bundesland: '', examDate: '', subjects: [] },
+    profile: { onboarded: false, name: '', school: '', schoolType: '', grade: null, degree: null, track: null, bundesland: '', examDate: '', subjects: [], look: { avatar: 'blitzi', frame: 'none', title: '' } },
     progress: {},
     xp: 0,
     activeDays: [],
