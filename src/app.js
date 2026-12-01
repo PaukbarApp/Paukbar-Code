@@ -25,8 +25,9 @@ import { RandomExamSheet, NotfallView } from './ui/Insights.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
+import { Privacy } from './ui/Privacy.js';
 
-export function App({ store, initialState, caps }) {
+export function App({ store, initialState, caps, server = null, account: initialAccount = null }) {
   const [state, setState] = useState(initialState);
   const [tab, setTab] = useState('learn');
   const [overlays, setOverlays] = useState([]);
@@ -109,8 +110,20 @@ export function App({ store, initialState, caps }) {
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
+    a.openPrivacy = () => a.openOverlay({ render: () => html`<${Privacy} onClose=${a.closeOverlay} key="privacy" />` });
     return a;
   }, [store]);
+
+  // Website with accounts: who is signed in, and whether saving to the server works.
+  const [account, setAccount] = useState(initialAccount);
+  const [syncStatus, setSyncStatus] = useState(store.syncStatus || 'ok');
+  useEffect(() => {
+    if (!server) return;
+    const off = store.onStatus?.(setSyncStatus);
+    const retry = () => store.flush();
+    addEventListener('online', retry);
+    return () => { off?.(); removeEventListener('online', retry); };
+  }, []);
 
   // Website: look for a newer version on start and whenever the app comes back to the front.
   const [update, setUpdate] = useState(false);
@@ -138,7 +151,7 @@ export function App({ store, initialState, caps }) {
     return () => clearTimeout(t);
   }, [timer]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer };
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer, server, account, setAccount, syncStatus };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
@@ -160,6 +173,7 @@ export function App({ store, initialState, caps }) {
     ${sheet?.()}
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
+    ${server && syncStatus === 'offline' && html`<div class="sync-bar" role="status">Offline – wird später gespeichert</div>`}
     ${update && html`<div class="update-bar" role="status"><span>Neue Version von Paukbar ist da.</span><button class="btn small marker" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
   <//>`;
 }

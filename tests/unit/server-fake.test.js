@@ -95,3 +95,17 @@ test('getServer: no server inside Claude or without config; fake on request', ()
   assert.equal(getServer({ url: 'https://x.supabase.co', key: 'k' }, { framed: true }), null);
   assert.equal(typeof getServer({ url: '', key: '' }, { fake: true }).sendCode, 'function');
 });
+
+test('fake test switches: already signed in, offline start, seeded account state', async () => {
+  const s = createFakeServer({ offline: true, signedIn: 'a@x.de' });
+  assert.equal((await s.currentUser()).email, 'a@x.de'); // the session is cached, works offline
+  assert.equal(await code(s.getState()), 'offline');
+  const t = createFakeServer({ seedXp: 99 });
+  await t.verifyCode('b@x.de', '123456');
+  assert.equal((await t.getState()).state.xp, 99);
+});
+
+test('getServer: test pages without fake never talk to the real server', () => {
+  assert.equal(getServer({ url: 'https://x.supabase.co', key: 'k' }, { test: true }), null);
+  assert.equal(getServer({ url: '', key: '' }, { fake: { signedIn: 'a@x.de' } })._offline, false);
+});

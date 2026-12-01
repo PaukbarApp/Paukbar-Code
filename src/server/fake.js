@@ -2,6 +2,7 @@
 // (first 3 notes need approval, 3 reports hide a note, banned users cannot post) so unit
 // and e2e tests can run without a network. The login code is always 123456.
 import { getTopic } from '../content/catalog.js';
+import { defaultState } from '../state/schema.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -15,7 +16,8 @@ async function toDataUrl(blob) {
   return `data:${blob.type || 'image/jpeg'};base64,${btoa(bin)}`;
 }
 
-export function createFakeServer({ latencyMs = 0, offline = false } = {}) {
+// Test switches: signedIn (email with a saved session), seedXp (new accounts start with progress).
+export function createFakeServer({ latencyMs = 0, offline = false, signedIn = null, seedXp = 0 } = {}) {
   const users = new Map(); // email -> user
   const zettel = new Map(); // id -> note
   let current = null; // email
@@ -34,7 +36,9 @@ export function createFakeServer({ latencyMs = 0, offline = false } = {}) {
     async sendCode(email) { if (!/^\S+@\S+\.\S+$/.test(email)) fail('bad_email'); },
     async verifyCode(email, code) {
       if (String(code).trim() !== '123456') fail('bad_code');
+      const fresh = !users.has(email.trim().toLowerCase());
       const u = newUser(email.trim().toLowerCase());
+      if (fresh && seedXp) { const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name: 'Alex', subjects: ['mathe'], degree: 'fachabi', track: 'wirtschaft', grade: 12 }; st.xp = seedXp; st.tourDone = true; u.state = st; u.updatedAt = new Date().toISOString(); }
       current = u.email;
       return { userId: u.userId, email: u.email };
     },
@@ -123,9 +127,11 @@ export function createFakeServer({ latencyMs = 0, offline = false } = {}) {
 
   // Every call: optional latency, then fail when offline.
   const server = {};
-  for (const [name, fn] of Object.entries(api)) server[name] = async (...args) => { if (latencyMs) await wait(latencyMs); if (server._offline) fail('offline'); return fn(...args); };
+  // currentUser reads the saved session like supabase-js does, so it also works offline.
+  for (const [name, fn] of Object.entries(api)) server[name] = async (...args) => { if (latencyMs) await wait(latencyMs); if (server._offline && name !== 'currentUser') fail('offline'); return fn(...args); };
   server._offline = offline;
   server._makeAdmin = email => { newUser(email).isAdmin = true; };
   server._as = async email => { newUser(email); current = email; };
+  if (signedIn) { newUser(signedIn); current = signedIn; }
   return server;
 }

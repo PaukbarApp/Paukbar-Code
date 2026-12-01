@@ -577,3 +577,17 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .update-bar { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 10px 12px 10px 16px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 520px; margin: 0 auto; }
 .pk-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; }
 .pk-head .up-label { margin: 0; }
+
+/* ---------- Anmeldung, Datenschutz, Sync ---------- */
+.login-brand { display: flex; align-items: center; gap: 8px; font: 700 20px/1 var(--display); margin-bottom: 18px; }
+.login-brand svg { width: 34px; height: 34px; }
+.login .share-check { margin: 2px 0 16px; font-size: 14px; color: var(--ink-2); align-items: flex-start; }
+.login-err { color: var(--bad); font-weight: 700; margin: -4px 0 12px; }
+.login-links { display: flex; justify-content: space-between; margin-top: 14px; }
+.login-foot { margin-top: 22px; font-size: 13px; color: var(--ink-2); }
+.code-input { font: 700 26px/1 var(--display) !important; letter-spacing: .3em; text-align: center; }
+.onb-mascot { width: 84px; height: 84px; margin-bottom: 8px; }
+.privacy h2 { font: 700 17px/1.2 var(--display); margin: 18px 0 6px; }
+.privacy ul { padding-left: 20px; display: grid; gap: 6px; }
+.privacy p, .privacy li { font-size: 15px; line-height: 1.5; }
+.sync-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 76px); z-index: 80; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
