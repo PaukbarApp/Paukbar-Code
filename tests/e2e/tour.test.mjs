@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, profilePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -27,6 +27,7 @@ test('app tour runs once after onboarding and can be restarted from the profile'
   await page.getByRole('heading', { name: /Hallo Alex/ }).waitFor();
   assert.equal(await page.getByRole('dialog', { name: 'App-Tour' }).count(), 0);
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   await page.getByRole('button', { name: 'App-Tour ansehen' }).click();
   await page.getByRole('dialog', { name: 'App-Tour' }).getByText('Kurze Tour').waitFor();
   await page.getByRole('dialog', { name: 'App-Tour' }).getByRole('button', { name: 'Überspringen' }).click();

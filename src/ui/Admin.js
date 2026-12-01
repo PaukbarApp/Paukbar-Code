@@ -2,11 +2,10 @@ import { useState, useEffect } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
-import { IconX } from './icons.js';
 import { getSubject, plannerSubject } from '../content/catalog.js';
 
-// Admin area (owner only): aggregate numbers, moderation of the Materialbörse, newsletter list.
-export function AdminView() {
+// Admin area (owner only, Profil → Admin): aggregate numbers, moderation of the Materialbörse, newsletter list.
+export function AdminPanel() {
   const app = useApp();
   const { server } = app;
   const [stats, setStats] = useState(null);
@@ -41,27 +40,34 @@ export function AdminView() {
       </div></div>
   </div>`;
 
-  return html`<div class="overlay" role="dialog" aria-label="Admin"><div class="overlay-inner admin">
-    <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>Admin</h1></div>
+  const pending = group('pending'), hidden = group('hidden');
+  const top = stats?.topSubjects || [];
+  const max = Math.max(1, ...top.map(t => t.n));
+  const tile = (n, label, hot) => html`<div class=${`admin-tile ${hot ? 'hot' : ''}`}><b>${n ?? '–'}</b><span>${label}</span></div>`;
+  return html`<section class="admin" aria-label="Admin">
+    <div class="admin-hero"><div><h2>Admin-Zentrale</h2><p>Nur Gesamtzahlen – Lernstände und Noten einzelner Personen bleiben privat.</p></div>
+      <button class="btn small line" onClick=${load}>Neu laden</button></div>
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
-    <p class="entry-meta">Du siehst nur Gesamtzahlen. Lernstände und Noten einzelner Personen sind privat.</p>
-    ${stats && html`<div class="card admin-stats"><h2>Zahlen</h2>
-      <div class="stat-grid">
-        <div class="stat-box"><b>${stats.users}</b><span>Nutzer</span></div>
-        <div class="stat-box"><b>${stats.active7}</b><span>Aktiv (7 Tage)</span></div>
-        <div class="stat-box"><b>${stats.xpTotal}</b><span>XP gesamt</span></div>
-        <div class="stat-box"><b>${stats.quizTotal}</b><span>Quizze gesamt</span></div>
-      </div>
-      ${stats.topSubjects.length > 0 && html`<p class="entry-meta" style="margin-top:10px">Top-Fächer: ${stats.topSubjects.map(t => `${getSubject(t.subjectId)?.short || t.subjectId} (${t.n})`).join(', ')}</p>`}
+    <div class="admin-tiles">
+      ${tile(stats?.users, 'Nutzer')}
+      ${tile(stats?.active7, 'Aktiv (7 Tage)')}
+      ${tile(notes ? pending.length : null, 'Warten auf Freigabe', pending.length > 0)}
+      ${tile(notes ? hidden.length : null, 'Gemeldet', hidden.length > 0)}
+      ${tile(stats?.xpTotal, 'XP gesamt')}
+      ${tile(stats?.quizTotal, 'Quizze gesamt')}
+    </div>
+    ${top.length > 0 && html`<div class="card"><h2>Beliebteste Fächer</h2><p class="entry-meta" style="margin-bottom:10px">Geschaffte Stationen pro Fach</p>
+      ${top.map(t => html`<div class="admin-bar"><span>${getSubject(t.subjectId)?.short || t.subjectId}</span><div class="track"><i style=${`width:${(t.n / max) * 100}%`}></i></div><b>${t.n}</b></div>`)}
     </div>`}
-    <h2 class="admin-h">Warten auf Freigabe</h2>
-    ${notes && group('pending').length === 0 && html`<p class="entry-meta">Nichts zu tun.</p>`}
-    <div class="bgrid">${group('pending').map(card)}</div>
-    <h2 class="admin-h">Versteckt (gemeldet)</h2>
-    ${notes && group('hidden').length === 0 && html`<p class="entry-meta">Keine versteckten Zettel.</p>`}
-    <div class="bgrid">${group('hidden').map(card)}</div>
-    <h2 class="admin-h">Newsletter</h2>
-    <p class="entry-meta">Nur Leute, die den Haken gesetzt haben. In jede Mail gehört der Hinweis, wie man sich abmeldet (Profil → „News per Mail").</p>
-    <button class="btn line block" style="margin-top:8px" onClick=${copyNewsletter}>Newsletter-Liste kopieren</button>
-  </div></div>`;
+    <h2 class="admin-h">Warten auf Freigabe ${pending.length ? html`<span class="pill">${pending.length}</span>` : ''}</h2>
+    ${notes && pending.length === 0 && html`<p class="entry-meta">Nichts zu tun. 🎉</p>`}
+    <div class="bgrid">${pending.map(card)}</div>
+    <h2 class="admin-h">Versteckt (gemeldet) ${hidden.length ? html`<span class="pill">${hidden.length}</span>` : ''}</h2>
+    ${notes && hidden.length === 0 && html`<p class="entry-meta">Keine versteckten Zettel.</p>`}
+    <div class="bgrid">${hidden.map(card)}</div>
+    <div class="card" style="margin-top:16px"><h2>Newsletter</h2>
+      <p class="entry-meta">Nur Leute, die den Haken gesetzt haben. In jede Mail gehört der Hinweis, wie man sich abmeldet (Profil → „News per Mail").</p>
+      <button class="btn line block" style="margin-top:10px" onClick=${copyNewsletter}>Newsletter-Liste kopieren</button>
+    </div>
+  </section>`;
 }

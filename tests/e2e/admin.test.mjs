@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, loginFake } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake, profilePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -13,6 +13,7 @@ async function open(email, admin) {
   await loginFake(page, email);
   await finishOnboarding(page);
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   return page;
 }
 // Other people: one note waiting, one hidden after reports, newsletter consent for one of them.
@@ -33,17 +34,17 @@ const setup = page => page.evaluate(async () => {
 test('no admin area for normal users', async () => {
   const page = await open('alex@example.de', false);
   await page.getByRole('heading', { name: 'Konto' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: /^Admin/ }).count(), 0);
+  assert.equal(await page.getByRole('group', { name: 'Profil-Bereiche' }).getByRole('button', { name: 'Admin' }).count(), 0);
   await page.context().close();
 });
 
 test('admin: numbers only, approve, show again, delete, ban, newsletter list', async () => {
   const page = await open('boss@x.de', true);
   await setup(page);
-  await page.getByRole('button', { name: /^Admin/ }).click();
-  const ad = page.getByRole('dialog', { name: 'Admin' });
+  await profilePart(page, 'Admin');
+  const ad = page.getByRole('region', { name: 'Admin' });
   for (const label of ['Nutzer', 'Aktiv (7 Tage)', 'XP gesamt', 'Quizze gesamt']) await ad.getByText(label, { exact: true }).waitFor();
-  assert.equal(await ad.locator('.admin-stats').getByText(/@/).count(), 0);
+  assert.equal(await ad.locator('.admin-tiles').getByText(/@/).count(), 0);
 
   const waiting = ad.locator('.acard', { hasText: 'Neuer Zettel' });
   await waiting.getByRole('button', { name: 'Freigeben' }).click();
@@ -71,8 +72,8 @@ test('admin: numbers only, approve, show again, delete, ban, newsletter list', a
 test('admin: a hidden note can be shown again', async () => {
   const page = await open('boss@x.de', true);
   await setup(page);
-  await page.getByRole('button', { name: /^Admin/ }).click();
-  const hidden = page.getByRole('dialog', { name: 'Admin' }).locator('.acard', { hasText: 'Blöder Zettel' });
+  await profilePart(page, 'Admin');
+  const hidden = page.getByRole('region', { name: 'Admin' }).locator('.acard', { hasText: 'Blöder Zettel' });
   await hidden.getByRole('button', { name: 'Wieder zeigen' }).click();
   await hidden.waitFor({ state: 'detached' });
   assert.ok(await page.evaluate(async () => (await window.__PAUKBAR_TEST__.server.listZettel()).some(z => z.title === 'Blöder Zettel')));

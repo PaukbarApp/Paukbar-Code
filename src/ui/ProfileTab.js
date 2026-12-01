@@ -11,11 +11,15 @@ import { exportBackup, importBackup } from '../state/backup.js';
 import { saveBlob } from '../logic/sheetImage.js';
 import * as A from '../state/actions.js';
 import { PREMIUM_ENABLED } from '../config.js';
-import { SupportCard } from './Feedback.js';
+import { SupportCard, FeedbackForm } from './Feedback.js';
 import { BadgesCard, WeekCard, GradesSheet } from './ProfileExtras.js';
 import { LearnCalendar } from './Insights.js';
 import { forgetPhone } from './Login.js';
-import { AdminView } from './Admin.js';
+import { AdminPanel } from './Admin.js';
+import { Avatar, LookSheet, PassView, PassBar } from './Avatar.js';
+import { lookOf, levelInfo, titleOf, passTrack, isUnlocked } from '../logic/pass.js';
+import { overallAverage, subjectAverage } from '../logic/grades.js';
+import { plannerSubject } from '../content/catalog.js';
 
 function EditProfile() {
   const app = useApp();
@@ -82,12 +86,72 @@ function InstallTip() {
   </div>`;
 }
 
+const de = x => String(x).replace('.', ',');
+
+// Profile: a short head, then sub-tabs so each part stays small.
 export function ProfileTab() {
   const app = useApp();
-  const { state, today, store, caps } = app;
+  const { state } = app;
   const p = state.profile;
+  const admin = !!(app.server && app.account?.isAdmin);
+  const [part, setPart] = useState('dashboard');
+  const look = lookOf(state);
+  const parts = [['dashboard', 'Dashboard'], ['profil', 'Profil'], ['support', 'Support'], ...(admin ? [['admin', 'Admin']] : [])];
+  return html`<div class="page">
+    <div class="profile-top">
+      <button class="avatar-btn" aria-label="Avatar ändern" onClick=${() => app.openSheet(() => html`<${LookSheet} />`)}><${Avatar} look=${look} size=${68} /></button>
+      <div><h1>${p.name}</h1>
+        <p>${[p.school, p.grade ? `Klasse ${p.grade}` : '', p.degree ? `${p.degree === 'abi' ? 'Abi' : 'Fachabi'} ${TRACK_LABEL[p.track] || ''}` : ''].filter(Boolean).join(' · ')}</p>
+        <p class="profile-lvl">${look.title ? html`<span class="look-title">${titleOf(look.title)}</span> ` : ''}Stufe ${levelInfo(state.xp).level}</p>
+        ${PREMIUM_ENABLED && state.premium && html`<span class="pill" style="background:var(--marker);color:var(--marker-ink);margin-top:6px">Premium aktiv</span>`}</div>
+    </div>
+    <div class="seg profile-seg" role="group" aria-label="Profil-Bereiche">${parts.map(([k, l]) => html`<button aria-pressed=${part === k} onClick=${() => setPart(k)}>${l}</button>`)}</div>
+    ${part === 'dashboard' && html`<${Dashboard} />`}
+    ${part === 'profil' && html`<${Settings} />`}
+    ${part === 'support' && html`<${SupportCard} /><div class="card"><h2>Nachricht schreiben</h2><${FeedbackForm} /></div>
+      <p class="disclaimer">Paukbar ist ein Prototyp und gratis. Lerninhalte ohne Gewähr.</p>`}
+    ${part === 'admin' && admin && html`<${AdminPanel} />`}
+  </div>`;
+}
+
+function Dashboard() {
+  const app = useApp();
+  const { state, today } = app;
   const streak = currentStreak(state.activeDays, today);
-  const subjects = subjectsForProfile(p).filter(s => s.topics.length);
+  const subjects = subjectsForProfile(state.profile).filter(s => s.topics.length);
+  const next = passTrack().levels.find(r => !isUnlocked(r, state));
+  const grades = Object.entries(state.grades || {}).filter(([, l]) => l.length);
+  const total = overallAverage(state.grades || {});
+  return html`
+    <div class="stat-grid">
+      <div class="stat-box"><b>${streak}</b><span>Tage Serie</span></div>
+      <div class="stat-box"><b>${state.xp}</b><span>XP</span></div>
+      <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
+    </div>
+    <div class="card pass-card"><h2>Pauk-Pass</h2>
+      <${PassBar} xp=${state.xp} />
+      ${next && html`<p class="entry-meta" style="margin:8px 0 10px">Nächste Belohnung: <b>${next.name}</b> (Stufe ${next.level})</p>`}
+      <button class="btn line block" onClick=${() => app.openOverlay({ render: () => html`<${PassView} key="pass" />` })}>Pauk-Pass ansehen</button>
+    </div>
+    <div class="card"><h2>Countdown</h2><${Countdown} /></div>
+    <div class="card"><h2>Noten</h2>
+      ${grades.length ? html`<div class="grade-sum">${total !== null && html`<div class="grade-total"><b>${de(total)}</b><span>Gesamtschnitt</span></div>`}
+        <div class="grade-list">${grades.map(([sid, l]) => html`<div class="grade-line"><span>${plannerSubject(state, sid).name}</span><b>${de(subjectAverage(l))}</b></div>`)}</div></div>`
+        : html`<p class="entry-meta" style="margin-bottom:10px">Noch keine Noten eingetragen. Trag sie ein und sieh deinen Schnitt und Verlauf.</p>`}
+      <button class="btn line block" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner</button>
+    </div>
+    <${WeekCard} />
+    <${LearnCalendar} />
+    ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
+      ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
+    </div>`}
+    <${BadgesCard} />`;
+}
+
+function Settings() {
+  const app = useApp();
+  const { state, store, caps } = app;
+  const look = lookOf(state);
   const backup = async () => {
     try {
       const name = 'paukbar-sicherung.json';
@@ -106,43 +170,25 @@ export function ProfileTab() {
     try { app.dispatch(A.replaceState, importBackup(await f.text())); app.toast('Wiederhergestellt'); }
     catch { app.toast('Das ist keine Paukbar-Sicherung'); }
   };
-  return html`<div class="page">
-    <div class="profile-top">
-      <div class="avatar"><${Mascot} mood="happy" /></div>
-      <div><h1>${p.name}</h1><p>${[p.school, p.grade ? `Klasse ${p.grade}` : '', p.degree ? `${p.degree === 'abi' ? 'Abi' : 'Fachabi'} ${TRACK_LABEL[p.track] || ''}` : ''].filter(Boolean).join(' · ')}</p>
-        ${PREMIUM_ENABLED && state.premium && html`<span class="pill" style="background:var(--marker);color:var(--marker-ink);margin-top:6px">Premium aktiv</span>`}</div>
+  return html`
+    <div class="card look-card"><h2>Aussehen</h2>
+      <div class="look-preview"><${Avatar} look=${look} size=${64} /><div><b>${state.profile.name}</b><span class="entry-meta">${look.title ? titleOf(look.title) : 'Kein Titel'} · Avatar, Rand und Titel sieht deine Klasse</span></div></div>
+      <button class="btn primary block" onClick=${() => app.openSheet(() => html`<${LookSheet} />`)}>Aussehen ändern</button>
     </div>
-    <div class="stat-grid">
-      <div class="stat-box"><b>${streak}</b><span>Tage Serie</span></div>
-      <div class="stat-box"><b>${state.xp}</b><span>XP</span></div>
-      <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
-    </div>
-    <div class="card"><h2>Countdown</h2><${Countdown} /></div>
-    ${app.server && app.account && html`<${AccountCard} />`}
-    <${InstallTip} />
-    <${WeekCard} />
-    <${LearnCalendar} />
-    <${BadgesCard} />
-    ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
-      ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
-    </div>`}
-    ${store.mode !== 'db' && store.mode !== 'cloud' && html`<div class="card"><h2>Speichern</h2>
-      <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu (z. B. in „Dateien“), damit nichts verloren geht – vor allem, bevor du die App löschst.</p>
-      <div class="sheet-actions" style="margin-top:0">
-        <button class="btn line block" onClick=${backup}>Fortschritt sichern</button>
-        <label class="btn ghost block">Wiederherstellen<input type="file" accept="application/json,.json" data-restore hidden onChange=${restore} /></label>
-      </div></div>`}
     <div class="card">
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
-      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt & Verlauf</span></button>
       <button class="list-btn" onClick=${() => { app.dispatch(A.restartTour); app.goTab('learn'); }}>App-Tour ansehen<span>30 Sekunden</span></button>
-      ${app.server && app.account?.isAdmin && html`<button class="list-btn" onClick=${() => app.openOverlay({ render: () => html`<${AdminView} key="admin" />` })}>Admin<span>Zahlen, Freigaben, Newsletter</span></button>`}
       ${PREMIUM_ENABLED && (state.premium
         ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`
         : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`)}
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${Confirm} title="Fortschritt zurücksetzen?" text="XP, Lernserie und geschaffte Stationen werden gelöscht. Profil und Käufe bleiben." yes="Ja, zurücksetzen" onYes=${() => { app.dispatch(A.resetProgress); app.closeSheet(); app.toast('Zurückgesetzt'); }} onClose=${app.closeSheet} />`)}>Fortschritt zurücksetzen<span></span></button>
     </div>
-    <${SupportCard} />
-    <p class="disclaimer">Paukbar ist ein Prototyp und gratis. Lerninhalte ohne Gewähr.</p>
-  </div>`;
+    ${app.server && app.account && html`<${AccountCard} />`}
+    <${InstallTip} />
+    ${store.mode !== 'db' && store.mode !== 'cloud' && html`<div class="card"><h2>Speichern</h2>
+      <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu (z. B. in „Dateien“), damit nichts verloren geht – vor allem, bevor du die App löschst.</p>
+      <div class="sheet-actions" style="margin-top:0">
+        <button class="btn line block" onClick=${backup}>Fortschritt sichern</button>
+        <label class="btn ghost block">Wiederherstellen<input type="file" accept="application/json,.json" data-restore hidden onChange=${restore} /></label>
+      </div></div>`}`;
 }

@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { chromium, startServer, newPhone, finishOnboarding } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, profilePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -12,6 +12,7 @@ test('profile shows data, edits persist, reset and restore work', async () => {
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   await page.getByRole('heading', { name: 'Alex' }).waitFor();
   assert.match(await page.locator('.profile-top').innerText(), /Muster-BBS[\s\S]*Klasse 12/);
   await page.getByText('Dein Fortschritt wird nur auf diesem Gerät gespeichert').waitFor();
@@ -23,6 +24,7 @@ test('profile shows data, edits persist, reset and restore work', async () => {
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.reload();
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   assert.match(await page.locator('.profile-top').innerText(), /BBS Neu/);
 
   assert.equal(await page.getByRole('button', { name: /Premium/ }).count(), 0);
@@ -37,6 +39,7 @@ test('profile shows data, edits persist, reset and restore work', async () => {
   await page.getByRole('button', { name: 'Fortschritt zurücksetzen' }).click();
   await page.getByRole('button', { name: 'Ja, zurücksetzen' }).click();
   assert.match(await page.locator('.stats').innerText(), /^\D*0\D*0\D*$/);
+  await profilePart(page, 'Support'); // the disclaimer lives in Support now
   await page.getByText('Prototyp').first().waitFor();
   await page.context().close();
 });

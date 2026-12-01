@@ -64,3 +64,5 @@ export async function until(page, fn, arg, timeoutMs = 10000) {
     await page.waitForTimeout(100);
   }
 }
+// Profil tab sub-areas: 'Dashboard' | 'Profil' | 'Support' | 'Admin'.
+export const profilePart = (page, name) => page.getByRole('group', { name: 'Profil-Bereiche' }).getByRole('button', { name, exact: true }).click();

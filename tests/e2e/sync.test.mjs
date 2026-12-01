@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, loginFake, until } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake, until, profilePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -17,6 +17,7 @@ async function signedIn() {
 }
 const rename = async (page, name) => {
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   await page.getByRole('button', { name: 'Profil bearbeiten' }).click();
   await page.getByLabel('Vorname oder Spitzname').fill(name);
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();

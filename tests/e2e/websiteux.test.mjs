@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, openTopic } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, openTopic, profilePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -64,6 +64,7 @@ test('website shows the home screen tip outside the app', async () => {
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.getByRole('tab', { name: 'Profil' }).click();
+  await profilePart(page, 'Profil');
   await page.getByText('Zum Home-Bildschirm').first().waitFor();
   await page.context().close();
 });
