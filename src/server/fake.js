@@ -3,6 +3,7 @@
 // and e2e tests can run without a network. The login code is always 123456.
 import { getTopic } from '../content/catalog.js';
 import { defaultState } from '../state/schema.js';
+import { todayKey, weekOf } from '../logic/dates.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -20,6 +21,8 @@ async function toDataUrl(blob) {
 export function createFakeServer({ latencyMs = 0, offline = false, signedIn = null, seedXp = 0 } = {}) {
   const users = new Map(); // email -> user
   const zettel = new Map(); // id -> note
+  const classes = new Map(); // id -> { id, code, name }
+  let classEntries = []; // { classId, author, ref, ... }
   let current = null; // email
   let n = 0;
   let lastT = 0;
@@ -34,6 +37,11 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const byId = id => [...users.values()].find(u => u.userId === id);
   const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, imageUrl: z.imageUrl, status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
 
+  const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const myClass = () => { const u = me(); return u?.classId ? classes.get(u.classId) : null; };
+  const weekXp = u => { const today = todayKey(); return weekOf(today).filter(d => d <= today).reduce((a, d) => a + (u.state?.log?.[d]?.xp || 0), 0); };
+  const classOut = c => ({ id: c.id, code: c.code, name: c.name });
+  const entryOut = (e, viewer) => ({ id: e.id, ref: e.ref, kind: e.kind, subjectId: e.subjectId, subjectName: e.subjectName, subjectColor: e.subjectColor, title: e.title, date: e.date, time: e.time, topicIds: [...e.topicIds], mine: e.author === viewer.userId });
   const api = {
     async sendCode(email) { if (!/^\S+@\S+\.\S+$/.test(email)) fail('bad_email'); },
     async verifyCode(email, code) {
@@ -92,6 +100,58 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const z = zettel.get(id) || fail('not_found');
       if (z.owner !== u.userId) fail('forbidden');
       zettel.delete(id);
+    },
+
+    // Classes (like supabase/klasse.sql): one per person, code PREFIX-XXX, last one out closes it.
+    async createClass(name) {
+      const u = need();
+      if (u.classId) fail('already_in_class');
+      const prefix = String(name || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5) || 'KLASSE';
+      let code;
+      do { code = `${prefix}-${[0, 1, 2].map(() => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')}`; } while ([...classes.values()].some(c => c.code === code));
+      const c = { id: `c${++n}`, code, name: String(name).trim().slice(0, 40) };
+      classes.set(c.id, c); u.classId = c.id;
+      return classOut(c);
+    },
+    async joinClass(input) {
+      const u = need();
+      const c = [...classes.values()].find(x => x.code === String(input || '').replace(/\s/g, '').toUpperCase());
+      if (!c) fail('bad_code');
+      if (u.classId && u.classId !== c.id) fail('already_in_class');
+      u.classId = c.id;
+      return classOut(c);
+    },
+    async leaveClass() {
+      const u = need();
+      const cid = u.classId;
+      if (!cid) return;
+      u.classId = null;
+      classEntries = classEntries.filter(e => !(e.classId === cid && e.author === u.userId));
+      if (![...users.values()].some(x => x.classId === cid)) { classes.delete(cid); classEntries = classEntries.filter(e => e.classId !== cid); }
+    },
+    async classOverview() {
+      const u = need();
+      const c = myClass();
+      if (!c) return null;
+      const members = [...users.values()].filter(x => x.classId === c.id)
+        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), me: x.userId === u.userId }))
+        .sort((a, b) => b.weekXp - a.weekXp || a.name.localeCompare(b.name));
+      return { class: classOut(c), members };
+    },
+    async listClassEntries() {
+      const u = need();
+      return classEntries.filter(e => e.classId === u.classId).sort((a, b) => a.date.localeCompare(b.date)).map(e => entryOut(e, u));
+    },
+    async shareEntry(entry, subject = {}) {
+      const u = need();
+      if (!u.classId) fail('no_class');
+      const row = { classId: u.classId, author: u.userId, ref: entry.id, kind: entry.kind, subjectId: entry.subjectId || null, subjectName: subject.name || null, subjectColor: subject.color || null, title: String(entry.title).slice(0, 120), date: entry.date, time: entry.time || null, topicIds: [...(entry.topicIds || [])] };
+      const i = classEntries.findIndex(e => e.classId === u.classId && e.author === u.userId && e.ref === entry.id);
+      if (i >= 0) classEntries[i] = { ...classEntries[i], ...row }; else classEntries.push({ id: `ce${++n}`, ...row });
+    },
+    async unshareEntry(ref) {
+      const u = need();
+      classEntries = classEntries.filter(e => !(e.author === u.userId && e.ref === ref));
     },
 
     async adminStats() {

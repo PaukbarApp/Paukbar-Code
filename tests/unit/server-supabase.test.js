@@ -110,3 +110,18 @@ test('offline with an expired token: the saved login still counts, so the app ca
   const signedOut = createSupabaseServer({ client: mockClient({ session: null }), readSaved: () => ({ user: { id: 'uid-1', email: 'a@x.de' } }) });
   assert.equal(await signedOut.currentUser(), null); // no network problem → really signed out
 });
+
+test('classes over RPC: names, arguments and error mapping', async () => {
+  const client = mockClient({ answers: {
+    'rpc:create_class': { data: { id: 'c1', code: 'FOW12-7KQ', name: 'FOW12' }, error: null },
+    'rpc:join_class': { data: null, error: { code: 'P0001', message: 'already_in_class' } },
+    'rpc:class_overview': { data: { class: { id: 'c1', code: 'FOW12-7KQ', name: 'FOW12' }, members: [{ name: 'Noel', week_xp: 30, me: true }] }, error: null },
+  } });
+  const s = createSupabaseServer({ client });
+  assert.deepEqual(await s.createClass('FOW12'), { id: 'c1', code: 'FOW12-7KQ', name: 'FOW12' });
+  assert.deepEqual(client.calls.find(c => c[1] === 'create_class')[2], { class_name: 'FOW12' });
+  assert.equal(await code(s.joinClass('x')), 'already_in_class');
+  assert.deepEqual((await s.classOverview()).members, [{ name: 'Noel', weekXp: 30, me: true }]);
+  const bad = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_class': { data: null, error: { code: 'P0001', message: 'bad_code' } } } }) });
+  assert.equal(await code(bad.joinClass('NOPE-123')), 'bad_code');
+});

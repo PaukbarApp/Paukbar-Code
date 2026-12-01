@@ -8,6 +8,9 @@ const BUCKET = 'zettel';
 function toError(e) {
   const err = code => Object.assign(new Error(code), { code, cause: e });
   const msg = String(e?.message || '').toLowerCase();
+  if (/already_in_class/.test(msg)) return err('already_in_class');
+  if (/\bbad_code\b/.test(msg)) return err('bad_code');
+  if (/no_class/.test(msg)) return err('no_class');
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -125,6 +128,29 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       await run(() => sb.from('zettel').delete().eq('id', id));
       try { await files.remove([row.image_path]); } catch { /* row is gone, file is orphaned at worst */ }
     },
+
+    // Classes (supabase/klasse.sql).
+    async createClass(name) { await uid(); return run(() => sb.rpc('create_class', { class_name: name })); },
+    async joinClass(code) { await uid(); return run(() => sb.rpc('join_class', { class_code: code })); },
+    async leaveClass() { await uid(); await run(() => sb.rpc('leave_class')); },
+    async classOverview() {
+      await uid();
+      const o = await run(() => sb.rpc('class_overview'));
+      if (!o) return null;
+      return { class: o.class, members: (o.members || []).map(m => ({ name: m.name, weekXp: Number(m.week_xp) || 0, me: !!m.me })) };
+    },
+    async listClassEntries() {
+      const me = await uid();
+      const rows = await run(() => sb.from('class_entries').select('id, ref, author, kind, subject_id, subject_name, subject_color, title, date, time, topic_ids').order('date', { ascending: true }));
+      return (rows || []).map(e => ({ id: e.id, ref: e.ref, kind: e.kind, subjectId: e.subject_id, subjectName: e.subject_name, subjectColor: e.subject_color, title: e.title, date: e.date, time: e.time, topicIds: e.topic_ids || [], mine: e.author === me }));
+    },
+    async shareEntry(entry, subject = {}) {
+      const me = await uid();
+      const cid = await run(() => sb.rpc('my_class_id'));
+      if (!cid) throw Object.assign(new Error('no_class'), { code: 'no_class' });
+      await run(() => sb.from('class_entries').upsert({ class_id: cid, author: me, ref: entry.id, kind: entry.kind, subject_id: entry.subjectId || null, subject_name: subject.name || null, subject_color: subject.color || null, title: String(entry.title).slice(0, 120), date: entry.date, time: entry.time || null, topic_ids: entry.topicIds || [] }, { onConflict: 'class_id,author,ref' }));
+    },
+    async unshareEntry(ref) { const me = await uid(); await run(() => sb.from('class_entries').delete().eq('author', me).eq('ref', ref)); },
 
     async adminStats() {
       const s = await run(() => sb.rpc('admin_stats'));
