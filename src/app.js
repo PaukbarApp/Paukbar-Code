@@ -14,6 +14,7 @@ import { ProfileTab } from './ui/ProfileTab.js';
 import { KlausurTraining } from './ui/KlausurTraining.js';
 import { Tour } from './ui/Tour.js';
 import { PlannerTab } from './ui/PlannerTab.js';
+import { ZettelTab } from './ui/ZettelTab.js';
 import { StationSheet } from './ui/StationSheet.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
@@ -73,7 +74,7 @@ export function App({ store, initialState, caps }) {
   const page = {
     learn: html`<${LearnTab} />`,
     planner: html`<${PlannerTab} />`,
-    market: html`<${Placeholder} title="Der Zettel-Markt kommt bald" text="Hier findest du bald Lernzettel von anderen Schülern und kannst eigene verkaufen." />`,
+    market: html`<${ZettelTab} />`,
     ki: html`<${KiTab} />`,
     profile: html`<${ProfileTab} />`,
   }[tab];

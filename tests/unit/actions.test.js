@@ -101,3 +101,8 @@ test('tour is shown until finished and can be restarted', () => {
   s = A.restartTour(s);
   assert.equal(s.tourDone, false);
 });
+test('deleteUpload removes an own sheet', () => {
+  let s = A.addUpload(defaultState(), { id: 'u1', title: 'Zettel', subjectId: 'mathe', kind: 'image', fileName: 'a.jpg' });
+  s = A.deleteUpload(s, 'u1');
+  assert.deepEqual(s.uploads, []);
+});

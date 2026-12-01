@@ -34,6 +34,7 @@ export const buySheet = (s, id) => (s.purchased.includes(id) ? s : { ...s, purch
 export const toggleSaved = (s, id) => ({ ...s, saved: s.saved.includes(id) ? s.saved.filter(x => x !== id) : [...s.saved, id] });
 export const setPremium = (s, on) => ({ ...s, premium: !!on });
 export const addUpload = (s, meta) => ({ ...s, uploads: [...s.uploads, { createdAt: new Date().toISOString(), ...meta, status: 'review' }] });
+export const deleteUpload = (s, id) => ({ ...s, uploads: s.uploads.filter(u => u.id !== id) });
 export const markUploadLive = (s, id) => ({ ...s, uploads: s.uploads.map(u => (u.id === id ? { ...u, status: 'live' } : u)) });
 export const consumeKi = (s, today) => ({ ...s, ki: { day: today, count: s.ki.day === today ? s.ki.count + 1 : 1 } });
 export const recordTraining = (s, today, correct) => ({
