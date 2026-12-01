@@ -6,6 +6,7 @@ import { Mascot } from './Mascot.js';
 import { plannerSubjects, plannerSubject, getTopic } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import * as A from '../state/actions.js';
+import { Avatar } from './Avatar.js';
 
 const KIND = { exam: 'Klausur', homework: 'Hausaufgabe', event: 'Termin' };
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -63,7 +64,7 @@ function DuelsCard({ duels }) {
     <p class="entry-meta" style="margin-bottom:12px">Live gegen deine Klasse: gleiche Fragen, gleiche Zeit – wer ist schneller richtig?</p>
     <button class="btn primary block" onClick=${() => app.openDuel({})}>Neues Duell</button>
     <h3 class="duel-sub">Online jetzt</h3>
-    ${online.length ? online.map(p => html`<div class="online-row"><span class="dot" aria-hidden="true"></span><b>${p.name}</b><button class="btn small line" onClick=${() => app.openDuel({ opponent: p })}>Duell</button></div>`)
+    ${online.length ? online.map(p => html`<div class="online-row"><span class="av-online"><${Avatar} look=${p.look} size=${34} /><i class="dot" aria-hidden="true"></i></span><b>${p.name}</b><button class="btn small line" onClick=${() => app.openDuel({ opponent: p })}>Duell</button></div>`)
       : html`<p class="entry-meta">Gerade ist niemand sonst online. Starte ein Duell und teile den Link.</p>`}
     ${open.length > 0 && html`<h3 class="duel-sub">Offene Duelle</h3>
       ${open.map(d => html`<div class="online-row"><span class="duel-ico" aria-hidden="true">⚔️</span><span class="ce-body"><b>${d.hostName}</b><span class="entry-meta">${[d.settings?.label, d.settings?.count && `${d.settings.count} Fragen`].filter(Boolean).join(' · ')}</span></span><button class="btn small marker" onClick=${() => app.openDuel({ join: d.id })}>Mitmachen</button></div>`)}`}
@@ -157,7 +158,7 @@ function KlasseServer() {
       <button class="btn primary block" onClick=${() => invite(o.class)}>Einladung kopieren</button>
     </div>
     <div class="card"><h2>Rangliste dieser Woche</h2>
-      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><b>${m.name}${m.me ? ' (du)' : ''}</b><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
+      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><span class="rank-who"><${Avatar} look=${m.look} size=${30} /><b>${m.name}${m.me ? ' (du)' : ''}</b></span><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
       <p class="entry-meta" style="margin-top:8px">XP und Duell-Siege von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
     </div>
     <div class="card"><h2>Termine der Klasse</h2>

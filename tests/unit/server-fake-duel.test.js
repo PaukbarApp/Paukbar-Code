@@ -88,3 +88,12 @@ test('fake channels: messages reach the others (not me), presence lists who is t
   hermine.channel(`duel:${id}`, { key: 'guest' }).leave();
   a.leave();
 });
+
+test("fake class overview carries each member's look (unknown ids become the default)", async () => {
+  const { noel, hermine } = await setup();
+  const s = (await hermine.getState()).state; s.profile.look = { avatar: 'cool', frame: 'lila', title: 'quizfan' }; await hermine.putState(s, { force: true });
+  const n = (await noel.getState()).state; n.profile.look = { avatar: 'x"><b>', frame: 'gold', title: '' }; await noel.putState(n, { force: true });
+  const m = Object.fromEntries((await noel.classOverview()).members.map(x => [x.name, x.look]));
+  assert.deepEqual(m.Hermine, { avatar: 'cool', frame: 'lila', title: 'quizfan' });
+  assert.deepEqual(m.Noel, { avatar: 'blitzi', frame: 'gold', title: '' });
+});

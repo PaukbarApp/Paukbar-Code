@@ -7,7 +7,7 @@ export const DUEL_TIMING = { answerMs: 20000, revealMs: 3500, graceMs: 1500, gon
 
 const over = st => st?.status === 'done' || st?.status === 'cancelled';
 
-export function createDuelGame({ server, duel, name = '', timing = {}, onChange = () => {}, now = () => Date.now() }) {
+export function createDuelGame({ server, duel, name = '', look = null, timing = {}, onChange = () => {}, now = () => Date.now() }) {
   const T = { ...DUEL_TIMING, ...timing };
   const id = duel.id;
   const host = duel.role === 'host';
@@ -19,7 +19,7 @@ export function createDuelGame({ server, duel, name = '', timing = {}, onChange 
   let ch = null;
   let v = {
     phase: over(duel) ? 'done' : 'lobby', duel, idx: -1, qStart: 0, answeredMe: false, answeredThem: false, mine: null,
-    themOnline: false, themName: (host ? duel.guestName : duel.hostName) || '', live: true, error: null,
+    themOnline: false, themName: (host ? duel.guestName : duel.hostName) || '', themLook: null, live: true, error: null,
   };
 
   const set = patch => { if (disposed) return; v = { ...v, ...patch }; onChange(v); };
@@ -130,7 +130,7 @@ export function createDuelGame({ server, duel, name = '', timing = {}, onChange 
   const onPresence = list => {
     if (disposed) return;
     const other = list.find(p => p.key !== duel.role);
-    set({ themOnline: !!other, themName: other?.name || v.themName });
+    set({ themOnline: !!other, themName: other?.name || v.themName, themLook: other?.look || v.themLook });
     if (other) clear('gone');
     else if ((v.phase === 'question' || v.phase === 'reveal') && !timers.gone) arm('gone', T.goneMs, () => finish('gone'));
     if (v.phase === 'lobby' && host) fresh().then(st => { if (st && !disposed) { if (over(st)) toDone(st); else set({ duel: st, themName: st.guestName || v.themName }); } });
@@ -138,7 +138,7 @@ export function createDuelGame({ server, duel, name = '', timing = {}, onChange 
 
   try {
     ch = server.channel(`duel:${id}`, {
-      key: duel.role, meta: { name }, onMessage, onPresence,
+      key: duel.role, meta: { name, look }, onMessage, onPresence,
       onStatus: st => set({ live: st === 'SUBSCRIBED' || (st !== 'CHANNEL_ERROR' && st !== 'TIMED_OUT' && v.live) }),
     });
   } catch { v = { ...v, live: false }; }

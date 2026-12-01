@@ -25,6 +25,7 @@ import { RandomExamSheet, NotfallView } from './ui/Insights.js';
 import { KlasseTab } from './ui/KlasseTab.js';
 import { DuelView } from './ui/Duel.js';
 import { useClassLive } from './ui/classLive.js';
+import { lookOf } from './logic/pass.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
@@ -138,7 +139,7 @@ export function App({ store, initialState, caps, server = null, account: initial
   }, []);
 
   // Website: who of my class is online, duel invites, and duel links (#duel=<id>).
-  const classLive = useClassLive(server, account, state.profile.name);
+  const classLive = useClassLive(server, account, state.profile.name, lookOf(state));
   useEffect(() => {
     if (!server) return undefined;
     const openLink = () => {

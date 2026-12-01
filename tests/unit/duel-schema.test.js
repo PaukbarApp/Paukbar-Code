@@ -146,3 +146,13 @@ test('realtime: only my class hears class:<id>, only host and guest hear duel:<i
   await q(`insert into realtime.messages (topic, payload) values ($1, '{}')`, [`duel:${duelId}`]);
   await root();
 });
+
+test("overview shows each member's look, but only safe ids", async () => {
+  await root();
+  await q(`update user_state set state = jsonb_set(state, '{profile,look}', $2::jsonb) where user_id = $1`, [A, JSON.stringify({ avatar: 'cool', frame: 'lila', title: 'quizfan' })]);
+  await q(`update user_state set state = jsonb_set(state, '{profile,look}', $2::jsonb) where user_id = $1`, [B, JSON.stringify({ avatar: '<img src=x>', frame: 5, title: 'a'.repeat(40) })]);
+  await as(A);
+  const m = Object.fromEntries((await one(`select class_overview()`)).members.map(x => [x.name, x.look]));
+  assert.deepEqual(m.Noel, { avatar: 'cool', frame: 'lila', title: 'quizfan' });
+  assert.deepEqual(m.Hermine, { avatar: null, frame: null, title: null });
+});

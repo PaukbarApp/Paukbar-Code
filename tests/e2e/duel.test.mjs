@@ -162,3 +162,19 @@ test('opponent disappears while ahead: the result names them, not me', async () 
   await dlg.getByText('Hermine war nicht mehr da – gewertet nach Punkten.').waitFor({ timeout: 15000 });
   await page.context().close();
 });
+
+test('the class shows avatars: ranking, online now and the duel score', async () => {
+  const page = await signedIn('Noel');
+  await foundClass(page);
+  await addBot(page, { look: { avatar: 'cool', frame: 'lila' } });
+  await page.locator('.rank-row', { hasText: 'Noel (du)' }).locator('.pb-avatar').waitFor();
+  await page.locator('.online-row', { hasText: 'Hermine' }).locator('.pb-avatar.f-lila').waitFor();
+  await page.locator('.online-row', { hasText: 'Hermine' }).getByRole('button', { name: 'Duell' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Quiz-Duell' });
+  await dlg.getByRole('button', { name: 'Fach', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Duell erstellen' }).click();
+  await dlg.getByRole('button', { name: 'Duell starten' }).click();
+  await until(page, () => window.__PAUKBAR_TEST__.duelQ?.phase === 'question');
+  assert.equal(await dlg.locator('.duel-score .pb-avatar').count(), 2);
+  await page.context().close();
+});

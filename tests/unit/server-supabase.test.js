@@ -134,7 +134,7 @@ test('classes over RPC: names, arguments and error mapping', async () => {
   assert.deepEqual(await s.createClass('FOW12'), { id: 'c1', code: 'FOW12-7KQ', name: 'FOW12' });
   assert.deepEqual(client.calls.find(c => c[1] === 'create_class')[2], { class_name: 'FOW12' });
   assert.equal(await code(s.joinClass('x')), 'already_in_class');
-  assert.deepEqual((await s.classOverview()).members, [{ name: 'Noel', weekXp: 30, weekWins: 0, me: true }]);
+  assert.deepEqual((await s.classOverview()).members, [{ name: 'Noel', weekXp: 30, weekWins: 0, me: true, look: { avatar: 'blitzi', frame: 'none', title: '' } }]);
   const bad = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_class': { data: null, error: { code: 'P0001', message: 'bad_code' } } } }) });
   assert.equal(await code(bad.joinClass('NOPE-123')), 'bad_code');
 });
@@ -180,8 +180,8 @@ test('duel errors become short codes; the class overview has week wins', async (
     const s = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_duel': { data: null, error: { message: c, code: 'P0001' } } } }) });
     assert.equal(await code(s.joinDuel('d1')), c);
   }
-  const s = createSupabaseServer({ client: mockClient({ answers: { 'rpc:class_overview': { data: { class: { id: 'c1', code: 'FOW12-ABCDE', name: 'FOW12' }, members: [{ name: 'Noel', week_xp: 30, week_wins: 2, me: true }] }, error: null } } }) });
-  assert.deepEqual((await s.classOverview()).members, [{ name: 'Noel', weekXp: 30, weekWins: 2, me: true }]);
+  const s = createSupabaseServer({ client: mockClient({ answers: { 'rpc:class_overview': { data: { class: { id: 'c1', code: 'FOW12-ABCDE', name: 'FOW12' }, members: [{ name: 'Noel', week_xp: 30, week_wins: 2, me: true, look: { avatar: 'cool', frame: null, title: null } }] }, error: null } } }) });
+  assert.deepEqual((await s.classOverview()).members, [{ name: 'Noel', weekXp: 30, weekWins: 2, me: true, look: { avatar: 'cool', frame: 'none', title: '' } }]);
 });
 
 test('channel: private with a presence key, no echo, meta tracked once joined, presence as a list', async () => {

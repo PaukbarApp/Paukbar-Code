@@ -6,6 +6,7 @@ import { defaultState } from '../state/schema.js';
 import { todayKey, weekOf } from '../logic/dates.js';
 import { duelPoints } from '../logic/duel.js';
 import { createDuelGame } from '../logic/duelGame.js';
+import { lookOf } from '../logic/pass.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -174,7 +175,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const c = myClass();
       if (!c) return null;
       const members = [...users.values()].filter(x => x.classId === c.id)
-        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), weekWins: weekWins(x), me: x.userId === u.userId }))
+        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), weekWins: weekWins(x), me: x.userId === u.userId, look: lookOf(x.state?.profile?.look || {}) }))
         .sort((a, b) => b.weekXp - a.weekXp || a.name.localeCompare(b.name));
       return { class: classOut(c), members };
     },
@@ -356,18 +357,18 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   // Test helper: a classmate bot in my class – online in the class channel, accepts invites (or joins/hosts
   // a duel on request) and answers each question after delayMs (correct: true/false or idx => bool).
   let bots = 0;
-  server._bot = ({ name = 'Bot', correct = true, delayMs = 150, timing } = {}) => {
+  server._bot = ({ name = 'Bot', correct = true, delayMs = 150, timing, look = null } = {}) => {
     const k = ++bots;
     const email = `bot${k}@x.de`;
     const view = server._view(email);
     const u = users.get(email);
-    const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name };
+    const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name, ...(look ? { look } : {}) };
     u.state = st; u.updatedAt = nextTs(); u.classId = need().classId;
     const key = `bot${k}`;
     let game = null, pending = null;
     const play = duel => {
       game?.dispose();
-      const g = createDuelGame({ server: view, duel, name, timing, onChange: v => {
+      const g = createDuelGame({ server: view, duel, name, look: st.profile.look, timing, onChange: v => {
         if (v.phase === 'lobby' && v.duel.role === 'host' && v.themOnline) g.start();
         if (v.phase === 'question' && !v.answeredMe && !pending) {
           const i = v.idx;
@@ -378,7 +379,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     };
     const join = async id => play(await view.joinDuel(id));
     let present = [];
-    const cls = view.channel(`class:${u.classId}`, { key, meta: { name }, onPresence: l => { present = l; }, onMessage: m => { if (m?.t === 'invite' && m.to === key) join(m.duelId); } });
+    const cls = view.channel(`class:${u.classId}`, { key, meta: { name, look: st.profile.look }, onPresence: l => { present = l; }, onMessage: m => { if (m?.t === 'invite' && m.to === key) join(m.duelId); } });
     return {
       key, join,
       async host({ settings = {}, questions }) { const id = await view.createDuel({ settings, questions }); play(await view.duelState(id)); return id; },

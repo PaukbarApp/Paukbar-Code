@@ -200,7 +200,14 @@ language sql security definer set search_path = public as $$
   where status in ('lobby', 'running') and coalesce(started_at, created_at) < now() - interval '15 minutes'
 $$;
 
--- My class with its members: display name, XP from Monday to today (Europe/Berlin) and duel wins of this week only.
+-- Avatar/frame/title ids from the app profile: only short plain ids, anything else is null.
+create or replace function public.look_id(j jsonb) returns text
+language sql immutable set search_path = public as $$
+  select case when jsonb_typeof(j) = 'string' and (j #>> '{}') ~ '^[a-z0-9-]{1,20}$' then j #>> '{}' end
+$$;
+revoke all on function public.look_id(jsonb) from public, anon, authenticated;
+
+-- My class with its members: display name, look, XP from Monday to today (Europe/Berlin) and duel wins of this week only.
 create or replace function public.class_overview() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare cid uuid := public.my_class_id(); members jsonb;
@@ -212,7 +219,11 @@ begin
       'week_xp', w.xp,
       'week_wins', (select count(*) from public.duels d where d.class_id = cid and d.status = 'done' and d.winner = m.user_id
                       and d.ended_at >= (date_trunc('week', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin')),
-      'me', m.user_id = auth.uid()) as x
+      'me', m.user_id = auth.uid(),
+      'look', jsonb_build_object(
+        'avatar', public.look_id(s.state->'profile'->'look'->'avatar'),
+        'frame', public.look_id(s.state->'profile'->'look'->'frame'),
+        'title', public.look_id(s.state->'profile'->'look'->'title'))) as x
     from public.class_members m
     left join public.user_state s on s.user_id = m.user_id
     cross join lateral (
