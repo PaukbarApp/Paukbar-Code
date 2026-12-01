@@ -16,3 +16,12 @@ create or replace function storage.foldername(name text) returns text[] language
 alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
+-- Realtime stand-in: private channels check policies on realtime.messages with realtime.topic().
+create schema if not exists realtime;
+create table if not exists realtime.messages (id bigserial primary key, topic text not null, extension text not null default 'broadcast', payload jsonb, event text, private boolean default true, inserted_at timestamptz default now());
+create or replace function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to anon, authenticated;
+grant select, insert on realtime.messages to authenticated;
+grant usage, select on all sequences in schema realtime to authenticated;
+grant execute on function realtime.topic() to anon, authenticated;

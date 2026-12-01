@@ -1,4 +1,4 @@
--- Paukbar: classes on the server (run after schema.sql; can run again safely).
+-- Paukbar: classes and live quiz duels on the server (run after schema.sql; can run again safely).
 -- One class per person, joined with a code like FOW12-7KQ4M (5 random characters; wrong codes are rate-limited). Members see each other's
 -- display name (from the app profile) and this week's XP only; shared dates are visible to
 -- members, changed only by their author. The last member leaving removes the class.
@@ -141,20 +141,66 @@ begin
   return public.class_json(cid);
 end $$;
 
--- Leaving removes my shared dates; the last member leaving removes the whole class.
+-- Leaving removes my shared dates and ends my open duels; the last member leaving removes the whole class.
 create or replace function public.leave_class() returns void
 language plpgsql security definer set search_path = public as $$
 declare cid uuid;
 begin
   delete from public.class_members where user_id = auth.uid() returning class_id into cid;
   if cid is null then return; end if;
+  update public.duels set status = 'cancelled', ended_at = now(), ended_reason = 'left'
+    where status in ('lobby', 'running') and auth.uid() in (host, guest);
   delete from public.class_entries where class_id = cid and author = auth.uid();
   if not exists (select 1 from public.class_members where class_id = cid) then
     delete from public.classes where id = cid;
   end if;
 end $$;
 
--- My class with its members: display name and XP from Monday to today (Europe/Berlin) only.
+-- Live quiz duels, only inside one class. Clients never touch these tables, only the functions below.
+create table if not exists public.duels (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  host uuid not null references auth.users(id) on delete cascade,
+  guest uuid references auth.users(id) on delete set null,
+  status text not null default 'lobby' check (status in ('lobby', 'running', 'done', 'cancelled')),
+  settings jsonb not null default '{}'::jsonb,
+  questions jsonb not null check (jsonb_typeof(questions) = 'array' and jsonb_array_length(questions) between 1 and 15),
+  cur_idx int not null default -1,
+  winner uuid,
+  ended_reason text,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  ended_at timestamptz
+);
+create index if not exists duels_class_status on public.duels (class_id, status);
+create table if not exists public.duel_answers (
+  duel_id uuid not null references public.duels(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  idx int not null check (idx between 0 and 14),
+  correct boolean not null,
+  ms int not null,
+  points int not null,
+  at timestamptz not null default now(),
+  primary key (duel_id, user_id, idx)
+);
+alter table public.duels enable row level security;
+alter table public.duel_answers enable row level security;
+revoke all on public.duels, public.duel_answers from anon, authenticated;
+
+-- Display name from the synced app profile.
+create or replace function public.member_name(uid uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select nullif(trim(state->'profile'->>'name'), '') from public.user_state where user_id = uid), 'Ohne Namen')
+$$;
+
+-- Duels left in the lobby or running for more than 15 minutes are over.
+create or replace function public.expire_duels() returns void
+language sql security definer set search_path = public as $$
+  update public.duels set status = 'cancelled', ended_at = now(), ended_reason = 'expired'
+  where status in ('lobby', 'running') and coalesce(started_at, created_at) < now() - interval '15 minutes'
+$$;
+
+-- My class with its members: display name, XP from Monday to today (Europe/Berlin) and duel wins of this week only.
 create or replace function public.class_overview() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare cid uuid := public.my_class_id(); members jsonb;
@@ -164,6 +210,8 @@ begin
     select jsonb_build_object(
       'name', coalesce(nullif(trim(s.state->'profile'->>'name'), ''), 'Ohne Namen'),
       'week_xp', w.xp,
+      'week_wins', (select count(*) from public.duels d where d.class_id = cid and d.status = 'done' and d.winner = m.user_id
+                      and d.ended_at >= (date_trunc('week', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin')),
       'me', m.user_id = auth.uid()) as x
     from public.class_members m
     left join public.user_state s on s.user_id = m.user_id
@@ -180,3 +228,200 @@ end $$;
 revoke all on function public.create_class(text), public.join_class(text), public.leave_class(), public.class_overview(), public.class_json(uuid), public.my_class_id() from public, anon;
 revoke all on function public.class_json(uuid) from authenticated;
 grant execute on function public.create_class(text), public.join_class(text), public.leave_class(), public.class_overview(), public.my_class_id() to authenticated;
+
+-- ---------- Duel functions ----------
+-- The duel I take part in (host or guest), after expiring old ones.
+create or replace function public.my_duel(duel uuid) returns public.duels
+language plpgsql security definer set search_path = public as $$
+declare d public.duels;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  perform public.expire_duels();
+  select * into d from public.duels where id = duel;
+  if d.id is null or auth.uid() not in (d.host, coalesce(d.guest, d.host)) then raise exception 'forbidden' using errcode = '42501'; end if;
+  return d;
+end $$;
+
+-- Everything a player needs, seen from the caller ("me"/"them"); no user ids.
+create or replace function public.duel_json(duel uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d public.duels; other uuid; mine int; theirs int;
+begin
+  select * into d from public.duels where id = duel;
+  other := case when auth.uid() = d.host then d.guest else d.host end;
+  select coalesce(sum(points), 0) into mine from public.duel_answers where duel_id = duel and user_id = auth.uid();
+  select coalesce(sum(points), 0) into theirs from public.duel_answers where duel_id = duel and user_id = other;
+  return jsonb_build_object(
+    'id', d.id, 'status', d.status, 'settings', d.settings, 'questions', d.questions, 'cur_idx', d.cur_idx,
+    'role', case when auth.uid() = d.host then 'host' else 'guest' end,
+    'host_name', public.member_name(d.host),
+    'guest_name', case when d.guest is null then null else public.member_name(d.guest) end,
+    'answers', coalesce((select jsonb_agg(jsonb_build_object('idx', a.idx, 'who', case when a.user_id = auth.uid() then 'me' else 'them' end,
+                          'correct', a.correct, 'points', a.points) order by a.idx, a.at) from public.duel_answers a where a.duel_id = duel), '[]'::jsonb),
+    'totals', jsonb_build_object('me', mine, 'them', theirs),
+    'result', case when d.status <> 'done' then null when d.winner is null then 'tie' when d.winner = auth.uid() then 'win' else 'loss' end,
+    'ended_reason', d.ended_reason);
+end $$;
+
+-- New duel in my class (the host picked the questions). My older open duel is replaced.
+create or replace function public.create_duel(duel_settings jsonb, duel_questions jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare cid uuid := public.my_class_id(); clean jsonb; new_id uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  if cid is null then raise exception 'no_class'; end if;
+  if jsonb_typeof(duel_questions) is distinct from 'array' or jsonb_array_length(duel_questions) not between 1 and 15 then raise exception 'bad_duel'; end if;
+  if exists (select 1 from jsonb_array_elements(duel_questions) q where not coalesce(
+      jsonb_typeof(q->'topicId') = 'string' and char_length(q->>'topicId') between 1 and 40
+      and jsonb_typeof(q->'qi') = 'number' and (q->>'qi') ~ '^[0-9]{1,2}$', false)) then raise exception 'bad_duel'; end if;
+  select jsonb_agg(jsonb_build_object('topicId', q->>'topicId', 'qi', (q->>'qi')::int) order by n) into clean
+    from jsonb_array_elements(duel_questions) with ordinality as t(q, n);
+  perform public.expire_duels();
+  update public.duels set status = 'cancelled', ended_at = now(), ended_reason = 'replaced' where host = auth.uid() and status = 'lobby';
+  insert into public.duels (class_id, host, settings, questions) values (cid, auth.uid(), jsonb_build_object(
+      'scope', left(duel_settings->>'scope', 10),
+      'id', left(duel_settings->>'id', 40),
+      'label', left(duel_settings->>'label', 60),
+      'count', case when duel_settings->>'count' ~ '^[0-9]{1,2}$' then (duel_settings->>'count')::int end,
+      'level', case when duel_settings->>'level' in ('leicht', 'mittel', 'schwer') then duel_settings->>'level' else 'mittel' end,
+      'build', left(duel_settings->>'build', 20)), clean)
+    returning id into new_id;
+  return new_id;
+end $$;
+
+-- Take the free seat of an open duel in my class (by link or from the list).
+create or replace function public.join_duel(duel uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.duels;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  perform public.expire_duels();
+  select * into d from public.duels where id = duel for update;
+  if d.id is null then raise exception 'duel_over'; end if;
+  if d.class_id is distinct from public.my_class_id() then raise exception 'not_your_class'; end if;
+  if auth.uid() in (d.host, coalesce(d.guest, d.host)) then return public.duel_json(duel); end if;
+  if d.status <> 'lobby' then raise exception 'duel_over'; end if;
+  if d.guest is not null then raise exception 'duel_taken'; end if;
+  update public.duels set guest = auth.uid() where id = duel;
+  return public.duel_json(duel);
+end $$;
+
+create or replace function public.duel_state(duel uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.my_duel(duel);
+  return public.duel_json(duel);
+end $$;
+
+-- The host starts once the guest is there; the first question is number 0.
+create or replace function public.start_duel(duel uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare d public.duels := public.my_duel(duel);
+begin
+  if d.host <> auth.uid() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if d.status = 'running' then return; end if;
+  if d.status <> 'lobby' then raise exception 'duel_over'; end if;
+  if d.guest is null then raise exception 'no_guest'; end if;
+  update public.duels set status = 'running', started_at = now(), cur_idx = 0 where id = duel;
+end $$;
+
+-- The host moves on to the next question (asking again for the current one is fine).
+create or replace function public.set_question(duel uuid, q_idx int) returns void
+language plpgsql security definer set search_path = public as $$
+declare d public.duels := public.my_duel(duel);
+begin
+  if d.host <> auth.uid() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if d.status <> 'running' then raise exception 'duel_over'; end if;
+  if q_idx is not null and q_idx <= d.cur_idx then return; end if;
+  if q_idx is distinct from d.cur_idx + 1 or q_idx >= jsonb_array_length(d.questions) then raise exception 'bad_idx'; end if;
+  update public.duels set cur_idx = q_idx where id = duel;
+end $$;
+
+-- One answer per person and question; points: right = 100 + up to 50 for speed (20 s), wrong = 0.
+create or replace function public.submit_answer(duel uuid, q_idx int, is_correct boolean, answer_ms int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.duels := public.my_duel(duel); clamped int;
+begin
+  if d.status <> 'running' then raise exception 'duel_over'; end if;
+  if q_idx is distinct from d.cur_idx then raise exception 'bad_idx'; end if;
+  clamped := least(greatest(coalesce(answer_ms, 20000), 0), 20000);
+  insert into public.duel_answers (duel_id, user_id, idx, correct, ms, points)
+    values (duel, auth.uid(), q_idx, coalesce(is_correct, false), clamped,
+            case when is_correct then 100 + round(50 * (20000 - clamped) / 20000.0) else 0 end)
+    on conflict do nothing;
+  return jsonb_build_object('count', (select count(*) from public.duel_answers where duel_id = duel and idx = q_idx));
+end $$;
+
+-- Either player ends the duel: more points wins, same points is a draw. Missing answers count 0.
+create or replace function public.finish_duel(duel uuid, end_reason text default 'normal') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.duels := public.my_duel(duel); hp int; gp int;
+begin
+  if d.status = 'running' then
+    select coalesce(sum(points), 0) into hp from public.duel_answers where duel_id = duel and user_id = d.host;
+    select coalesce(sum(points), 0) into gp from public.duel_answers where duel_id = duel and user_id = d.guest;
+    update public.duels set status = 'done', ended_at = now(),
+      ended_reason = case when end_reason = 'gone' then 'gone' else 'normal' end,
+      winner = case when hp > gp then d.host when gp > hp then d.guest end
+      where id = duel;
+  elsif d.status = 'lobby' then
+    update public.duels set status = 'cancelled', ended_at = now(), ended_reason = 'cancelled' where id = duel;
+  end if;
+  return public.duel_json(duel);
+end $$;
+
+-- Leave a duel: in the lobby the host closes it and a guest frees the seat; while running the other one wins.
+create or replace function public.cancel_duel(duel uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare d public.duels := public.my_duel(duel);
+begin
+  if d.status = 'lobby' then
+    if d.host = auth.uid() then update public.duels set status = 'cancelled', ended_at = now(), ended_reason = 'cancelled' where id = duel;
+    else update public.duels set guest = null where id = duel; end if;
+  elsif d.status = 'running' then
+    update public.duels set status = 'done', ended_at = now(), ended_reason = 'forfeit',
+      winner = case when d.host = auth.uid() then d.guest else d.host end where id = duel;
+  end if;
+end $$;
+
+-- For the Klasse tab: open duels of others in my class and my last 5 results.
+create or replace function public.class_duels() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare cid uuid := public.my_class_id();
+begin
+  if cid is null then return null; end if;
+  perform public.expire_duels();
+  return jsonb_build_object(
+    'open', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'host_name', public.member_name(d.host), 'settings', d.settings) order by d.created_at desc)
+      from public.duels d where d.class_id = cid and d.status = 'lobby' and d.guest is null and d.host <> auth.uid()), '[]'::jsonb),
+    'recent', coalesce((select jsonb_agg(r.x order by r.ended_at desc) from (
+      select d.ended_at, jsonb_build_object('id', d.id,
+        'opponent', public.member_name(case when d.host = auth.uid() then d.guest else d.host end),
+        'mine', (select coalesce(sum(points), 0) from public.duel_answers a where a.duel_id = d.id and a.user_id = auth.uid()),
+        'theirs', (select coalesce(sum(points), 0) from public.duel_answers a where a.duel_id = d.id and a.user_id <> auth.uid()),
+        'result', case when d.winner is null then 'tie' when d.winner = auth.uid() then 'win' else 'loss' end,
+        'ended_at', d.ended_at) as x
+      from public.duels d where d.class_id = cid and d.status = 'done' and auth.uid() in (d.host, d.guest)
+      order by d.ended_at desc limit 5) r), '[]'::jsonb));
+end $$;
+
+-- Realtime (private channels): class:<id> only for its members, duel:<id> only for host and guest.
+create or replace function public.can_use_topic(topic text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare kind text := split_part(coalesce(topic, ''), ':', 1); rest text := substr(coalesce(topic, ''), length(split_part(coalesce(topic, ''), ':', 1)) + 2);
+begin
+  if auth.uid() is null or rest !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
+  if kind = 'class' then return coalesce(rest::uuid = public.my_class_id(), false); end if;
+  if kind = 'duel' then return exists (select 1 from public.duels where id = rest::uuid and auth.uid() in (host, guest)); end if;
+  return false;
+end $$;
+drop policy if exists paukbar_rt_read on realtime.messages;
+create policy paukbar_rt_read on realtime.messages for select to authenticated using (public.can_use_topic(realtime.topic()));
+drop policy if exists paukbar_rt_write on realtime.messages;
+create policy paukbar_rt_write on realtime.messages for insert to authenticated with check (public.can_use_topic(realtime.topic()));
+
+revoke all on function public.member_name(uuid), public.expire_duels(), public.my_duel(uuid), public.duel_json(uuid) from public, anon, authenticated;
+revoke all on function public.create_duel(jsonb, jsonb), public.join_duel(uuid), public.duel_state(uuid), public.start_duel(uuid), public.set_question(uuid, int),
+  public.submit_answer(uuid, int, boolean, int), public.finish_duel(uuid, text), public.cancel_duel(uuid), public.class_duels(), public.can_use_topic(text) from public, anon;
+grant execute on function public.create_duel(jsonb, jsonb), public.join_duel(uuid), public.duel_state(uuid), public.start_duel(uuid), public.set_question(uuid, int),
+  public.submit_answer(uuid, int, boolean, int), public.finish_duel(uuid, text), public.cancel_duel(uuid), public.class_duels(), public.can_use_topic(text) to authenticated;
