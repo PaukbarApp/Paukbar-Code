@@ -85,6 +85,7 @@ export function SheetView({ topicId }) {
     </article>
     <div class="sheet-actions">
       <button class="btn primary block" onClick=${() => app.startQuiz(topicId)}><${IconPlay} />Jetzt das Quiz machen</button>
+      <button class="btn line block" onClick=${() => app.openCards(topicId)}>Mit Karteikarten wiederholen</button>
       ${unlocked && html`<button class="btn line block" disabled=${busy} onClick=${download}><${IconDownload} />${busy ? 'Wird erstellt …' : 'Als Bild speichern'}</button>`}
     </div>
   </div></div>`;

@@ -14,6 +14,7 @@ export function defaultState() {
     planner: { entries: [], customSubjects: [] },
     ki: { day: '', count: 0 },
     tourDone: false,
+    cards: {},
   };
 }
 

@@ -1,4 +1,6 @@
 import { quizXp, isPassed } from '../logic/progress.js';
+import { INTERVALS } from '../logic/cards.js';
+import { addDays } from '../logic/dates.js';
 
 const uid = p => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const withPlanner = (s, patch) => ({ ...s, planner: { ...s.planner, ...patch } });
@@ -42,6 +44,15 @@ export const recordTraining = (s, today, correct) => ({
   xp: s.xp + (correct ? 20 : 0),
   activeDays: s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today],
 });
+export function reviewCard(s, cardId, known, today) {
+  const box = known ? Math.min(5, (s.cards[cardId]?.box || 1) + 1) : 1;
+  return {
+    ...s,
+    xp: s.xp + (known ? 2 : 0),
+    activeDays: s.activeDays.includes(today) ? s.activeDays : [...s.activeDays, today],
+    cards: { ...s.cards, [cardId]: { box, due: addDays(today, INTERVALS[known ? box - 1 : 0]) } },
+  };
+}
 export const finishTour = s => ({ ...s, tourDone: true });
 export const restartTour = s => ({ ...s, tourDone: false });
 export const resetProgress = s => ({ ...s, progress: {}, xp: 0, activeDays: [] });
