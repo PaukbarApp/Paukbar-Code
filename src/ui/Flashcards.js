@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'preact/hooks';
+import { useState, useMemo, useRef } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { Mascot } from './Mascot.js';
-import { IconX } from './icons.js';
+import { IconX, IconBack } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
 import { cardsForTopic, dueCards } from '../logic/cards.js';
@@ -20,10 +20,21 @@ export function Flashcards({ topicId }) {
   const [known, setKnown] = useState(0);
   const [started, setStarted] = useState(queue.length > 0);
   const card = byId[queue[0]];
+  const history = useRef([]);
+  const [canUndo, setCanUndo] = useState(false);
   const answer = ok => {
+    history.current.push({ queue, known, global: app.getState() });
+    setCanUndo(true);
     app.dispatch(A.reviewCard, card.id, ok, app.today);
     setFlipped(false);
     if (ok) { setKnown(k => k + 1); setQueue(q => q.slice(1)); } else setQueue(q => [...q.slice(1), q[0]]);
+  };
+  const undo = () => {
+    const h = history.current.pop();
+    if (!h) return;
+    app.dispatch(A.replaceState, h.global);
+    setQueue(h.queue); setKnown(h.known); setFlipped(false);
+    setCanUndo(history.current.length > 0);
   };
   const practiceAll = () => { setQueue(shuffle(all).map(c => c.id)); setStarted(true); setKnown(0); };
 
@@ -54,6 +65,7 @@ export function Flashcards({ topicId }) {
         </div>
       </div>
       <div class="sheet-actions">
+        <button class="btn small ghost fc-undo" aria-label="Zurück zur letzten Karte" disabled=${!canUndo} onClick=${undo}><${IconBack} />Zurück</button>
         ${!flipped
           ? html`<button class="btn primary block" onClick=${() => setFlipped(true)}>Umdrehen</button>`
           : html`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">

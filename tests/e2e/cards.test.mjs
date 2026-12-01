@@ -21,6 +21,15 @@ test('Karteikarten: flip, know, repeat, finish, nothing due afterwards', async (
   assert.match(await ov.locator('.flashcard').getAttribute('class'), /flipped/);
   await ov.getByRole('button', { name: 'Nochmal' }).click();
   assert.equal(await remaining(), n);
+  assert.equal(await ov.getByRole('button', { name: 'Zurück zur letzten Karte' }).isEnabled(), true);
+  const front1 = await ov.locator('.fc-front').innerText();
+  await ov.getByRole('button', { name: 'Umdrehen' }).click();
+  await ov.getByRole('button', { name: 'Wusste ich' }).click();
+  const xpAfter = await page.locator('.stats').innerText();
+  await ov.getByRole('button', { name: 'Zurück zur letzten Karte' }).click();
+  assert.equal(await ov.locator('.fc-front').innerText(), front1);
+  assert.equal(await remaining(), n);
+  assert.notEqual(await page.locator('.stats').innerText(), xpAfter);
   for (let i = 0; i < n; i++) {
     await ov.getByRole('button', { name: 'Umdrehen' }).click();
     await ov.getByRole('button', { name: 'Wusste ich' }).click();

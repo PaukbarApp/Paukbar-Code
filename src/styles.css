@@ -494,3 +494,5 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .grade-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .grade-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .grade-chip { border: 0; border-radius: 999px; padding: 4px 10px; background: var(--surface-2); font-weight: 700; font-size: 13px; }
+.fc-undo { justify-self: start; }
+.fc-undo:disabled { opacity: .4; }
