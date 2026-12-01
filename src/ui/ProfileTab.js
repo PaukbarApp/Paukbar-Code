@@ -17,7 +17,7 @@ import { LearnCalendar } from './Insights.js';
 import { forgetPhone } from './Login.js';
 import { AdminPanel } from './Admin.js';
 import { Avatar, LookSheet, PassView, PassBar } from './Avatar.js';
-import { lookOf, levelInfo, titleOf, passTrack, isUnlocked } from '../logic/pass.js';
+import { ownLook, levelInfo, titleOf, passTrack, isUnlocked } from '../logic/pass.js';
 import { overallAverage, subjectAverage } from '../logic/grades.js';
 import { plannerSubject } from '../content/catalog.js';
 
@@ -95,7 +95,7 @@ export function ProfileTab() {
   const p = state.profile;
   const admin = !!(app.server && app.account?.isAdmin);
   const [part, setPart] = useState('dashboard');
-  const look = lookOf(state);
+  const look = ownLook(state);
   const parts = [['dashboard', 'Dashboard'], ['profil', 'Profil'], ['support', 'Support'], ...(admin ? [['admin', 'Admin']] : [])];
   return html`<div class="page">
     <div class="profile-top">
@@ -151,7 +151,7 @@ function Dashboard() {
 function Settings() {
   const app = useApp();
   const { state, store, caps } = app;
-  const look = lookOf(state);
+  const look = ownLook(state);
   const backup = async () => {
     try {
       const name = 'paukbar-sicherung.json';

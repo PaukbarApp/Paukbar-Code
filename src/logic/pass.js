@@ -66,19 +66,27 @@ export function isUnlocked(item, state) {
   return levelInfo(state.xp).level >= (item.level || 1);
 }
 
-// The look to show. With a full app state: own choice, locked items fall back to the default.
-// With a bare look (a classmate's): only known ids count.
-export function lookOf(src) {
-  const own = src && typeof src === 'object' && 'profile' in src;
-  const look = own ? src.profile?.look : src;
+function pickLook(look, ok) {
   const out = { ...DEFAULT_LOOK };
   for (const k of ['avatar', 'frame', 'title']) {
     const id = look && typeof look === 'object' ? look[k] : null;
     if (typeof id !== 'string' || !SAFE.test(id)) continue;
     const item = KIND[k].find(x => x.id === id);
-    if (item && (!own || isUnlocked(item, src))) out[k] = id;
+    if (item && ok(item)) out[k] = id;
   }
   return out;
+}
+// My own look from my full app state: locked items fall back to the default.
+export const ownLook = state => pickLook(state?.profile?.look, item => isUnlocked(item, state));
+// A classmate's look (presence or server data): only known ids count, nothing else is trusted.
+export const peerLook = look => pickLook(look, () => true);
+// Store only what is unlocked (after a reset, an old backup or the other device's state), so the class
+// sees the same as I do. Returns the same state when nothing changes.
+export function cleanLook(state) {
+  const c = ownLook(state);
+  const cur = state?.profile?.look || {};
+  if (c.avatar === cur.avatar && c.frame === cur.frame && c.title === cur.title) return state;
+  return { ...state, profile: { ...state.profile, look: c } };
 }
 
 export const avatarOf = id => AVATARS.find(a => a.id === id) || AVATARS[0];

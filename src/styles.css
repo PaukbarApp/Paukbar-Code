@@ -752,3 +752,6 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .duel-score .me, .duel-score .them { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .duel-score .them { justify-content: flex-end; }
 .duel-score .me > div, .duel-score .them > div { display: grid; min-width: 0; }
+.rank-name { display: grid; justify-items: start; min-width: 0; }
+.rank-name b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-name .look-title { font-size: 11px; padding: 1px 7px; margin-top: 2px; }

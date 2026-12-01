@@ -166,8 +166,11 @@ test('opponent disappears while ahead: the result names them, not me', async () 
 test('the class shows avatars: ranking, online now and the duel score', async () => {
   const page = await signedIn('Noel');
   await foundClass(page);
-  await addBot(page, { look: { avatar: 'cool', frame: 'lila' } });
+  await addBot(page, { look: { avatar: 'cool', frame: 'lila', title: 'quizfan' } });
+  await page.getByRole('tab', { name: 'Lernen' }).click();
+  await page.getByRole('tab', { name: 'Klasse' }).click();
   await page.locator('.rank-row', { hasText: 'Noel (du)' }).locator('.pb-avatar').waitFor();
+  await page.locator('.rank-row', { hasText: 'Hermine' }).getByText('Quiz-Fan').waitFor();
   await page.locator('.online-row', { hasText: 'Hermine' }).locator('.pb-avatar.f-lila').waitFor();
   await page.locator('.online-row', { hasText: 'Hermine' }).getByRole('button', { name: 'Duell' }).click();
   const dlg = page.getByRole('dialog', { name: 'Quiz-Duell' });

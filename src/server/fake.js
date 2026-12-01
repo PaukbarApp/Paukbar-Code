@@ -6,7 +6,7 @@ import { defaultState } from '../state/schema.js';
 import { todayKey, weekOf } from '../logic/dates.js';
 import { duelPoints } from '../logic/duel.js';
 import { createDuelGame } from '../logic/duelGame.js';
-import { lookOf } from '../logic/pass.js';
+import { peerLook } from '../logic/pass.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -175,7 +175,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const c = myClass();
       if (!c) return null;
       const members = [...users.values()].filter(x => x.classId === c.id)
-        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), weekWins: weekWins(x), me: x.userId === u.userId, look: lookOf(x.state?.profile?.look || {}) }))
+        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), weekWins: weekWins(x), me: x.userId === u.userId, look: peerLook(x.state?.profile?.look || {}) }))
         .sort((a, b) => b.weekXp - a.weekXp || a.name.localeCompare(b.name));
       return { class: classOut(c), members };
     },

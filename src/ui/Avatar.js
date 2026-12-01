@@ -3,7 +3,7 @@ import { useApp } from './context.js';
 import { Sheet } from './Sheet.js';
 import { IconX } from './icons.js';
 import * as A from '../state/actions.js';
-import { AVATARS, FRAMES, TITLES, avatarOf, isUnlocked, levelInfo, lookOf, passTrack, titleOf, LEVELS_MAX } from '../logic/pass.js';
+import { AVATARS, FRAMES, TITLES, avatarOf, isUnlocked, levelInfo, ownLook, peerLook, passTrack, titleOf, LEVELS_MAX } from '../logic/pass.js';
 import { badges } from '../logic/badges.js';
 
 const COLORS = { gelb: '#e4ff3a', pink: '#ff9ab8', mint: '#7cf0c5', blau: '#8fd0ff', orange: '#ffb35c', lila: '#c3b0ff', gold: '#ffd23f', neon: '#b9a4ff' };
@@ -40,9 +40,9 @@ export function BlitziFace({ id, label = '' }) {
   </svg>`;
 }
 
-// Avatar in its frame. `look` may come from a classmate (sanitized by lookOf).
+// Avatar in its frame. `look` may come from a classmate: only known ids are used.
 export function Avatar({ look, size = 48, label = '' }) {
-  const l = lookOf(look || {});
+  const l = peerLook(look);
   return html`<span class=${`pb-avatar f-${l.frame}`} style=${`--s:${size}px`}><span class="av-in"><${BlitziFace} id=${l.avatar} label=${label} /></span></span>`;
 }
 
@@ -51,7 +51,7 @@ const lockText = (item, state) => (isUnlocked(item, state) ? '' : item.badge ? `
 export function LookSheet() {
   const app = useApp();
   const s = app.state;
-  const cur = lookOf(s);
+  const cur = ownLook(s);
   const pick = (k, id) => app.dispatch(A.setLook, { [k]: id });
   return html`<${Sheet} onClose=${app.closeSheet} label="Aussehen">
     <h2>Dein Aussehen</h2>
@@ -89,7 +89,7 @@ export function PassView() {
   const app = useApp();
   const s = app.state;
   const L = levelInfo(s.xp);
-  const look = lookOf(s);
+  const look = ownLook(s);
   const t = passTrack();
   const row = r => { const ok = isUnlocked(r, s); return html`<div class=${`pass-row ${ok ? 'on' : ''}`}>
     ${r.level ? html`<span class="pass-n">${r.level}</span>` : html`<span class="pass-n badge">★</span>`}

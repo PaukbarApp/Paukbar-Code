@@ -1,3 +1,4 @@
+import { cleanLook } from '../logic/pass.js';
 import { quizXp, isPassed } from '../logic/progress.js';
 import { INTERVALS } from '../logic/cards.js';
 import { addDays } from '../logic/dates.js';
@@ -71,5 +72,5 @@ export function reviewCard(s, cardId, known, today) {
 export const markPhase = (s, topicId, phase) => (s.phases?.[topicId]?.[phase] ? s : { ...s, phases: { ...s.phases, [topicId]: { ...(s.phases?.[topicId] || {}), [phase]: true } } });
 export const finishTour = s => ({ ...s, tourDone: true });
 export const restartTour = s => ({ ...s, tourDone: false });
-export const resetProgress = s => ({ ...s, progress: {}, xp: 0, activeDays: [] });
+export const resetProgress = s => cleanLook({ ...s, progress: {}, xp: 0, activeDays: [] });
 export const replaceState = (_s, next) => next;

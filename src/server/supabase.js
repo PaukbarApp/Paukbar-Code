@@ -2,7 +2,7 @@
 // supabase/schema.sql + storage.sql. Errors become Error objects with a short .code.
 import { createClient } from '@supabase/supabase-js';
 import { getTopic } from '../content/catalog.js';
-import { lookOf } from '../logic/pass.js';
+import { peerLook } from '../logic/pass.js';
 
 const BUCKET = 'zettel';
 
@@ -152,7 +152,7 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       await uid();
       const o = await run(() => sb.rpc('class_overview'));
       if (!o) return null;
-      return { class: o.class, members: (o.members || []).map(m => ({ name: m.name, weekXp: Number(m.week_xp) || 0, weekWins: Number(m.week_wins) || 0, me: !!m.me, look: lookOf(m.look || {}) })) };
+      return { class: o.class, members: (o.members || []).map(m => ({ name: m.name, weekXp: Number(m.week_xp) || 0, weekWins: Number(m.week_wins) || 0, me: !!m.me, look: peerLook(m.look || {}) })) };
     },
     async listClassEntries() {
       const me = await uid();

@@ -21,7 +21,7 @@ export function Privacy({ onClose }) {
       <li>Deinen Stand und deine Noten siehst <b>nur du</b>.</li>
       <li>Der Betreiber sieht nur <b>Gesamtzahlen</b> (z. B. wie viele Leute die App nutzen) und greift auf einzelne Daten nur zu, wenn ein technischer Fehler behoben werden muss.</li>
       <li>Zettel in der Materialbörse sehen <b>alle</b>.</li>
-      <li>Deine <b>Klasse</b> sieht deinen Namen, deine XP und Duell-Siege der Woche, wer gerade online ist, eure Duell-Ergebnisse und Termine, die du teilst – keine Noten, keine Fehler.</li>
+      <li>Deine <b>Klasse</b> sieht deinen Namen, deinen Avatar mit Rand und Titel, deine XP und Duell-Siege der Woche, wer gerade online ist, eure Duell-Ergebnisse und Termine, die du teilst – keine Noten, keine Fehler.</li>
     </ul>
     <h2>E-Mails</h2>
     <p>Du bekommst nur Anmelde-Codes. News und Infos (z. B. neue Funktionen oder die Bitte um Unterstützung) nur, wenn du den Haken gesetzt hast. Abwählen geht jederzeit im Profil.</p>

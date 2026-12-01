@@ -7,6 +7,7 @@ import { plannerSubjects, plannerSubject, getTopic } from '../content/catalog.js
 import { formatDE } from '../logic/dates.js';
 import * as A from '../state/actions.js';
 import { Avatar } from './Avatar.js';
+import { titleOf } from '../logic/pass.js';
 
 const KIND = { exam: 'Klausur', homework: 'Hausaufgabe', event: 'Termin' };
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -158,7 +159,7 @@ function KlasseServer() {
       <button class="btn primary block" onClick=${() => invite(o.class)}>Einladung kopieren</button>
     </div>
     <div class="card"><h2>Rangliste dieser Woche</h2>
-      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><span class="rank-who"><${Avatar} look=${m.look} size=${30} /><b>${m.name}${m.me ? ' (du)' : ''}</b></span><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
+      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><span class="rank-who"><${Avatar} look=${m.look} size=${30} /><span class="rank-name"><b>${m.name}${m.me ? ' (du)' : ''}</b>${m.look?.title && titleOf(m.look.title) ? html`<small class="look-title">${titleOf(m.look.title)}</small>` : ''}</span></span><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
       <p class="entry-meta" style="margin-top:8px">XP und Duell-Siege von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
     </div>
     <div class="card"><h2>Termine der Klasse</h2>

@@ -56,7 +56,7 @@ Marke und Stimme: `docs/brand-guidelines.md` (Design-System-Artifact: https://cl
 
 ## Feste Regeln
 - **Geheimnisse:** Nur Supabase-URL und *publishable* Key stehen in `src/config.js` (öffentlich gedacht). Niemals Secret-/Service-Key, Passwörter oder App-Passwörter in Code, Chat oder Commits.
-- **Datenschutz:** Noten, Fehler und Lernstand einzelner Personen sind privat; Admin sieht nur Summen; Klasse sieht nur Name, Wochen-XP, geteilte Termine. Keine persönlichen Daten an externe Dienste. Dateien von Mitschülern (z. B. LG-1-Projektordner, Religion-Ergebnisse) nicht öffnen oder verwenden.
+- **Datenschutz:** Noten, Fehler und Lernstand einzelner Personen sind privat; Admin sieht nur Summen; Klasse sieht nur Name, Avatar/Rand/Titel, Wochen-XP, Duell-Siege/-Ergebnisse, „online“ und geteilte Termine. Keine persönlichen Daten an externe Dienste. Dateien von Mitschülern (z. B. LG-1-Projektordner, Religion-Ergebnisse) nicht öffnen oder verwenden.
 - **Börse:** nur selbst erstellte Zettel; keine Lehrer-Arbeitsblätter, keine Namen/Gesichter.
 - Alles bleibt gratis (`PREMIUM_ENABLED = false`); KI nur in der Claude-Version.
 - Antworten an den Betreiber: Deutsch, einfach, Schritt für Schritt, mit genauen Klick-Wegen. **Immer Caveman-Stil** (Skill `caveman:caveman`: kurze Sätze, kleine Wörter, max. 3 Punkte), bis der Betreiber es ausstellt.

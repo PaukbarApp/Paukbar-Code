@@ -25,7 +25,7 @@ import { RandomExamSheet, NotfallView } from './ui/Insights.js';
 import { KlasseTab } from './ui/KlasseTab.js';
 import { DuelView } from './ui/Duel.js';
 import { useClassLive } from './ui/classLive.js';
-import { lookOf } from './logic/pass.js';
+import { ownLook, cleanLook } from './logic/pass.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
@@ -139,7 +139,9 @@ export function App({ store, initialState, caps, server = null, account: initial
   }, []);
 
   // Website: who of my class is online, duel invites, and duel links (#duel=<id>).
-  const classLive = useClassLive(server, account, state.profile.name, lookOf(state));
+  const classLive = useClassLive(server, account, state.profile.name, ownLook(state));
+  // Keep only unlocked looks stored (after reset, restore or the other device's state).
+  useEffect(() => { if (cleanLook(state) !== state) api.dispatch(cleanLook); }, [state]);
   useEffect(() => {
     if (!server) return undefined;
     const openLink = () => {

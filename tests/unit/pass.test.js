@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { levelInfo, LEVELS_MAX, AVATARS, FRAMES, TITLES, isUnlocked, lookOf, passTrack, DEFAULT_LOOK } from '../../src/logic/pass.js';
+import { levelInfo, LEVELS_MAX, AVATARS, FRAMES, TITLES, isUnlocked, ownLook, peerLook, passTrack, DEFAULT_LOOK } from '../../src/logic/pass.js';
 import { defaultState, migrate } from '../../src/state/schema.js';
 import * as A from '../../src/state/actions.js';
 
@@ -46,16 +46,16 @@ test('unlocking by level and by badge', () => {
 function levelXp(level) { let xp = 0; while (levelInfo(xp).level < level) xp += 50; return xp; }
 
 test('look: defaults for missing, bogus or locked choices; own state checks unlocks', () => {
-  assert.deepEqual(lookOf(defaultState()), DEFAULT_LOOK);
+  assert.deepEqual(ownLook(defaultState()), DEFAULT_LOOK);
   const rich = withXp(99999);
   const top = AVATARS.find(a => a.level === 30) || AVATARS.at(-1);
   const s = A.setLook(rich, { avatar: top.id, frame: 'gold', title: TITLES[0].id });
-  assert.equal(lookOf(s).avatar, top.id);
+  assert.equal(ownLook(s).avatar, top.id);
   const reset = A.resetProgress(s); // XP gone: locked again → default shown
-  assert.equal(lookOf(reset).avatar, 'blitzi');
-  assert.deepEqual(lookOf({ avatar: 'x"><script>', frame: 42, title: null }), DEFAULT_LOOK); // someone else's look: format only
-  assert.equal(lookOf({ avatar: top.id, frame: 'gold' }).avatar, top.id);
-  assert.equal(lookOf({ avatar: 'gibts-nicht' }).avatar, 'blitzi');
+  assert.equal(ownLook(reset).avatar, 'blitzi');
+  assert.deepEqual(peerLook({ avatar: 'x"><script>', frame: 42, title: null }), DEFAULT_LOOK); // someone else's look: format only
+  assert.equal(peerLook({ avatar: top.id, frame: 'gold' }).avatar, top.id);
+  assert.equal(peerLook({ avatar: 'gibts-nicht' }).avatar, 'blitzi');
 });
 
 test('state: look survives migration and old states get the default', () => {
@@ -72,4 +72,21 @@ test('pass track: all rewards above level 1 in level order, badge rewards listed
   assert.ok(t.levels.every(r => r.level > 1));
   assert.ok(t.badges.length >= 2);
   assert.ok(t.levels.every(r => ['avatar', 'frame', 'title'].includes(r.kind)));
+});
+
+test('a classmate look shaped like a whole state never counts as own state and never throws', async () => {
+  const { peerLook, ownLook } = await import('../../src/logic/pass.js');
+  assert.deepEqual(peerLook({ profile: { look: { frame: 'flamme' } } }), DEFAULT_LOOK);
+  assert.deepEqual(peerLook(null), DEFAULT_LOOK);
+  assert.deepEqual(peerLook({ avatar: 'cool', frame: 'flamme', title: 'quizfan' }), { avatar: 'cool', frame: 'flamme', title: 'quizfan' });
+  assert.deepEqual(ownLook(defaultState()), DEFAULT_LOOK);
+});
+
+test('reset and stale looks: the stored look is cleaned, so the class sees the default too', async () => {
+  const { cleanLook } = await import('../../src/logic/pass.js');
+  const rich = A.setLook(withXp(99999), { avatar: 'legende', frame: 'gold', title: 'legende' });
+  assert.equal(cleanLook(rich), rich); // nothing to clean: same object
+  assert.deepEqual(A.resetProgress(rich).profile.look, DEFAULT_LOOK);
+  const restored = { ...rich, xp: 0 }; // e.g. an older backup or the other device's state
+  assert.deepEqual(cleanLook(restored).profile.look, DEFAULT_LOOK);
 });

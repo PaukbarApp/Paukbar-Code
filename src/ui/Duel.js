@@ -11,7 +11,7 @@ import { buildDuel, nextExamTopics, duelPlayable, duelQuestion, DUEL_COUNTS } fr
 import { createDuelGame, DUEL_TIMING } from '../logic/duelGame.js';
 import * as A from '../state/actions.js';
 import { Avatar } from './Avatar.js';
-import { lookOf } from '../logic/pass.js';
+import { ownLook } from '../logic/pass.js';
 
 // Live quiz duel against a classmate (website only): setup → lobby → questions → result.
 const LEVELS = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['schwer', 'Schwer']];
@@ -116,7 +116,7 @@ function Score({ v }) {
   const app = useApp();
   const t = v.duel.totals || { me: 0, them: 0 };
   return html`<div class="duel-score" aria-label=${`Du ${t.me} Punkte, ${v.themName || 'Gegner'} ${t.them} Punkte`}>
-    <div class="me"><${Avatar} look=${lookOf(app.state)} size=${36} /><div><span>Du</span><b>${t.me}</b></div></div><span class="vs">vs</span>
+    <div class="me"><${Avatar} look=${ownLook(app.state)} size=${36} /><div><span>Du</span><b>${t.me}</b></div></div><span class="vs">vs</span>
     <div class="them"><div><span>${v.themName || 'Gegner'}${v.themOnline ? '' : ' ⚠'}</span><b>${t.them}</b></div><${Avatar} look=${v.themLook} size=${36} /></div>
   </div>`;
 }
@@ -131,7 +131,7 @@ function DuelGame({ duel, invited, guard }) {
   const rewarded = useRef(false);
   useEffect(() => {
     let live = true;
-    const g = createDuelGame({ server: app.server, duel, name: app.getState().profile.name, look: lookOf(app.getState()), timing: T, onChange: x => { if (live) setV(x); } });
+    const g = createDuelGame({ server: app.server, duel, name: app.getState().profile.name, look: ownLook(app.getState()), timing: T, onChange: x => { if (live) setV(x); } });
     game.current = g;
     setV(g.view());
     return () => { live = false; if (g.view().phase !== 'done') g.quit().finally(() => g.dispose()); else g.dispose(); };
