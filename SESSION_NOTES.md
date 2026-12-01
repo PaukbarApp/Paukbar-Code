@@ -2,6 +2,12 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-01 (3) – Profil-Umbau, Avatare, Pauk-Pass
+**Geändert:** Profil mit Unterreitern (Dashboard/Profil/Support/Admin), Admin jetzt im Unterreiter (vorher Overlay), Nachricht-Formular direkt im Support, Blitzi-Avatare + Ränder + Titel + Pauk-Pass (`src/logic/pass.js`, `src/ui/Avatar.js`), Klasse/Duell zeigen Avatare (`class_overview` liefert `look`, Präsenz-Meta `{name, look}`).
+**Entscheidungen:** Betreiber: kein Foto, „Blitzmojis“, Ränder durch Abzeichen/XP, Battlepass nur mit XP. Claude: Stufenkosten min(100+50·(k−1), 500), Belohnungen Avatare/Ränder/Titel, dauerhaft, Klasse sieht Look.
+**Beim Betreiber offen:** `klasse.sql` erneut ausführen (jetzt auch mit Avataren), DANN `website/index.html` hochladen.
+**Neue Wünsche (Reihenfolge):** Quiz-Abwechslung → Stundenplan im Klasse-Reiter → Push-Erinnerungen. Betreiber sorgt sich um Server-Last: Gratis-Grenzen reichen locker (gesagt).
+
 ## 2026-12-01 (2) – Live-Duelle
 **Geändert:** Live-Quiz-Duelle gebaut (Plan `docs/superpowers/plans/2026-12-01-paukbar-duelle.md`): SQL in `supabase/klasse.sql` (Tabellen `duels`, `duel_answers`, RPCs, Realtime-Policies), Fake-Server mit Kanälen + `_view` + `_bot`, `src/logic/duel.js`, `src/logic/duelGame.js`, `src/ui/Duel.js`, `src/ui/classLive.js`, Klasse-Reiter mit Duell-Karte, Datenschutz-Text ergänzt. Frischer Prüfer: 3 wichtige Punkte behoben (Wartezimmer, Zurück-Geste, Kanal neu verbinden), Rest in PROJECT_STATUS.
 **Entscheidungen (Claude):** „Gegner weg“ = Ende nach Punkten (Design-Entscheidung 2) · Duell-SQL in `klasse.sql` (ein Schritt für den Betreiber) · Größengrenze Claude-Seite 700 → 800 KB · Test-Timing über `&duelFast=1`.
