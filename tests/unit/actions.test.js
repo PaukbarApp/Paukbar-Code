@@ -84,3 +84,11 @@ test('migrate tolerates garbage and keeps known fields', () => {
   assert.ok(Array.isArray(m.planner.entries));
   assert.equal(m.foo, undefined);
 });
+test('recordTraining gives xp for a correct Klausur task and marks the day', () => {
+  let s = A.recordTraining(defaultState(), T, true);
+  assert.equal(s.xp, 20);
+  assert.deepEqual(s.activeDays, [T]);
+  s = A.recordTraining(s, T, false);
+  assert.equal(s.xp, 20);
+  assert.deepEqual(s.activeDays, [T]);
+});

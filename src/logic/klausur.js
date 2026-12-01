@@ -161,3 +161,9 @@ export function checkAnswer(task, input) {
   }
   return { correct: feedback.length === 0, feedback };
 }
+
+// '−2,5' → -2.5; empty or invalid → NaN.
+export function parseNum(str) {
+  const t = String(str ?? '').trim().replace(/\u2212/g, '-').replace(',', '.');
+  return t === '' ? NaN : Number(t);
+}

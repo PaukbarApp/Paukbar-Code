@@ -71,3 +71,11 @@ test('long division never shows an empty subtraction', () => {
     assert.ok(!lines.some(l => l.includes('−(0)')), `seed ${seed}: ${lines.join(' / ')}`);
   }
 });
+test('parseNum accepts comma, real minus and spaces', async () => {
+  const { parseNum } = await import('../../src/logic/klausur.js');
+  assert.equal(parseNum(' −2,5 '), -2.5);
+  assert.equal(parseNum('-3'), -3);
+  assert.equal(parseNum('4'), 4);
+  assert.ok(Number.isNaN(parseNum('')));
+  assert.ok(Number.isNaN(parseNum('abc')));
+});

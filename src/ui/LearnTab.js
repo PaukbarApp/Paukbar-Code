@@ -3,7 +3,7 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { StationSheet } from './StationSheet.js';
-import { IconCheck, IconLock, IconPlay, IconClock } from './icons.js';
+import { IconCheck, IconLock, IconPlay, IconClock, IconTrophy } from './icons.js';
 import { subjectsForProfile, getSubject } from '../content/catalog.js';
 import { stationStatuses } from '../logic/progress.js';
 import { daysUntil } from '../logic/dates.js';
@@ -55,7 +55,7 @@ function Path({ subject }) {
 }
 
 export function LearnTab() {
-  const { state } = useApp();
+  const { state, openKlausur } = useApp();
   const subjects = subjectsForProfile(state.profile);
   const [sel, setSel] = useState(() => (subjects.find(s => s.topics.length) || subjects[0])?.id);
   const subject = getSubject(sel) || subjects[0];
@@ -67,6 +67,7 @@ export function LearnTab() {
     </div>
     ${subject && html`
       <div class="subject-head"><h2>${subject.name}</h2>${subject.topics.length > 0 && html`<span class="pill">${done}/${subject.topics.length} geschafft</span>`}</div>
+      ${subject.id === 'mathe' && html`<button class="btn marker klausur-btn" onClick=${openKlausur}><${IconTrophy} />Klausur-Training: die 3 Aufgabentypen</button>`}
       ${subject.topics.length > 0 && html`<${Path} subject=${subject} />`}
       ${subject.comingSoon.length > 0 && html`<div class="soon"><h3><${IconClock} width="18" height="18" />Kommt bald</h3><ul>${subject.comingSoon.map(c => html`<li>${c}</li>`)}</ul></div>`}`}
   </div>`;

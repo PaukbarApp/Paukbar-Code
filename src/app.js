@@ -11,6 +11,7 @@ import { SheetView } from './ui/SheetView.js';
 import { Paywall } from './ui/Paywall.js';
 import { KiTab } from './ui/KiTab.js';
 import { ProfileTab } from './ui/ProfileTab.js';
+import { KlausurTraining } from './ui/KlausurTraining.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -54,6 +55,7 @@ export function App({ store, initialState, caps }) {
     };
     a.startQuiz = topicId => { const key = `${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Quiz} topicId=${topicId} key=${key} />` }); };
     a.openZettel = topicId => a.openOverlay({ render: () => html`<${SheetView} topicId=${topicId} key=${topicId} />` });
+    a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
     return a;
