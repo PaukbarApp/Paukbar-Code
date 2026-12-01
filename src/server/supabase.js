@@ -11,6 +11,7 @@ function toError(e) {
   if (/already_in_class/.test(msg)) return err('already_in_class');
   if (/\bbad_code\b/.test(msg)) return err('bad_code');
   if (/no_class/.test(msg)) return err('no_class');
+  if (/too_many_attempts/.test(msg)) return err('too_many_attempts');
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -131,7 +132,12 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
 
     // Classes (supabase/klasse.sql).
     async createClass(name) { await uid(); return run(() => sb.rpc('create_class', { class_name: name })); },
-    async joinClass(code) { await uid(); return run(() => sb.rpc('join_class', { class_code: code })); },
+    async joinClass(code) {
+      await uid();
+      const c = await run(() => sb.rpc('join_class', { class_code: code }));
+      if (!c) throw Object.assign(new Error('bad_code'), { code: 'bad_code' }); // wrong code (the attempt is counted)
+      return c;
+    },
     async leaveClass() { await uid(); await run(() => sb.rpc('leave_class')); },
     async classOverview() {
       await uid();

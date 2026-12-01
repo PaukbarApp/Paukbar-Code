@@ -125,3 +125,10 @@ test('classes over RPC: names, arguments and error mapping', async () => {
   const bad = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_class': { data: null, error: { code: 'P0001', message: 'bad_code' } } } }) });
   assert.equal(await code(bad.joinClass('NOPE-123')), 'bad_code');
 });
+
+test('join_class: a null answer means wrong code; too many tries is its own error', async () => {
+  const s = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_class': { data: null, error: null } } }) });
+  assert.equal(await code(s.joinClass('NOPE-12345')), 'bad_code');
+  const t = createSupabaseServer({ client: mockClient({ answers: { 'rpc:join_class': { data: null, error: { code: 'P0001', message: 'too_many_attempts' } } } }) });
+  assert.equal(await code(t.joinClass('x')), 'too_many_attempts');
+});

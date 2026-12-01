@@ -129,11 +129,14 @@ test('classes: create, join by code (any case), one class per person, overview w
   const today = new Date().toISOString().slice(0, 10);
   await s.putState({ profile: { name: 'Noel' }, log: { [today]: { xp: 30 }, '2000-01-01': { xp: 99 } } }, { base: null });
   const c = await s.createClass('FOW 12');
-  assert.match(c.code, /^FOW12-[A-HJKMNP-Z2-9]{3}$/);
+  assert.match(c.code, /^FOW12-[A-HJKMNP-Z2-9]{5}$/);
   assert.equal(await code(s.createClass('x')), 'already_in_class');
   await signIn(s, 'b@x.de');
-  assert.equal(await code(s.joinClass('NOPE-123')), 'bad_code');
-  assert.equal((await s.joinClass(` ${c.code.toLowerCase()} `)).id, c.id);
+  assert.equal(await code(s.joinClass('NOPE-12345')), 'bad_code');
+  assert.equal((await s.joinClass(` ${c.code.toLowerCase().replace('-', '')} `)).id, c.id);
+  await signIn(s, 'c@x.de'); await s.createClass('Andere');
+  assert.equal(await code(s.joinClass('ZZZZZ-ZZZZZ')), 'already_in_class'); // no hint whether a code exists
+  await signIn(s, 'b@x.de');
   const o = await s.classOverview();
   assert.deepEqual(o.members.map(m => [m.name, m.weekXp, m.me]), [['Noel', 30, false], ['Ohne Namen', 0, true]]);
   await s.leaveClass();

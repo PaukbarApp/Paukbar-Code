@@ -3,17 +3,36 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
-import { plannerSubjects, getTopic } from '../content/catalog.js';
+import { plannerSubjects, plannerSubject, getTopic } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import * as A from '../state/actions.js';
 
 const KIND = { exam: 'Klausur', homework: 'Hausaufgabe', event: 'Termin' };
+const HEX = /^#[0-9a-f]{6}$/i;
+const sameDate = (copy, e) => copy.date === e.date && copy.title === e.title && (copy.time || '') === (e.time || '');
+
+// My ticked planner dates are the truth for "my" class dates: share what is missing or changed,
+// remove what I deleted or unticked (e.g. while offline). Returns true when something changed.
+async function reconcile(app, entries) {
+  const s = app.getState();
+  const local = s.planner.entries.filter(e => e.shared && !e.fromClass);
+  const mine = entries.filter(e => e.mine);
+  const jobs = [];
+  for (const l of local) {
+    const r = mine.find(m => m.ref === l.id);
+    if (!r || !sameDate(l, r) || r.kind !== l.kind || (r.topicIds || []).join() !== (l.topicIds || []).join()) jobs.push(app.server.shareEntry(l, plannerSubject(s, l.subjectId)));
+  }
+  for (const r of mine) if (!local.some(l => l.id === r.ref)) jobs.push(app.server.unshareEntry(r.ref));
+  await Promise.allSettled(jobs);
+  return jobs.length > 0;
+}
 
 // The "Klasse" tab. Website: the class lives on the server (join once with a short code).
 // Claude version (no server): the code-based class as before.
 const JOIN_ERRORS = {
   bad_code: 'Diesen Code gibt es nicht. Prüf die Schreibweise, z. B. FOW12-7KQ.',
   already_in_class: 'Du bist schon in einer Klasse. Verlass sie zuerst.',
+  too_many_attempts: 'Zu viele falsche Codes. Warte 10 Minuten und versuch es dann nochmal.',
   offline: 'Keine Verbindung. Versuch es gleich nochmal.',
 };
 
@@ -47,9 +66,10 @@ function KlasseServer() {
     setData(d => ({ ...d, status: d.status === 'ready' ? 'ready' : 'loading' }));
     try {
       const overview = await server.classOverview();
-      const entries = overview ? await server.listClassEntries() : [];
+      let entries = overview ? await server.listClassEntries() : [];
+      if (overview && await reconcile(app, entries)) entries = await server.listClassEntries();
       setData({ status: 'ready', overview, entries });
-    } catch { setData({ status: 'offline' }); }
+    } catch (e) { setData({ status: e?.code === 'offline' ? 'offline' : 'error' }); }
   };
   useEffect(() => { load(); }, []);
 
@@ -69,17 +89,26 @@ function KlasseServer() {
     let s = app.getState();
     let subjectId = e.subjectId;
     if (!plannerSubjects(s).some(x => x.id === subjectId)) {
-      if (e.subjectName) { s = A.addCustomSubject(s, e.subjectName, e.subjectColor || '#868e96'); subjectId = s.planner.customSubjects.at(-1).id; }
+      const same = e.subjectName && s.planner.customSubjects.find(c => c.name.toLowerCase() === e.subjectName.toLowerCase());
+      if (same) subjectId = same.id;
+      else if (e.subjectName) { s = A.addCustomSubject(s, e.subjectName, HEX.test(e.subjectColor || '') ? e.subjectColor : '#868e96'); subjectId = s.planner.customSubjects.at(-1).id; }
       else subjectId = plannerSubjects(s)[0]?.id;
     }
     s = A.addEntry(s, { kind: e.kind, subjectId, title: e.title, date: e.date, time: e.time || '', topicIds: e.kind === 'exam' ? (e.topicIds || []).filter(id => getTopic(id)) : [], fromClass: true, classRef: e.id });
     app.dispatch(A.replaceState, s);
     app.toast('In deinem Planer');
   };
+  const refresh = (copy, e) => {
+    app.dispatch(A.updateEntry, copy.id, { date: e.date, title: e.title, time: e.time || '' });
+    app.toast('Termin aktualisiert');
+  };
   const leave = () => app.openSheet(() => html`<${Confirm} title="Klasse verlassen?" text="Deine geteilten Termine verschwinden aus der Klasse. Mit dem Code kannst du jederzeit wieder beitreten." yes="Ja, verlassen" onYes=${() => { app.closeSheet(); act(() => server.leaveClass()); }} onClose=${app.closeSheet} />`);
 
   const head = html`<div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Klasse</h2></div>`;
   if (data.status === 'loading') return html`<div class="page">${head}<p class="entry-meta">Lädt …</p></div>`;
+  if (data.status === 'error') return html`<div class="page">${head}
+    <div class="empty"><${Mascot} mood="encourage" /><h2>Die Klasse ist auf dem Server noch nicht eingerichtet</h2><p>Oder der Server hatte gerade einen Fehler. Wer Paukbar betreut: supabase/klasse.sql im SQL-Editor ausführen.</p>
+    <button class="btn line" onClick=${load}>Nochmal versuchen</button></div></div>`;
   if (data.status === 'offline') return html`<div class="page">${head}
     <div class="empty"><${Mascot} mood="encourage" /><h2>Keine Verbindung – Klasse gerade nicht erreichbar</h2><p>Lernen und Planer gehen trotzdem. Die Klasse braucht kurz Internet.</p>
     <button class="btn line" onClick=${load}>Nochmal versuchen</button></div></div>`;
@@ -117,9 +146,13 @@ function KlasseServer() {
         return upcoming.map(e => html`<div class="class-entry">
           <span class="pill">${KIND[e.kind] || 'Termin'}</span>
           <div class="ce-body"><b>${e.title}</b><span class="entry-meta">${formatDE(e.date)}${e.time ? ` · ${e.time} Uhr` : ''}${e.subjectName ? ` · ${e.subjectName}` : ''}</span></div>
-          ${e.mine ? html`<span class="entry-meta">von dir</span>`
-            : state.planner.entries.some(x => x.classRef === e.id) ? html`<span class="entry-meta ok-text">Im Planer ✓</span>`
-            : html`<button class="btn small line" onClick=${() => take(e)}>In meinen Planer</button>`}
+          ${(() => {
+            if (e.mine) return html`<span class="entry-meta">von dir</span>`;
+            const copy = state.planner.entries.find(x => x.classRef === e.id);
+            if (!copy) return html`<button class="btn small line" onClick=${() => take(e)}>In meinen Planer</button>`;
+            if (!sameDate(copy, e)) return html`<button class="btn small marker" onClick=${() => refresh(copy, e)}>Aktualisieren</button>`;
+            return html`<span class="entry-meta ok-text">Im Planer ✓</span>`;
+          })()}
         </div>`);
       })()}
     </div>

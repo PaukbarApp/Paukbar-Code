@@ -108,16 +108,22 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       if (u.classId) fail('already_in_class');
       const prefix = String(name || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5) || 'KLASSE';
       let code;
-      do { code = `${prefix}-${[0, 1, 2].map(() => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')}`; } while ([...classes.values()].some(c => c.code === code));
+      do { code = `${prefix}-${[0, 1, 2, 3, 4].map(() => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')}`; } while ([...classes.values()].some(c => c.code === code));
       const c = { id: `c${++n}`, code, name: String(name).trim().slice(0, 40) };
       classes.set(c.id, c); u.classId = c.id;
       return classOut(c);
     },
     async joinClass(input) {
       const u = need();
-      const c = [...classes.values()].find(x => x.code === String(input || '').replace(/\s/g, '').toUpperCase());
+      const n = String(input || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const wanted = n.length >= 6 ? `${n.slice(0, -5)}-${n.slice(-5)}` : '';
+      if (u.classId) { // like the SQL: no hint whether another code exists
+        const own = classes.get(u.classId);
+        if (own?.code === wanted) return classOut(own);
+        fail('already_in_class');
+      }
+      const c = [...classes.values()].find(x => x.code === wanted);
       if (!c) fail('bad_code');
-      if (u.classId && u.classId !== c.id) fail('already_in_class');
       u.classId = c.id;
       return classOut(c);
     },

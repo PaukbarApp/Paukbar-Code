@@ -25,7 +25,7 @@ test('Klasse tab sits in the middle; found, joined and left on the server', asyn
   await page.getByLabel('Name der Klasse').fill('FOW12');
   await page.getByRole('button', { name: 'Klasse gründen' }).click();
   const code = (await page.locator('.class-code').innerText()).trim();
-  assert.match(code, /^FOW12-[A-HJKMNP-Z2-9]{3}$/);
+  assert.match(code, /^FOW12-[A-HJKMNP-Z2-9]{5}$/);
   await page.getByRole('button', { name: 'Einladung kopieren' }).click();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(code));
   await page.getByText('Quiz-Duelle kommen bald').waitFor();
@@ -48,7 +48,7 @@ test('joining: wrong code gives a clear message; a real code works', async () =>
   const page = await signedIn();
   const code = await page.evaluate(async () => { const s = window.__PAUKBAR_TEST__.server; const me = (await s.currentUser()).email; await s._as('boss@x.de'); const c = await s.createClass('FOW12'); await s._as(me); return c.code; });
   await page.getByRole('tab', { name: 'Klasse' }).click();
-  await page.getByLabel('Klassen-Code').fill('NOPE-123');
+  await page.getByLabel('Klassen-Code').fill('NOPE-12345');
   await page.getByRole('button', { name: 'Beitreten' }).click();
   await page.getByText('Diesen Code gibt es nicht').waitFor();
   await page.getByLabel('Klassen-Code').fill(code.toLowerCase());
@@ -132,5 +132,67 @@ test('shared dates: planner tick shares, edits follow, untick and delete remove;
   await row.getByText('Im Planer ✓').waitFor();
   await page.getByRole('tab', { name: 'Planer' }).click();
   await page.getByRole('button', { name: 'Bearbeiten: Bio-Klausur' }).waitFor();
+  await page.context().close();
+});
+
+test('the Klasse tab reconciles: dates ticked before joining appear, dates deleted offline disappear', async () => {
+  const page = await signedIn('Noel');
+  await page.getByRole('tab', { name: 'Planer' }).click();
+  await page.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
+  const ed = page.getByRole('dialog', { name: 'Eintrag' });
+  await ed.getByRole('button', { name: 'Klausur', exact: true }).click();
+  await ed.getByLabel('Titel').fill('Vorher geteilt');
+  await ed.getByLabel('Datum').fill(todayIso());
+  await ed.getByRole('checkbox', { name: 'Mit der Klasse teilen' }).check();
+  await ed.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('tab', { name: 'Klasse' }).click();
+  await page.getByLabel('Name der Klasse').fill('FOW12');
+  await page.getByRole('button', { name: 'Klasse gründen' }).click();
+  await page.locator('.class-entry', { hasText: 'Vorher geteilt' }).getByText('von dir').waitFor();
+
+  await page.evaluate(() => { window.__PAUKBAR_TEST__.server._offline = true; });
+  await page.getByRole('tab', { name: 'Planer' }).click();
+  await page.getByRole('button', { name: 'Bearbeiten: Vorher geteilt' }).click();
+  await ed.getByRole('button', { name: 'Löschen' }).click();
+  await page.getByRole('dialog', { name: 'Eintrag löschen?' }).getByRole('button', { name: 'Löschen' }).click();
+  await page.getByText(/beim nächsten Öffnen von „Klasse“/).waitFor();
+  await page.evaluate(() => { window.__PAUKBAR_TEST__.server._offline = false; });
+  await page.getByRole('tab', { name: 'Klasse' }).click();
+  await until(page, async () => (await window.__PAUKBAR_TEST__.server.listClassEntries()).length === 0);
+  await page.getByText('Noch keine geteilten Termine').waitFor();
+  await page.context().close();
+});
+
+test('taking over: one subject per name, safe colours, changed dates can be updated', async () => {
+  const page = await signedIn('Noel');
+  const code = await page.evaluate(async () => (await window.__PAUKBAR_TEST__.server.createClass('FOW12')).code);
+  await asHermine(page, async (s, [c, d]) => {
+    await s.joinClass(c);
+    await s.shareEntry({ id: 'p1', kind: 'homework', title: 'Projektplan', date: d, subjectId: 'c-x1' }, { name: 'Projekt', color: 'red;background:url(x)' });
+    await s.shareEntry({ id: 'p2', kind: 'homework', title: 'Projektbericht', date: d, subjectId: 'c-x1' }, { name: 'Projekt', color: 'red;background:url(x)' });
+  }, [code, todayIso()]);
+  await page.getByRole('tab', { name: 'Klasse' }).click();
+  for (const t of ['Projektplan', 'Projektbericht']) await page.locator('.class-entry', { hasText: t }).getByRole('button', { name: 'In meinen Planer' }).click();
+  await until(page, () => JSON.parse(localStorage.getItem('paukbar:v1')).planner.entries.filter(e => e.fromClass).length === 2);
+  const subs = await page.evaluate(() => JSON.parse(localStorage.getItem('paukbar:v1')).planner.customSubjects.filter(x => x.name === 'Projekt'));
+  assert.equal(subs.length, 1);
+  assert.match(subs[0].color, /^#[0-9a-f]{6}$/i);
+
+  const later = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  await asHermine(page, async (s, d) => { await s.shareEntry({ id: 'p1', kind: 'homework', title: 'Projektplan', date: d, subjectId: 'c-x1' }, { name: 'Projekt', color: '#123456' }); }, later);
+  await page.getByRole('tab', { name: 'Lernen' }).click();
+  await page.getByRole('tab', { name: 'Klasse' }).click();
+  const row = page.locator('.class-entry', { hasText: 'Projektplan' });
+  await row.getByRole('button', { name: 'Aktualisieren' }).click();
+  await row.getByText('Im Planer ✓').waitFor();
+  await until(page, d => JSON.parse(localStorage.getItem('paukbar:v1')).planner.entries.find(e => e.title === 'Projektplan').date === d, later);
+  await page.context().close();
+});
+
+test('class server not set up yet: says so instead of "no connection"', async () => {
+  const page = await signedIn();
+  await page.evaluate(() => { window.__PAUKBAR_TEST__.server.classOverview = async () => { throw Object.assign(new Error('server'), { code: 'server' }); }; });
+  await page.getByRole('tab', { name: 'Klasse' }).click();
+  await page.getByText(/auf dem Server noch nicht eingerichtet/).waitFor();
   await page.context().close();
 });
