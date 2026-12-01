@@ -74,3 +74,9 @@ Feinlayout, Animationen, Texte, Code-Alphabet-Details, Umgang mit Reihenfolge-Fr
 6. **Alte Code-Klasse:** Auf der Website entfällt der Code-Tausch. `state.klasse.name` wird beim Gründen vorgeschlagen; alte `scores` werden nicht übernommen. Der Haken „Mit der Klasse teilen" im Planer schreibt in einer Server-Klasse nach `class_entries` (eigene Fächer `c-…` mit Name und Farbe). Bereits aus Codes übernommene Einträge (`fromClass`) bleiben als eigene Einträge.
 7. **Anzeigename:** `profile.name`; ändert sich der Name im Profil, wird `class_members.display_name` mit aktualisiert. Doppelte Namen sind erlaubt.
 8. **Private Kanäle:** `class:<id>` und `duel:<id>` sind private Realtime-Kanäle mit Policies auf `realtime.messages` (nur Mitglieder bzw. Host/Gast) – Fremde können nicht mithören. Das kommt mit in `supabase/klasse.sql`.
+
+## Umfang jetzt: Phase A (Betreiber: „erstmal nur das Klassen-System mit neuem Reiter, die Quizze erstmal weg")
+- Gebaut wird jetzt: Klasse über den Server (gründen, mit Code beitreten, verlassen), **5. Reiter „Klasse"**, Mitglieder mit **XP der Woche** (Rangliste), **geteilte Termine** über den Server (Planer-Haken „Mit der Klasse teilen", im Klasse-Reiter „In meinen Planer"), Link zur Materialbörse, Hinweis „Quiz-Duelle kommen bald".
+- **Später (Phase B):** Live-Duelle, „Online jetzt" (Presence), Realtime-Kanäle, Duell-Siege in der Rangliste. Phase A braucht kein Realtime.
+- Anzeigename = `user_state.state.profile.name` (zur Laufzeit gelesen, kein eigenes Feld nötig).
+- Claude-Version: Der Reiter zeigt die bisherige Code-Klasse. Profil verliert den Eintrag „Meine Klasse" (jetzt Reiter).
