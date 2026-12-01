@@ -13,6 +13,8 @@ import { KiTab } from './ui/KiTab.js';
 import { ProfileTab } from './ui/ProfileTab.js';
 import { KlausurTraining } from './ui/KlausurTraining.js';
 import { Tour } from './ui/Tour.js';
+import { PlannerTab } from './ui/PlannerTab.js';
+import { StationSheet } from './ui/StationSheet.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
@@ -56,6 +58,7 @@ export function App({ store, initialState, caps }) {
     };
     a.startQuiz = topicId => { const key = `${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Quiz} topicId=${topicId} key=${key} />` }); };
     a.openZettel = topicId => a.openOverlay({ render: () => html`<${SheetView} topicId=${topicId} key=${topicId} />` });
+    a.openStation = topicId => a.openSheet(() => html`<${StationSheet} topicId=${topicId} />`);
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
@@ -69,7 +72,7 @@ export function App({ store, initialState, caps }) {
   }
   const page = {
     learn: html`<${LearnTab} />`,
-    planner: html`<${Placeholder} title="Dein Planer kommt bald" text="Hausaufgaben, Klausuren und Termine eintragen – in ein paar Tagen ist der Planer da." />`,
+    planner: html`<${PlannerTab} />`,
     market: html`<${Placeholder} title="Der Zettel-Markt kommt bald" text="Hier findest du bald Lernzettel von anderen Schülern und kannst eigene verkaufen." />`,
     ki: html`<${KiTab} />`,
     profile: html`<${ProfileTab} />`,
