@@ -10,7 +10,7 @@ test('Lernzettel are free and complete; no paywall anywhere', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   await page.getByRole('button', { name: /^Lernzettel ansehen$/ }).click();
   for (const h of ['Auf einen Blick', 'Das musst du können', 'Beispiel mit Lösung', 'Prüfungsfallen', 'Check vor der Prüfung']) await page.getByRole('heading', { name: h }).waitFor();
   assert.equal(await page.locator('.blurred').count(), 0);
@@ -25,7 +25,7 @@ test('station sheet offers the Lernzettel before the quiz, in notebook style', a
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   const buttons = await page.getByRole('dialog').getByRole('button').allInnerTexts();
   const iZ = buttons.findIndex(b => /Lernzettel ansehen/.test(b)), iQ = buttons.findIndex(b => /Quiz starten/.test(b));
   assert.ok(iZ >= 0 && iQ > iZ, buttons.join(' | '));

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'preact/hooks';
+import { useState, useMemo, useRef, useEffect } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { Mascot } from './Mascot.js';
@@ -20,6 +20,7 @@ export function Flashcards({ topicId }) {
   const [known, setKnown] = useState(0);
   const [started, setStarted] = useState(queue.length > 0);
   const card = byId[queue[0]];
+  useEffect(() => { if (!card) app.dispatch(A.markPhase, topicId, 'cards'); }, [!card]);
   const history = useRef([]);
   const [canUndo, setCanUndo] = useState(false);
   const answer = ok => {

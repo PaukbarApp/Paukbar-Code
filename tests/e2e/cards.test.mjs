@@ -11,7 +11,7 @@ test('Karteikarten: flip, know, repeat, finish, nothing due afterwards', async (
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   await page.getByRole('button', { name: 'Karteikarten' }).click();
   const ov = page.getByRole('dialog', { name: 'Karteikarten' });
   const remaining = async () => Number((await ov.locator('.fc-count').innerText()).match(/\d+/)[0]);
@@ -37,8 +37,9 @@ test('Karteikarten: flip, know, repeat, finish, nothing due afterwards', async (
   await ov.getByText('Alle Karten geschafft').waitFor();
   assert.match(await page.locator('.stats').innerText(), new RegExp(String(n * 2)));
   await ov.getByRole('button', { name: 'Fertig' }).click();
-  await page.locator('.station').nth(0).click();
-  await page.getByRole('button', { name: 'Karteikarten' }).click();
+  const thema = page.getByRole('dialog', { name: /^Thema:/ });
+  await thema.locator('.phase.done', { hasText: 'Karteikarten' }).waitFor();
+  await thema.getByRole('button', { name: 'Karteikarten' }).click();
   await page.getByRole('dialog', { name: 'Karteikarten' }).getByText('Für heute alles wiederholt').waitFor();
   await page.context().close();
 });

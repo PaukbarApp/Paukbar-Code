@@ -1,21 +1,15 @@
 import { useState } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
-import { Confirm } from './Sheet.js';
-import { StationSheet } from './StationSheet.js';
-import { IconCheck, IconLock, IconPlay, IconClock, IconTrophy } from './icons.js';
+import { IconCheck, IconClock, IconTrophy } from './icons.js';
 import { subjectsForProfile, getSubject } from '../content/catalog.js';
-import { stationStatuses } from '../logic/progress.js';
+import { topicPhases } from '../logic/phases.js';
 import { daysUntil } from '../logic/dates.js';
 import { upNext } from '../logic/planner.js';
 import { studyPlan } from '../logic/studyplan.js';
 import { hasFormeln } from './Tools.js';
 import { getTopic } from '../content/catalog.js';
 import { plain } from './Rich.js';
-
-const ROW = 112;
-const OFFSETS = [0, 22, 0, -22];
-const xOf = i => 50 + OFFSETS[i % 4];
 
 export function Countdown() {
   const { state, today } = useApp();
@@ -28,34 +22,18 @@ export function Countdown() {
   return html`<span class="countdown">${label} in <b>${n}</b> ${n === 1 ? 'Tag' : 'Tagen'}</span>`;
 }
 
-function Trail({ count, doneUntil }) {
-  const H = count * ROW;
-  const pts = Array.from({ length: count }, (_, i) => [xOf(i), i * ROW + 54]);
-  const d = (upto) => pts.slice(0, upto + 1).map(([x, y], i) => (i === 0 ? `M${x} ${y}` : `C${pts[i - 1][0]} ${pts[i - 1][1] + 56} ${x} ${y - 56} ${x} ${y}`)).join(' ');
-  return html`<svg class="trail" viewBox=${`0 0 100 ${H}`} preserveAspectRatio="none" aria-hidden="true">
-    <path d=${d(count - 1)} fill="none" stroke="var(--line)" stroke-width="10" stroke-dasharray="2 16" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-    ${doneUntil > 0 && html`<path d=${d(doneUntil)} fill="none" stroke="var(--marker)" stroke-width="18" stroke-linecap="round" opacity=".9" vector-effect="non-scaling-stroke" />`}
-  </svg>`;
-}
-
-function Path({ subject }) {
+function TopicList({ subject }) {
   const app = useApp();
-  const ids = subject.topics.map(t => t.id);
-  const statuses = stationStatuses(ids, app.state.progress);
-  const lastReached = Math.max(0, statuses.lastIndexOf('done') + 1, statuses.indexOf('current'));
-  const open = (id, status) => {
-    if (status !== 'locked') return app.openSheet(() => html`<${StationSheet} topicId=${id} />`);
-    app.openSheet(() => html`<${Confirm} title="Station noch gesperrt" text="Normalerweise schaltest du Stationen der Reihe nach frei. Du kannst aber auch direkt hierhin springen." yes="Trotzdem öffnen" onYes=${() => app.openSheet(() => html`<${StationSheet} topicId=${id} />`)} onClose=${app.closeSheet} />`);
-  };
-  return html`<div class="path" style=${`height:${ids.length * ROW}px`}>
-    <${Trail} count=${ids.length} doneUntil=${Math.min(lastReached, ids.length - 1)} />
-    ${subject.topics.map((t, i) => html`<div class="station-row" style=${`position:absolute;left:0;right:0;top:${i * ROW}px`}>
-      <button class=${`station ${statuses[i]}`} style=${`left:${xOf(i)}%`} onClick=${() => open(t.id, statuses[i])} aria-label=${`Station ${i + 1}: ${plain(t.title)} (${{ done: 'geschafft', current: 'als Nächstes', locked: 'gesperrt' }[statuses[i]]})`}>
-        <span class="disc">${statuses[i] === 'done' ? html`<${IconCheck} />` : statuses[i] === 'current' ? html`<${IconPlay} />` : html`<${IconLock} />`}</span>
-        <span class="label">${plain(t.title)}</span>
-      </button>
-    </div>`)}
-  </div>`;
+  const phases = subject.topics.map(t => topicPhases(app.state, t.id));
+  const nextIdx = phases.findIndex(p => !p.done);
+  return html`<ol class="topics">${subject.topics.map((t, i) => {
+    const p = phases[i];
+    return html`<li><button class=${`topic-card ${p.done ? 'done' : ''} ${i === nextIdx ? 'next' : ''}`} style=${`--c:${subject.color}`} onClick=${() => app.openStation(t.id)}>
+      <span class="tnum">${p.done ? html`<${IconCheck} />` : i + 1}</span>
+      <span class="tbody"><b>${plain(t.title)}</b><span class="tshort">${plain(t.short)}</span>
+        <span class="tphases" aria-label=${`${p.count} von 3 Lernphasen`}><i class=${p.zettel ? 'on' : ''}></i><i class=${p.cards ? 'on' : ''}></i><i class=${p.quiz ? 'on' : ''}></i>${i === nextIdx && html`<span class="nexttag">Als Nächstes</span>`}</span></span>
+    </button></li>`;
+  })}</ol>`;
 }
 
 function Goal() {
@@ -98,7 +76,7 @@ export function LearnTab() {
     ${subject && html`
       <div class="subject-head"><h2>${subject.name}</h2>${subject.topics.length > 0 && html`<span class="pill">${done}/${subject.topics.length} geschafft</span>`}</div>
       ${subject.id === 'mathe' && html`<button class="btn marker klausur-btn" onClick=${openKlausur}><${IconTrophy} />Klausur-Training: die 3 Aufgabentypen</button>`}
-      ${subject.topics.length > 0 && html`<${Path} subject=${subject} />`}
+      ${subject.topics.length > 0 && html`<${TopicList} subject=${subject} />`}
       ${subject.comingSoon.length > 0 && html`<div class="soon"><h3><${IconClock} width="18" height="18" />Kommt bald</h3><ul>${subject.comingSoon.map(c => html`<li>${c}</li>`)}</ul></div>`}`}
   </div>`;
 }

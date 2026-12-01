@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quizXp, isPassed, stationStatuses, XP_PER_CORRECT, PERFECT_BONUS } from '../../src/logic/progress.js';
+import { quizXp, isPassed, XP_PER_CORRECT, PERFECT_BONUS } from '../../src/logic/progress.js';
 
 test('xp constants', () => {
   assert.equal(XP_PER_CORRECT, 10);
@@ -14,9 +14,4 @@ test('quizXp with perfect bonus', () => {
 test('isPassed from 4 of 6', () => {
   assert.equal(isPassed(4, 6), true);
   assert.equal(isPassed(3, 6), false);
-});
-test('stationStatuses done/current/locked', () => {
-  assert.deepEqual(stationStatuses(['a', 'b', 'c'], { a: { passed: true } }), ['done', 'current', 'locked']);
-  assert.deepEqual(stationStatuses(['a', 'b'], { a: { passed: true }, b: { passed: true } }), ['done', 'done']);
-  assert.deepEqual(stationStatuses(['a', 'b', 'c'], { b: { passed: true } }), ['current', 'done', 'locked']);
 });

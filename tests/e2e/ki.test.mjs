@@ -53,7 +53,7 @@ test('KI fragen from a station carries the topic as context', async () => {
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   await page.getByRole('button', { name: /KI zu diesem Thema fragen/ }).click();
   const chip = page.locator('.context-chip');
   await chip.waitFor();
@@ -72,7 +72,7 @@ test('without Claude runtime the KI tab and KI buttons are hidden', async () => 
   await finishOnboarding(page);
   assert.equal(await page.getByRole('tab').count(), 4);
   assert.equal(await page.getByRole('tab', { name: 'KI' }).count(), 0);
-  await page.locator('.station').first().click();
+  await page.locator('.topic-card').first().click();
   await page.getByRole('button', { name: 'Quiz starten' }).waitFor();
   assert.equal(await page.getByRole('button', { name: /KI zu diesem Thema/ }).count(), 0);
   await page.context().close();

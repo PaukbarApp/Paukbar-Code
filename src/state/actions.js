@@ -67,6 +67,7 @@ export function reviewCard(s, cardId, known, today) {
     cards: { ...s.cards, [cardId]: { box, due: addDays(today, INTERVALS[known ? box - 1 : 0]) } },
   }, today, { cards: 1, known: known ? 1 : 0, xp: known ? 2 : 0 });
 }
+export const markPhase = (s, topicId, phase) => (s.phases?.[topicId]?.[phase] ? s : { ...s, phases: { ...s.phases, [topicId]: { ...(s.phases?.[topicId] || {}), [phase]: true } } });
 export const finishTour = s => ({ ...s, tourDone: true });
 export const restartTour = s => ({ ...s, tourDone: false });
 export const resetProgress = s => ({ ...s, progress: {}, xp: 0, activeDays: [] });

@@ -18,7 +18,7 @@ test('Fehler-Training, Probeklausur, Formeln, Timer, Tagesziel', async () => {
   await finishOnboarding(page);
   await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
   const topic = await page.evaluate(() => window.__PAUKBAR_TEST__.getSubject('lg4').topics[0]);
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   await page.getByRole('button', { name: 'Quiz starten' }).click();
   for (const [i, q] of topic.quiz.entries()) {
     await answer(page, q, i !== 0);
@@ -26,6 +26,7 @@ test('Fehler-Training, Probeklausur, Formeln, Timer, Tagesziel', async () => {
     await page.getByRole('button', { name: 'Weiter', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Weiter lernen' }).click();
+  await page.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
   await page.locator('.goal').getByText('1/1').waitFor();
 
   await page.getByRole('button', { name: /Fehler-Training \(1\)/ }).click();

@@ -11,7 +11,7 @@ test('Lernzettel downloads as an A4 PNG', async () => {
   const page = await newPhone(browser, 'iPhone 13', { acceptDownloads: true });
   await page.goto(server.url);
   await finishOnboarding(page);
-  await page.locator('.station').nth(0).click();
+  await page.locator('.topic-card').nth(0).click();
   await page.getByRole('button', { name: /^Lernzettel ansehen$/ }).click();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Bild speichern' }).click()]);
   assert.match(dl.suggestedFilename(), /^Paukbar-Lernzettel-.+\.png$/);

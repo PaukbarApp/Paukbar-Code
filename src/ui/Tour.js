@@ -6,7 +6,7 @@ const tab = label => () => [...document.querySelectorAll('.tab')].find(t => t.te
 const STEPS = [
   { title: 'Kurze Tour', text: 'Hi, ich bin Blitzi! In 30 Sekunden zeig ich dir, wo in Paukbar was ist.' },
   { el: () => document.querySelector('.subject-bar'), title: 'Deine Fächer', text: 'Oben wählst du dein Fach. In Mathe gibt es außerdem das Klausur-Training mit den Aufgabentypen eurer Klausur.' },
-  { el: () => document.querySelector('.station.current') || document.querySelector('.station'), title: 'Der Lernpfad', text: 'Jede Station ist ein Thema. Tipp drauf: erst den Lernzettel ansehen, dann das Quiz. Ab 4 von 6 richtigen ist die Station geschafft. Mit Karteikarten wiederholst du alles.' },
+  { el: () => document.querySelector('.topic-card.next') || document.querySelector('.topic-card'), title: 'Deine Themen', text: 'Tipp ein Thema an. Dort gehst du die Lernphasen der Reihe nach durch: Lernzettel lesen, Karteikarten, Quiz. Ab 4 von 6 richtigen ist das Thema geschafft.' },
   { el: () => document.querySelector('.stats'), title: 'Serie und XP', text: 'Die Flamme zählt deine Lerntage am Stück, der Stern deine XP. Ein Quiz am Tag hält die Serie am Leben.' },
   { el: tab('Planer'), title: 'Planer', text: 'Dein Hausaufgabenheft: Hausaufgaben, Klausuren und Termine eintragen und abhaken. Klausuren verknüpfst du mit Themen und übst direkt. Über „Klasse“ teilst du Termine per Code mit deiner Klasse.' },
   { el: tab('Zettel'), title: 'Zettel', text: 'Alle Lernzettel zum Durchsuchen, deine gespeicherten und Fotos deiner eigenen Mitschriften.' },

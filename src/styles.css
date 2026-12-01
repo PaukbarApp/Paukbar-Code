@@ -507,3 +507,35 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .code-msg p { margin: 0; }
 .code-msg details summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary); }
 .code-msg textarea { width: 100%; margin-top: 8px; border: 2px solid var(--line); border-radius: 12px; padding: 8px; font-size: 14px; background: var(--bg); }
+
+/* ---------- Themen-Liste & Lernphasen ---------- */
+.topics { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.topic-card { width: 100%; text-align: left; border: 2px solid var(--line); background: var(--bg); border-radius: 18px; padding: 12px 14px; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; }
+.topic-card.next { border-color: var(--c); box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 35%, transparent); }
+.tnum { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font: 700 18px/1 var(--display); color: var(--ink-2); }
+.tnum svg { width: 22px; height: 22px; }
+.topic-card.done .tnum { background: var(--c); color: #fff; }
+.topic-card.next .tnum { background: var(--marker); color: var(--marker-ink); }
+.tbody { display: grid; gap: 3px; }
+.tbody b { font-size: 16px; line-height: 1.25; }
+.tshort { font-size: 13px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tphases { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 2px; }
+.tphases i { width: 18px; height: 6px; border-radius: 999px; background: var(--surface-2); }
+.tphases i.on { background: var(--c); }
+.tphases .nexttag { margin-left: 6px; color: var(--primary); }
+.thema-title { font: 700 clamp(24px, 7vw, 30px)/1.15 var(--display); letter-spacing: -.02em; margin: 6px 0 6px; }
+.thema-short { color: var(--ink-2); margin-bottom: 14px; }
+.thema-progress { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; font-weight: 700; font-size: 14px; margin-bottom: 16px; }
+.thema-progress .bar i { background: var(--c); }
+.phases { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.phase { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; background: var(--surface); border-radius: 18px; padding: 12px; border: 2px solid transparent; }
+.phase .btn { grid-column: 2; justify-self: start; }
+.phase.now { border-color: var(--c); background: var(--bg); }
+.phase-nr { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font: 700 16px/1 var(--display); grid-row: span 2; align-self: start; }
+.phase-nr svg { width: 20px; height: 20px; }
+.phase.done .phase-nr { background: var(--ok); color: #fff; }
+.phase.now .phase-nr { background: var(--marker); color: var(--marker-ink); }
+.phase-body { display: grid; gap: 2px; }
+.phase-body span { font-size: 14px; color: var(--ink-2); }
+.thema-done { margin-top: 12px; font-weight: 700; color: var(--ok); }
+.thema-extras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

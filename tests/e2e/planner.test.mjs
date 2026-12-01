@@ -36,7 +36,7 @@ test('planner: empty state, homework, exam with practice link, custom subject, m
   await next.getByText('Mathe-Klausur').waitFor();
   await next.getByRole('button', { name: 'Jetzt üben' }).click();
   await page.getByRole('dialog').getByRole('heading', { name: /Polynomdivision/ }).waitFor();
-  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
 
   await addEntry(page, { subject: 'Deutsch', title: '<b>x</b>', date: inDays(1) });
   await page.locator('.day-btn', { hasText: String(Number(inDays(1).slice(8))) }).first().click();

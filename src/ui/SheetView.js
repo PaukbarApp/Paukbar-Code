@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { IconBack, IconBookmark, IconPlay, IconLock, IconDownload } from './icons.js';
@@ -46,6 +46,7 @@ export function SheetView({ topicId }) {
   const unlocked = !PREMIUM_ENABLED || app.state.premium;
   const saved = app.state.saved.includes(officialId(topicId));
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (unlocked) app.dispatch(A.markPhase, topicId, 'zettel'); }, [topicId]);
   const download = async () => {
     setBusy(true);
     try {

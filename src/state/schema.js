@@ -19,6 +19,7 @@ export function defaultState() {
     log: {},
     grades: {},
     klasse: { name: '', scores: {} },
+    phases: {},
   };
 }
 

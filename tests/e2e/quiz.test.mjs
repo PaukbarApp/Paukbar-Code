@@ -1,79 +1,70 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, noSideScroll } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, noSideScroll, openTopic } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); server?.close(); });
 
-const plain = s => s.replace(/\*\*/g, '');
-
-async function answerAll(page, topic) {
+async function answerAll(page, topic, right = true) {
   for (const q of topic.quiz) {
-    if (q.type === 'mc') await page.locator('.options .option').nth(q.answer).click();
-    if (q.type === 'tf') await page.getByRole('button', { name: q.answer ? 'Richtig' : 'Falsch', exact: true }).click();
-    if (q.type === 'order') for (let i = 0; i < q.items.length; i++) await page.locator(`.pool [data-i="${i}"]`).click();
+    if (q.type === 'mc') await page.locator('.options .option').nth(right ? q.answer : (q.answer + 1) % 4).click();
+    if (q.type === 'tf') await page.getByRole('button', { name: (q.answer === right) ? 'Richtig' : 'Falsch', exact: true }).click();
+    if (q.type === 'order') { const idx = q.items.map((_, i) => i); if (!right) idx.reverse(); for (const i of idx) await page.locator(`.pool [data-i="${i}"]`).click(); }
     await page.getByRole('button', { name: 'Prüfen', exact: true }).click();
-    await page.locator('.feedback.ok').waitFor();
+    await page.locator(right ? '.feedback.ok' : '.feedback.bad').waitFor();
     await page.getByRole('button', { name: 'Weiter', exact: true }).click();
   }
 }
 
-test('learning path, locked jump, perfect quiz', async () => {
+test('topic list, topic page with phases in order, perfect quiz marks the topic done', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
   const subject = await page.evaluate(() => window.__PAUKBAR_TEST__.getSubject('lg4'));
-  assert.ok(subject.topics.length >= 4);
-  assert.equal(await page.locator('.subject-chip[aria-pressed="true"]').innerText(), 'LG 4');
-  const stations = page.locator('.station');
-  assert.equal(await stations.count(), subject.topics.length);
-  assert.match(await stations.nth(0).getAttribute('class'), /current/);
-  assert.match(await stations.nth(1).getAttribute('class'), /locked/);
+  const cards = page.locator('.topic-card');
+  assert.equal(await cards.count(), subject.topics.length);
+  assert.match(await cards.nth(0).getAttribute('class'), /next/);
 
-  await stations.nth(1).click();
-  await page.getByRole('heading', { name: 'Station noch gesperrt' }).waitFor();
-  await page.getByRole('button', { name: 'Trotzdem öffnen' }).click();
-  await page.getByRole('dialog').getByRole('heading', { name: plain(subject.topics[1].title) }).waitFor();
-  await page.getByRole('button', { name: 'Schließen' }).click();
-  await page.locator('.backdrop').waitFor({ state: 'detached' });
-
-  await stations.nth(0).click();
-  await page.getByRole('button', { name: 'Quiz starten' }).click();
+  await openTopic(page, null, 0);
+  const thema = page.getByRole('dialog', { name: /^Thema:/ });
+  const order = await thema.locator('.phase-body b').allInnerTexts();
+  assert.deepEqual(order.slice(0, 3), ['Lernzettel lesen', 'Karteikarten', 'Quiz']);
+  await thema.getByRole('button', { name: 'Quiz starten' }).click();
   await answerAll(page, subject.topics[0]);
-  await page.getByText('6 von 6').waitFor();
+  await page.locator('.result .big', { hasText: '6 von 6' }).waitFor();
   await page.getByText('+80 XP').waitFor();
   assert.ok(await noSideScroll(page));
   await page.getByRole('button', { name: 'Weiter lernen' }).click();
+  await thema.getByText('Geschafft ✓').waitFor();
+  await thema.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
   assert.match(await page.locator('.stats').innerText(), /1[\s\S]*80/);
-  assert.match(await stations.nth(0).getAttribute('class'), /done/);
-  assert.match(await stations.nth(1).getAttribute('class'), /current/);
+  assert.match(await cards.nth(0).getAttribute('class'), /done/);
+  assert.match(await cards.nth(1).getAttribute('class'), /next/);
 
   await page.locator('.subject-chip', { hasText: 'Englisch' }).click();
   await page.getByText('Kommt bald').waitFor();
   await page.context().close();
 });
 
-test('wrong answer shows explanation and failed quiz keeps station open', async () => {
+test('wrong answers: explanation, topic stays open, mistakes phase appears', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
   const topic = await page.evaluate(() => window.__PAUKBAR_TEST__.getSubject('biologie').topics[0]);
-  await page.locator('.subject-chip', { hasText: 'Bio' }).click();
-  await page.locator('.station').nth(0).click();
-  await page.getByRole('button', { name: 'Quiz starten' }).click();
-  for (const q of topic.quiz) {
-    if (q.type === 'mc') await page.locator('.options .option').nth((q.answer + 1) % 4).click();
-    if (q.type === 'tf') await page.getByRole('button', { name: q.answer ? 'Falsch' : 'Richtig', exact: true }).click();
-    if (q.type === 'order') for (let i = q.items.length - 1; i >= 0; i--) await page.locator(`.pool [data-i="${i}"]`).click();
-    await page.getByRole('button', { name: 'Prüfen', exact: true }).click();
-    await page.locator('.feedback.bad').waitFor();
-    assert.ok((await page.locator('.feedback.bad').innerText()).length > 20);
-    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  }
-  await page.getByText('0 von 6').waitFor();
+  await openTopic(page, 'Bio', 0);
+  const thema = page.getByRole('dialog', { name: /^Thema:/ });
+  await thema.getByRole('button', { name: 'Lernzettel ansehen' }).click();
+  await page.getByRole('heading', { name: 'Auf einen Blick' }).waitFor();
+  await page.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await thema.getByText('1 von 3 Phasen').waitFor();
+  await thema.getByRole('button', { name: 'Quiz starten' }).click();
+  await answerAll(page, topic, false);
+  await page.locator('.result .big', { hasText: '0 von 6' }).waitFor();
   await page.getByRole('button', { name: 'Weiter lernen' }).click();
-  assert.match(await page.locator('.station').nth(0).getAttribute('class'), /current/);
+  await thema.getByRole('button', { name: 'Fehler wiederholen' }).first().waitFor();
+  await thema.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
+  assert.doesNotMatch(await page.locator('.topic-card').nth(0).getAttribute('class'), /done/);
   await page.context().close();
 });

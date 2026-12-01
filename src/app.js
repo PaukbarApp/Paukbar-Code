@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'preact/hooks';
+import { Fragment } from 'preact';
 import { html } from './ui/html.js';
 import { AppCtx } from './ui/context.js';
 import { Header } from './ui/Header.js';
@@ -19,14 +20,15 @@ import { Flashcards } from './ui/Flashcards.js';
 import { Probeklausur, Formelsammlung, Lerntimer } from './ui/Tools.js';
 import { KlasseView } from './ui/Klasse.js';
 import { getTopic } from './content/catalog.js';
-import { StationSheet } from './ui/StationSheet.js';
+import { ThemaView } from './ui/ThemaView.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 
 export function App({ store, initialState, caps }) {
   const [state, setState] = useState(initialState);
   const [tab, setTab] = useState('learn');
-  const [overlay, setOverlay] = useState(null);
+  const [overlays, setOverlays] = useState([]);
+  const overlay = overlays.at(-1) || null;
   const [sheet, setSheet] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [kiCtx, setKiCtx] = useState(null);
@@ -54,19 +56,19 @@ export function App({ store, initialState, caps }) {
     const a = {
       dispatch,
       getState: () => ref.current,
-      goTab: id => { setOverlay(null); setSheet(null); setTab(id); scrollTo(0, 0); },
+      goTab: id => { setOverlays([]); setSheet(null); setTab(id); scrollTo(0, 0); },
       openSheet: render => setSheet(() => render),
       closeSheet: () => setSheet(null),
-      openOverlay: o => { setSheet(null); setOverlay(o); },
-      closeOverlay: () => setOverlay(null),
+      openOverlay: o => { setSheet(null); setOverlays(st => [...st, { ...o, oid: Math.random().toString(36).slice(2) }]); },
+      closeOverlay: () => setOverlays(st => st.slice(0, -1)),
       toast: msg => { clearTimeout(toastTimer); setToastMsg(msg); toastTimer = setTimeout(() => setToastMsg(null), 2600); },
     };
     a.startQuiz = topicId => { const key = `${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Quiz} topicId=${topicId} key=${key} />` }); };
     a.openZettel = topicId => a.openOverlay({ render: () => html`<${SheetView} topicId=${topicId} key=${topicId} />` });
-    a.openStation = topicId => a.openSheet(() => html`<${StationSheet} topicId=${topicId} />`);
+    a.openStation = topicId => a.openOverlay({ render: () => html`<${ThemaView} topicId=${topicId} key=${topicId} />` });
     a.openCards = topicId => { const key = `fc-${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Flashcards} topicId=${topicId} key=${key} />` }); };
-    a.openMistakes = () => {
-      const items = Object.values(ref.current.mistakes || {}).filter(m => getTopic(m.topicId)?.topic.quiz[m.qi]).sort((x, y) => y.count - x.count).slice(0, 12).map(({ topicId, qi }) => ({ topicId, qi }));
+    a.openMistakes = onlyTopic => {
+      const items = Object.values(ref.current.mistakes || {}).filter(m => (!onlyTopic || m.topicId === onlyTopic) && getTopic(m.topicId)?.topic.quiz[m.qi]).sort((x, y) => y.count - x.count).slice(0, 12).map(({ topicId, qi }) => ({ topicId, qi }));
       const key = `mi-${Date.now()}`;
       a.openOverlay({ render: () => html`<${Quiz} items=${items} key=${key} />` });
     };
@@ -98,7 +100,7 @@ export function App({ store, initialState, caps }) {
       <main>${page}</main>
     </div>
     <${TabBar} tab=${tab} onTab=${api.goTab} hasKi=${!!caps.sample} />
-    ${overlay?.render?.()}
+    ${overlays.map(o => html`<${Fragment} key=${o.oid}>${o.render()}<//>`)}
     ${sheet?.()}
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}

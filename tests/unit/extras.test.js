@@ -59,3 +59,17 @@ test('rewardXp adds xp to total, log and marks the day', () => {
   assert.equal(s.log[T].xp, 30);
   assert.deepEqual(s.activeDays, [T]);
 });
+test('learning phases per topic', async () => {
+  const { topicPhases } = await import('../../src/logic/phases.js');
+  let s = A.markPhase(defaultState(), 'x', 'zettel');
+  s = A.markPhase(s, 'x', 'zettel');
+  assert.deepEqual(s.phases, { x: { zettel: true } });
+  s = A.markPhase(s, 'x', 'cards');
+  s = A.recordQuiz(s, 'x', 5, 6, T).state;
+  s = A.recordMistake(s, 'x', 0, T);
+  const p = topicPhases(s, 'x');
+  assert.deepEqual([p.zettel, p.cards, p.quiz, p.mistakes, p.done, p.count], [true, true, true, 1, true, 3]);
+  const q = topicPhases(defaultState(), 'y');
+  assert.deepEqual([q.next, q.count, q.done], ['zettel', 0, false]);
+  assert.equal(topicPhases(A.markPhase(defaultState(), 'y', 'zettel'), 'y').next, 'cards');
+});

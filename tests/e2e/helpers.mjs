@@ -41,3 +41,8 @@ export async function finishOnboarding(page, { name = 'Alex', keepTour = false }
   if (!keepTour) await page.getByRole('dialog', { name: 'App-Tour' }).getByRole('button', { name: 'Überspringen' }).click();
 }
 export const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+export async function openTopic(page, chip, index = 0) {
+  if (chip) await page.locator('.subject-chip', { hasText: chip }).click();
+  await page.locator('.topic-card').nth(index).click();
+  await page.getByRole('dialog', { name: /^Thema:/ }).waitFor();
+}
