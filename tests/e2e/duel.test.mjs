@@ -126,3 +126,39 @@ test('an invite while using the app shows a banner; accepting opens the duel', a
   await page.getByRole('dialog', { name: 'Quiz-Duell' }).getByRole('heading', { name: 'Du gewinnst!' }).waitFor({ timeout: 20000 });
   await page.context().close();
 });
+
+async function runningDuel(page, botOpts = {}) {
+  await foundClass(page);
+  await addBot(page, botOpts);
+  await page.locator('.online-row', { hasText: 'Hermine' }).getByRole('button', { name: 'Duell' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Quiz-Duell' });
+  await dlg.getByRole('button', { name: 'Fach', exact: true }).click();
+  await dlg.getByRole('button', { name: '5 Fragen', exact: true }).click();
+  await dlg.getByRole('button', { name: 'Duell erstellen' }).click();
+  await dlg.getByRole('button', { name: 'Duell starten' }).click();
+  await until(page, () => window.__PAUKBAR_TEST__.duelQ?.phase === 'question');
+  return dlg;
+}
+
+test('back gesture during a duel asks first instead of giving up', async () => {
+  const page = await signedIn('Noel');
+  const dlg = await runningDuel(page);
+  await page.goBack();
+  const ask = page.getByRole('dialog', { name: 'Aufgeben?' });
+  await ask.getByRole('button', { name: 'Weiterspielen' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await dlg.getByRole('heading', { name: /^Frage \d+\/5$/ }).count(), 1);
+  await page.goBack();
+  await ask.getByRole('button', { name: 'Ja, aufgeben' }).click();
+  await dlg.getByText('Du hast aufgegeben.').waitFor();
+  await page.context().close();
+});
+
+test('opponent disappears while ahead: the result names them, not me', async () => {
+  const page = await signedIn('Noel');
+  const dlg = await runningDuel(page, { correct: true, delayMs: 100 });
+  await until(page, () => window.__PAUKBAR_TEST__.duelQ?.phase === 'reveal');
+  await page.evaluate(() => window.__PAUKBAR_TEST__.bot.vanish());
+  await dlg.getByText('Hermine war nicht mehr da – gewertet nach Punkten.').waitFor({ timeout: 15000 });
+  await page.context().close();
+});

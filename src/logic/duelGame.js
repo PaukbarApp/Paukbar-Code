@@ -40,6 +40,7 @@ export function createDuelGame({ server, duel, name = '', timing = {}, onChange 
     asked.add(i);
     clearAll();
     set({ phase: 'question', idx: i, qStart: now(), answeredMe: false, answeredThem: false, mine: null });
+    if (!v.themOnline && !timers.gone) arm('gone', T.goneMs, () => finish('gone')); // started just as they left
     arm('answer', T.answerMs, () => answer(false, true));
     if (host) arm('host', T.answerMs + T.graceMs, () => reveal(i));
     else arm('watch', T.answerMs + T.revealMs + T.watchMs, resync);
@@ -120,7 +121,10 @@ export function createDuelGame({ server, duel, name = '', timing = {}, onChange 
     if (m.t === 'q' && !host) showQuestion(m.idx);
     else if (m.t === 'a' && m.idx === v.idx) { set({ answeredThem: true }); if (host && v.answeredMe) submitting.then(() => reveal(m.idx)); }
     else if (m.t === 'r' && !host) showReveal(m.idx);
-    else if (m.t === 'end' || m.t === 'bye') toDone();
+    else if (m.t === 'bye' && v.phase === 'lobby') {
+      // The guest left the lobby: the seat is free again, keep waiting (the host closing it ends it).
+      fresh().then(st => { if (!st || disposed) return; if (over(st)) toDone(st); else set({ duel: st, themName: st.guestName || '' }); });
+    } else if (m.t === 'end' || m.t === 'bye') toDone();
   };
 
   const onPresence = list => {

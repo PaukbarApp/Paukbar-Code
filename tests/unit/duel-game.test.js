@@ -142,3 +142,46 @@ test('test bot: joins my class, shows up online, accepts an invite and plays; ca
   assert.equal(w.duel.result, 'win');
   guest.dispose(); bot.vanish(); cls.leave();
 });
+
+test('guest leaves the lobby: the host keeps waiting and someone else can join', async () => {
+  const { server, h, g, id } = await pair(1);
+  await g.game.quit();
+  await tick(60);
+  assert.equal(h.v.phase, 'lobby');
+  assert.equal(h.v.duel.guestName, null);
+  const ron = server._view('ron@x.de');
+  const s = defaultState(); s.profile.name = 'Ron'; await ron.putState(s, { force: true });
+  const code = (await server._view('noel@x.de').classOverview()).class.code;
+  await ron.joinClass(code);
+  assert.ok((await ron.classDuels()).open.some(d => d.id === id));
+  let r = null;
+  const rg = createDuelGame({ server: ron, duel: await ron.joinDuel(id), name: 'Ron', timing: T, onChange: v => { r = v; } });
+  await waitFor(() => h.v.themOnline && h.v.duel.guestName === 'Ron');
+  await h.game.start();
+  await waitFor(() => h.v.phase === 'done' && r?.phase === 'done');
+  h.game.dispose(); rg.dispose(); g.game.dispose();
+});
+
+test('started just as the opponent left: the duel still ends after the gone time', async () => {
+  const { h, g } = await pair(10);
+  g.game.dispose(); // gone without goodbye, still guest on the server
+  await waitFor(() => !h.v.themOnline);
+  await h.game.start();
+  await waitFor(() => h.v.phase === 'done', 1500); // 10 questions would take > 4 s
+  assert.equal(h.v.duel.endedReason, 'gone');
+  h.game.dispose();
+});
+
+test('the class channel can be updated with a new name without leaving it', async () => {
+  const server = createFakeServer({ signedIn: 'noel@x.de' });
+  const c = await server.createClass('FOW12');
+  const other = server._view('hermine@x.de');
+  await other.joinClass(c.code);
+  let seen = [];
+  const watch = other.channel(`class:${c.id}`, { key: 'h', onPresence: l => { seen = l; } });
+  const mine = server.channel(`class:${c.id}`, { key: 'n', meta: { name: 'Noel' } });
+  await waitFor(() => seen.some(p => p.name === 'Noel'));
+  mine.track({ name: 'Noel B.' });
+  await waitFor(() => seen.some(p => p.name === 'Noel B.'));
+  mine.leave(); watch.leave();
+});

@@ -40,6 +40,7 @@ const duelOut = d => ({
 const readSavedSession = () => { try { return JSON.parse(localStorage.getItem('paukbar:auth')); } catch { return null; } };
 
 export function createSupabaseServer({ url, key, client, readSaved = readSavedSession } = {}) {
+  const leaving = new Map(); // topic -> removal still running
   const sb = client || createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'paukbar:auth' } });
   const files = sb.storage.from(BUCKET);
   const publicUrl = path => files.getPublicUrl(path).data.publicUrl;
@@ -188,21 +189,39 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       };
     },
     // Private realtime channel (policies in klasse.sql): broadcast event "msg" and presence.
+    // supabase-js hands out an existing channel of the same topic, so a new one waits until an old
+    // one of that topic is fully removed; leaving before joining never joins.
     channel(name, { key, meta = null, onMessage, onPresence, onStatus } = {}) {
-      const ch = sb.channel(name, { config: { private: true, broadcast: { self: false }, presence: { key, enabled: true } } });
-      ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMessage?.(payload));
-      ch.on('presence', { event: 'sync' }, () => onPresence?.(Object.entries(ch.presenceState()).map(([k, metas]) => {
-        const { presence_ref, ...rest } = metas[0] || {}; // eslint-disable-line no-unused-vars
-        return { key: k, ...rest };
-      })));
+      let ch = null, left = false, joined = false;
       (async () => {
+        try { await leaving.get(name); } catch { /* removed anyway */ }
+        if (left) return;
+        ch = sb.channel(name, { config: { private: true, broadcast: { self: false }, presence: { key, enabled: true } } });
+        ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMessage?.(payload));
+        ch.on('presence', { event: 'sync' }, () => onPresence?.(Object.entries(ch.presenceState()).map(([k, metas]) => {
+          const { presence_ref, ...rest } = metas[0] || {}; // eslint-disable-line no-unused-vars
+          return { key: k, ...rest };
+        })));
         try { await sb.realtime.setAuth(); } catch { /* subscribe reports the problem */ }
-        ch.subscribe(async status => {
-          onStatus?.(status);
-          if (status === 'SUBSCRIBED' && meta) { try { await ch.track(meta); } catch { /* presence is best effort */ } }
-        });
+        if (left) return;
+        try {
+          ch.subscribe(async status => {
+            onStatus?.(status);
+            if (status === 'SUBSCRIBED') { joined = true; if (meta) { try { await ch.track(meta); } catch { /* presence is best effort */ } } }
+          });
+        } catch { onStatus?.('CHANNEL_ERROR'); }
       })();
-      return { send: msg => { ch.send({ type: 'broadcast', event: 'msg', payload: msg }); }, leave: () => { sb.removeChannel(ch); } };
+      return {
+        send: msg => { if (!left) ch?.send({ type: 'broadcast', event: 'msg', payload: msg }); },
+        track: m => { meta = m; if (joined && !left) ch?.track(m).catch?.(() => {}); },
+        leave: () => {
+          if (left) return;
+          left = true;
+          if (!ch) return;
+          const done = Promise.resolve(sb.removeChannel(ch)).catch(() => {}).finally(() => { if (leaving.get(name) === done) leaving.delete(name); });
+          leaving.set(name, done);
+        },
+      };
     },
 
     async adminStats() {

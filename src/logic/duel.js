@@ -31,7 +31,7 @@ export function buildDuel(state, today, { scope, id = null, count = 10, level = 
   else if (scope === 'subject') { subjectIds = [id]; label = getSubject(id)?.name || ''; }
   else { const n = nextExamTopics(state, today); topicIds = n?.topicIds || []; label = n?.entry.title || ''; id = n?.entry.id || null; }
   const questions = pickRandomQuestions(state, { count, level, subjectIds, topicIds }, rnd).map(({ topicId, qi }) => ({ topicId, qi }));
-  return { settings: { scope, id, label: label.slice(0, 60), count, level, build }, questions };
+  return { settings: { scope, id, label: label.slice(0, 60), count: questions.length, level, build }, questions };
 }
 
 // The guest needs the same questions: other app version or unknown question → update first.

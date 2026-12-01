@@ -35,7 +35,7 @@ function Shell({ title = 'Quiz-Duell', onClose, children, closeLabel = 'Schließ
   </div></div>`;
 }
 
-export function DuelView({ join = null, opponent = null }) {
+export function DuelView({ join = null, opponent = null, guard = null }) {
   const app = useApp();
   const [duel, setDuel] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -54,7 +54,7 @@ export function DuelView({ join = null, opponent = null }) {
       ${problem === 'not_your_class' && html`<button class="btn primary" onClick=${() => app.goTab('klasse')}>Zur Klasse</button>`}
     </div><//>`;
   }
-  if (duel) return html`<${DuelGame} duel=${duel} invited=${opponent} />`;
+  if (duel) return html`<${DuelGame} duel=${duel} invited=${opponent} guard=${guard} />`;
   if (join) return html`<${Shell} onClose=${app.closeOverlay}><p class="entry-meta">Duell wird geöffnet …</p><//>`;
   return html`<${DuelSetup} opponent=${opponent} onCreated=${setDuel} />`;
 }
@@ -118,7 +118,7 @@ function Score({ v }) {
   </div>`;
 }
 
-function DuelGame({ duel, invited }) {
+function DuelGame({ duel, invited, guard }) {
   const app = useApp();
   const T = timing();
   const game = useRef(null);
@@ -147,6 +147,8 @@ function DuelGame({ duel, invited }) {
   const g = game.current;
   const them = v.themName || 'Dein Gegner';
   const giveUp = () => app.openSheet(() => html`<${Confirm} title="Aufgeben?" text=${`Dann gewinnt ${them}.`} yes="Ja, aufgeben" no="Weiterspielen" onYes=${() => { app.closeSheet(); g.quit(); }} onClose=${app.closeSheet} />`);
+  // Back gesture while playing: ask first (lobby and result close normally).
+  if (guard) guard.current = () => { const ph = game.current?.view().phase; if (ph !== 'question' && ph !== 'reveal') return false; giveUp(); return true; };
 
   if (v.phase === 'lobby') {
     const host = v.duel.role === 'host';
@@ -229,7 +231,7 @@ function DuelResult({ v }) {
   const t = d.totals;
   const title = d.result === 'win' ? 'Du gewinnst!' : d.result === 'tie' ? 'Unentschieden!' : t.them - t.me < 100 ? 'Knapp verloren' : `${them} gewinnt`;
   const sub = d.endedReason === 'forfeit' ? (d.result === 'win' ? `${them} hat aufgegeben.` : 'Du hast aufgegeben.')
-    : d.endedReason === 'gone' ? `${d.result === 'win' ? them : 'Du'} war${d.result === 'win' ? '' : 'st'} nicht mehr da – gewertet nach Punkten.`
+    : d.endedReason === 'gone' ? `${them} war nicht mehr da – gewertet nach Punkten.`
     : d.result === 'win' ? 'Stark! Schneller und richtiger.' : d.result === 'tie' ? 'Gleich viele Punkte – Revanche?' : 'Schau dir unten die Lösungen an.';
   const mine = d.answers.filter(a => a.who === 'me');
   const right = mine.filter(a => a.correct).length;

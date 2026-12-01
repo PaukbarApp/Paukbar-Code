@@ -10,6 +10,8 @@ export function useClassLive(server, account, name) {
   const [round, setRound] = useState(0);
   const key = useMemo(() => Math.random().toString(36).slice(2, 10), []);
   const ch = useRef(null);
+  const nameRef = useRef(name);
+  nameRef.current = name;
   useEffect(() => {
     if (!server || !account) return undefined;
     let gone = false;
@@ -22,14 +24,17 @@ export function useClassLive(server, account, name) {
     let c;
     try {
       c = server.channel(`class:${classId}`, {
-        key, meta: { name: name || 'Ohne Namen' },
+        key, meta: { name: nameRef.current || 'Ohne Namen' },
         onPresence: list => setOnline(list.filter(p => p.key !== key)),
         onMessage: m => { if (m?.t === 'invite' && m.to === key && m.duelId) setInvite({ duelId: m.duelId, from: String(m.from || 'Jemand').slice(0, 40), label: String(m.label || '').slice(0, 60) }); },
       });
     } catch { return undefined; }
     ch.current = c;
     return () => { c.leave(); ch.current = null; };
-  }, [server, classId, name]);
+  }, [server, classId]);
+  // A new name only updates my presence (leaving and re-joining the same topic is fragile).
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } ch.current?.track?.({ name: name || 'Ohne Namen' }); }, [name]);
   return {
     classId, online, invite, key,
     refresh: () => setRound(r => r + 1),

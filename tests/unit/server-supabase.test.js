@@ -207,3 +207,28 @@ test('channel: private with a presence key, no echo, meta tracked once joined, p
   h.leave();
   assert.equal(ch.removed, true);
 });
+
+test('channel: same topic again waits until the old one is removed; leave before join never joins', async () => {
+  const client = mockClient();
+  let release;
+  client.removeChannel = ch => { ch.removed = true; return new Promise(r => { release = r; }); };
+  const s = createSupabaseServer({ client });
+  const a = s.channel('class:c1', { key: 'k', meta: { name: 'Noel' } });
+  await new Promise(r => setTimeout(r, 0));
+  a.leave();
+  const b = s.channel('class:c1', { key: 'k', meta: { name: 'Noel' } });
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(client.channels.length, 1, 'no new channel while the old one is leaving');
+  release('ok');
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(client.channels.length, 2);
+  assert.ok(client.channels[1].statusCb, 'new channel subscribes');
+  await client.channels[1].statusCb('SUBSCRIBED');
+  b.track({ name: 'Noel B.' });
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(client.channels[1].tracked, [{ name: 'Noel' }, { name: 'Noel B.' }]);
+  const c = s.channel('duel:d9', { key: 'host' });
+  c.leave();
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(!client.channels.some(ch => ch.name === 'duel:d9' && ch.statusCb), 'left before joining: never subscribes');
+});

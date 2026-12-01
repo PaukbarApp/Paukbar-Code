@@ -333,6 +333,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     return {
       send(msg) { if (server._offline || !subs.has(me)) return; for (const x of subs) if (x !== me) later(() => { if (subs.has(x)) x.onMessage?.(structuredClone(msg)); }); },
       leave() { if (subs.delete(me)) presence(); },
+      track(meta) { if (!subs.has(me)) return; me.meta = meta; presence(); },
     };
   };
   server.channel = (name, opts) => channelFor(me())(name, opts);

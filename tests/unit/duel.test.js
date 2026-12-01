@@ -42,7 +42,8 @@ test('build a duel: scope topic / subject / next exam, settings with label and b
   assert.ok(topic.questions.length < 15, 'a topic has fewer questions than 15');
   assert.ok(topic.questions.every(q => q.topicId === 'ma-kubisch' && Number.isInteger(q.qi) && !('type' in q)));
   assert.equal(topic.settings.label, getTopic('ma-kubisch').topic.title.replace(/\*\*/g, ''));
-  assert.deepEqual([topic.settings.scope, topic.settings.id, topic.settings.count, topic.settings.level, topic.settings.build], ['topic', 'ma-kubisch', 15, 'leicht', 'b1']);
+  assert.deepEqual([topic.settings.scope, topic.settings.id, topic.settings.level, topic.settings.build], ['topic', 'ma-kubisch', 'leicht', 'b1']);
+  assert.equal(topic.settings.count, topic.questions.length); // shows what the duel really has
   const subj = buildDuel(st, T, { scope: 'subject', id: 'lg4', count: 10, level: 'mittel', build: null }, mulberry32(2));
   assert.equal(subj.questions.length, 10);
   assert.ok(subj.questions.every(q => getTopic(q.topicId).subject.id === 'lg4'));

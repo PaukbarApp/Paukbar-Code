@@ -48,6 +48,8 @@ export function App({ store, initialState, caps, server = null, account: initial
   const hist = useRef({ pushed: 0, ignore: 0 });
   const sheetRef = useRef(sheet);
   sheetRef.current = sheet;
+  const overlaysRef = useRef(overlays);
+  overlaysRef.current = overlays;
   const topLevel = typeof window !== 'undefined' && window.top === window;
   useLayoutEffect(() => {
     if (!topLevel) return;
@@ -61,6 +63,8 @@ export function App({ store, initialState, caps, server = null, account: initial
       const h = hist.current;
       if (h.ignore > 0) { h.ignore -= 1; return; }
       if (h.pushed === 0) return;
+      // An overlay may stop the back gesture (a running duel asks "Aufgeben?" first): stay, re-add the step.
+      if (!sheetRef.current && overlaysRef.current.at(-1)?.guard?.current?.()) { history.pushState({ paukbar: h.pushed }, ''); return; }
       h.pushed -= 1;
       if (sheetRef.current) setSheet(null); else setOverlays(st => st.slice(0, -1));
     };
@@ -113,7 +117,11 @@ export function App({ store, initialState, caps, server = null, account: initial
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
-    a.openDuel = (opts = {}) => { const key = `duel-${opts.join || ''}-${Date.now()}`; a.openOverlay({ render: () => html`<${DuelView} join=${opts.join || null} opponent=${opts.opponent || null} key=${key} />` }); };
+    a.openDuel = (opts = {}) => {
+      const key = `duel-${opts.join || ''}-${Date.now()}`;
+      const guard = { current: null };
+      a.openOverlay({ guard, render: () => html`<${DuelView} join=${opts.join || null} opponent=${opts.opponent || null} guard=${guard} key=${key} />` });
+    };
     a.openPrivacy = () => a.openOverlay({ render: () => html`<${Privacy} onClose=${a.closeOverlay} key="privacy" />` });
     return a;
   }, [store]);
