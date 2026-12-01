@@ -16,55 +16,74 @@ const norm = s => plain(s).toLowerCase();
 const SHARE_ERRORS = { banned: 'Dein Konto ist gesperrt. Du kannst keine Zettel teilen.', offline: 'Keine Verbindung. Versuch es gleich nochmal.', not_signed_in: 'Bitte melde dich erst an.' };
 
 // Own note: saved on this account; on the website it can also be shared in the Materialbörse.
+const MAX_PAGES = 6;
+
+// Own note: saved on this account; on the website it can also be shared in the Materialbörse.
+// Several photos at once: each page becomes its own note "Titel (Seite i/n)".
 function UploadSheet({ share: shareFirst = false, onShared }) {
   const app = useApp();
   const subjects = plannerSubjects(app.state);
   const canShare = !!app.server;
   const [title, setTitle] = useState('');
   const [subjectId, setSubjectId] = useState(subjects[0]?.id);
-  const [img, setImg] = useState(null);
-  const [file, setFile] = useState(null);
+  const [pages, setPages] = useState([]); // [{ dataUrl, name, file }]
   const [busy, setBusy] = useState(false);
   const [share, setShare] = useState(canShare && shareFirst);
   const [own, setOwn] = useState(false);
   const [err, setErr] = useState('');
   const pick = async e => {
-    const f = e.target.files?.[0]; e.target.value = '';
-    if (!f) return;
+    const files = [...(e.target.files || [])]; e.target.value = '';
+    if (!files.length) return;
     setErr('');
-    if (!f.type.startsWith('image/')) { setErr('Das ist kein Bild. Bitte wähle ein Foto oder einen Screenshot.'); return; }
+    if (files.some(f => !f.type.startsWith('image/'))) { setErr('Das ist kein Bild. Bitte wähle Fotos oder Screenshots.'); return; }
+    if (files.length > MAX_PAGES) { setErr(`Höchstens ${MAX_PAGES} Fotos auf einmal.`); return; }
     setBusy(true);
-    try { setImg({ dataUrl: await downscaleImage(f, 1024, 0.72, 280 * 1024), name: f.name }); setFile(f); } catch { setErr('Das Bild konnte nicht gelesen werden.'); }
+    try { setPages(await Promise.all(files.map(async f => ({ dataUrl: await downscaleImage(f, 1024, 0.72, 280 * 1024), name: f.name, file: f })))); }
+    catch { setErr('Ein Bild konnte nicht gelesen werden.'); }
     setBusy(false);
   };
+  const titleOf = i => (pages.length > 1 ? `${title.trim()} (Seite ${i + 1}/${pages.length})` : title.trim());
   const save = async () => {
     setBusy(true); setErr('');
-    let msg = 'Zettel gespeichert';
+    let msg = pages.length > 1 ? `${pages.length} Seiten gespeichert` : 'Zettel gespeichert';
     if (share) {
-      try {
-        const big = await downscaleImage(file, 1600, 0.85, 300 * 1024);
-        const r = await app.server.uploadZettel({ title: title.trim(), subjectId, blob: dataUrlToBlob(big) });
-        msg = r.status === 'pending' ? 'Geteilt – wartet auf Freigabe' : 'In der Börse geteilt';
-      } catch (e) { setErr(SHARE_ERRORS[e?.code] || 'Teilen hat nicht geklappt.'); setBusy(false); return; }
+      let pending = false;
+      for (let i = 0; i < pages.length; i++) {
+        try {
+          const big = await downscaleImage(pages[i].file, 1600, 0.85, 300 * 1024);
+          const r = await app.server.uploadZettel({ title: titleOf(i), subjectId, blob: dataUrlToBlob(big) });
+          pending = pending || r.status === 'pending';
+        } catch (e) {
+          const why = SHARE_ERRORS[e?.code] || 'Teilen hat nicht geklappt.';
+          setErr(i > 0 ? `${why} (bei Seite ${i + 1} – die Seiten davor sind schon geteilt)` : why);
+          setBusy(false);
+          if (i > 0) onShared?.();
+          return;
+        }
+      }
+      msg = pending ? (pages.length > 1 ? `${pages.length} Seiten geteilt – warten auf Freigabe` : 'Geteilt – wartet auf Freigabe') : 'In der Börse geteilt';
     }
-    const id = `u-${Date.now().toString(36)}`;
-    await app.store.saveThumb(id, img.dataUrl);
-    app.dispatch(A.addUpload, { id, title: title.trim(), subjectId, kind: 'image', fileName: img.name });
+    for (let i = 0; i < pages.length; i++) {
+      const id = `u-${Date.now().toString(36)}-${i}`;
+      await app.store.saveThumb(id, pages[i].dataUrl);
+      app.dispatch(A.addUpload, { id, title: titleOf(i), subjectId, kind: 'image', fileName: pages[i].name });
+    }
     app.closeSheet();
     app.toast(msg);
     if (share) onShared?.();
   };
   return html`<${Sheet} onClose=${app.closeSheet} label="Eigener Zettel">
     <h2>Eigenen Zettel hochladen</h2>
-    <p class="sub">Foto oder Screenshot deines Lernzettels. ${share ? 'Alle sehen ihn in der Materialbörse.' : 'Nur du siehst ihn.'}</p>
-    <div class="field"><label for="up-title">Titel</label><input id="up-title" value=${title} onInput=${e => setTitle(e.target.value)} placeholder="z. B. Mitschrift Polynomdivision" /></div>
+    <p class="sub">Fotos oder Screenshots deines Lernzettels, bis zu ${MAX_PAGES} Seiten auf einmal. ${share ? 'Alle sehen sie in der Materialbörse.' : 'Nur du siehst sie.'}</p>
+    <div class="field"><label for="up-title">Titel</label><input id="up-title" maxlength="60" value=${title} onInput=${e => setTitle(e.target.value)} placeholder="z. B. Mitschrift Polynomdivision" /></div>
     <div class="field"><label for="up-subject">Fach</label><select id="up-subject" value=${subjectId} onChange=${e => setSubjectId(e.target.value)}>${subjects.map(s => html`<option value=${s.id}>${s.name}</option>`)}</select></div>
-    <label class="btn line block">${busy ? 'Wird verkleinert …' : img ? 'Anderes Foto wählen' : 'Foto wählen'}<input type="file" accept="image/*" hidden onChange=${pick} /></label>
-    ${img && html`<img class="preview" src=${img.dataUrl} alt="Vorschau" />`}
-    ${canShare && html`<label class="share-check"><input type="checkbox" checked=${share} onChange=${e => { setShare(e.target.checked); setOwn(false); }} /><span>In der Börse teilen (alle können ihn sehen)</span></label>`}
+    <label class="btn line block">${busy && !pages.length ? 'Wird verkleinert …' : pages.length ? 'Andere Fotos wählen' : 'Fotos wählen'}<input type="file" accept="image/*" multiple hidden onChange=${pick} /></label>
+    ${pages.length > 1 && html`<p class="entry-meta" style="margin:8px 0 0">${pages.length} Seiten – werden „${title.trim() || 'Titel'} (Seite 1/${pages.length})“ usw.</p>`}
+    ${pages.length > 0 && html`<div class="preview-row">${pages.map((p, i) => html`<img class="preview" src=${p.dataUrl} alt=${`Vorschau Seite ${i + 1}`} />`)}</div>`}
+    ${canShare && html`<label class="share-check"><input type="checkbox" checked=${share} onChange=${e => { setShare(e.target.checked); setOwn(false); }} /><span>In der Börse teilen (alle können sie sehen)</span></label>`}
     ${share && html`<label class="share-check confirm-check"><input type="checkbox" checked=${own} onChange=${e => setOwn(e.target.checked)} /><span>Selbst erstellt – keine Arbeitsblätter oder Klausuren von Lehrkräften, keine Namen oder Gesichter.</span></label>`}
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
-    <div class="sheet-actions"><button class="btn primary block" disabled=${busy || !title.trim() || !img || (share && !own)} onClick=${save}>${busy && share ? 'Wird geteilt …' : 'Speichern'}</button></div>
+    <div class="sheet-actions"><button class="btn primary block" disabled=${busy || !title.trim() || !pages.length || (share && !own)} onClick=${save}>${busy && share ? 'Wird geteilt …' : 'Speichern'}</button></div>
   <//>`;
 }
 

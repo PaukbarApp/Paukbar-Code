@@ -607,3 +607,6 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .share-check input { flex: none; }
 .seg:has(> :nth-child(4)) button { font-size: 14px; padding-inline: 4px; min-width: 0; }
+.preview-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 10px; }
+.preview-row .preview { width: 100%; max-height: 220px; object-fit: contain; margin: 0; }
+.preview-row:has(> :only-child) { grid-template-columns: 1fr; }

@@ -126,3 +126,30 @@ test('a banned account cannot share', async () => {
   await sh.getByText('Dein Konto ist gesperrt').waitFor();
   await page.context().close();
 });
+
+test('several photos at once: each page becomes a numbered note, shared in one go', async () => {
+  const page = await signedIn();
+  await openBoerse(page);
+  await page.getByRole('button', { name: 'Zettel teilen' }).click();
+  const sh = page.getByRole('dialog', { name: 'Eigener Zettel' });
+  await sh.getByLabel('Titel').fill('Markt komplett');
+  await sh.getByLabel('Fach').selectOption({ label: 'Wirtschaftspolitik (LG 4)' });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await sh.locator('input[type=file]').setInputFiles([1, 2, 3, 4].map(i => ({ name: `seite${i}.png`, mimeType: 'image/png', buffer: png })));
+  await sh.getByText('4 Seiten').waitFor();
+  assert.equal(await sh.locator('img.preview').count(), 4);
+  await sh.getByRole('checkbox', { name: /Selbst erstellt/ }).check();
+  await sh.getByRole('button', { name: 'Speichern' }).click();
+  for (let i = 1; i <= 4; i++) await page.locator('.bcard', { hasText: `Markt komplett (Seite ${i}/4)` }).waitFor();
+  await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Eigene' }).click();
+  assert.equal(await page.locator('.own-card', { hasText: 'Markt komplett (Seite' }).count(), 4);
+  await page.context().close();
+});
+
+test('the title field is limited so the numbered title still fits', async () => {
+  const page = await signedIn();
+  await openBoerse(page);
+  await page.getByRole('button', { name: 'Zettel teilen' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Eigener Zettel' }).getByLabel('Titel').getAttribute('maxlength'), '60');
+  await page.context().close();
+});
