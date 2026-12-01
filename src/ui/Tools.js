@@ -112,37 +112,38 @@ export function Formelsammlung({ subjectId }) {
 }
 export const hasFormeln = id => !!FORMELN[id];
 
+export function useTick(active) {
+  const [, setN] = useState(0);
+  useEffect(() => { if (!active) return; const t = setInterval(() => setN(n => n + 1), 500); return () => clearInterval(t); }, [active]);
+}
+export const timerLeft = t => (t.endAt ? Math.max(0, Math.round((t.endAt - Date.now()) / 1000)) : t.left);
+
+export function TimerMini() {
+  const app = useApp();
+  useTick(!!app.timer.endAt);
+  if (!app.timer.endAt) return null;
+  return html`<button class="timer-mini" onClick=${app.openTimer} aria-label="Lerntimer öffnen">⏱ ${mmss(timerLeft(app.timer))}</button>`;
+}
+
 export function Lerntimer() {
   const app = useApp();
-  const [mode, setMode] = useState('focus');
-  const total = mode === 'focus' ? 25 * 60 : 5 * 60;
-  const [left, setLeft] = useState(total);
-  const [running, setRunning] = useState(false);
-  const end = useRef(0);
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => {
-      const s = Math.max(0, Math.round((end.current - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) {
-        clearInterval(t); setRunning(false);
-        if (mode === 'focus') { app.dispatch(A.logMinutes, app.today, 25); app.toast('25 Minuten geschafft! Zeit für eine Pause.'); setMode('break'); setLeft(5 * 60); }
-        else { app.toast('Pause vorbei, weiter geht’s!'); setMode('focus'); setLeft(25 * 60); }
-      }
-    }, 500);
-    return () => clearInterval(t);
-  }, [running, mode]);
-  const start = () => { end.current = Date.now() + left * 1000; setRunning(true); };
-  const switchMode = m => { setRunning(false); setMode(m); setLeft(m === 'focus' ? 25 * 60 : 5 * 60); };
+  const { timer, setTimer } = app;
+  const running = !!timer.endAt;
+  useTick(running);
+  const total = timer.mode === 'focus' ? 25 * 60 : 5 * 60;
+  const left = timerLeft(timer);
+  const start = () => setTimer({ ...timer, endAt: Date.now() + left * 1000 });
+  const pause = () => setTimer({ ...timer, endAt: null, left });
+  const switchMode = m => setTimer({ mode: m, endAt: null, left: m === 'focus' ? 25 * 60 : 5 * 60 });
   const pct = 1 - left / total;
   return html`<div class="overlay" role="dialog" aria-label="Lerntimer"><div class="overlay-inner">
     <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>Lerntimer</h1></div>
-    <div class="seg" role="group" aria-label="Phase"><button aria-pressed=${mode === 'focus'} onClick=${() => switchMode('focus')}>Lernen 25</button><button aria-pressed=${mode === 'break'} onClick=${() => switchMode('break')}>Pause 5</button></div>
-    <div class="timer-ring" style=${`--p:${pct}`}><div><b>${mmss(left)}</b><span>${mode === 'focus' ? 'Konzentriert lernen' : 'Kurz durchatmen'}</span></div></div>
+    <div class="seg" role="group" aria-label="Phase"><button aria-pressed=${timer.mode === 'focus'} onClick=${() => switchMode('focus')}>Lernen 25</button><button aria-pressed=${timer.mode === 'break'} onClick=${() => switchMode('break')}>Pause 5</button></div>
+    <div class="timer-ring" style=${`--p:${pct}`}><div><b>${mmss(left)}</b><span>${timer.mode === 'focus' ? 'Konzentriert lernen' : 'Kurz durchatmen'}</span></div></div>
     <div class="sheet-actions">
-      ${running ? html`<button class="btn line block" onClick=${() => setRunning(false)}>Pause</button>` : html`<button class="btn primary block" onClick=${start}>Start</button>`}
-      <button class="btn ghost block" onClick=${() => switchMode(mode)}>Zurücksetzen</button>
+      ${running ? html`<button class="btn line block" onClick=${pause}>Pause</button>` : html`<button class="btn primary block" onClick=${start}>Start</button>`}
+      <button class="btn ghost block" onClick=${() => switchMode(timer.mode)}>Zurücksetzen</button>
     </div>
-    <p class="disclaimer">Lass die App offen, während der Timer läuft. Jede volle Lernrunde zählt für deine Serie.</p>
+    <p class="disclaimer">Der Timer läuft weiter, auch wenn du dieses Fenster schließt – oben siehst du die Restzeit. Jede volle Lernrunde zählt für deine Serie.</p>
   </div></div>`;
 }

@@ -30,6 +30,19 @@ function EditProfile() {
   <//>`;
 }
 
+function InstallTip() {
+  const framed = typeof window !== 'undefined' && window.top !== window;
+  const standalone = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
+  if (framed || standalone) return null;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  return html`<div class="card install-tip"><h2>Paukbar als App</h2>
+    <p>Leg Paukbar auf deinen Home-Bildschirm: Dann öffnet sie sich wie eine echte App im Vollbild – und dein Fortschritt bleibt sicher gespeichert.</p>
+    ${ios
+      ? html`<ol><li>Unten in Safari auf <b>Teilen</b> (Quadrat mit Pfeil) tippen</li><li><b>„Zum Home-Bildschirm“</b> wählen</li><li><b>Hinzufügen</b> tippen</li></ol>`
+      : html`<ol><li>Oben rechts im Browser auf <b>⋮</b> tippen</li><li><b>„App installieren“</b> oder <b>„Zum Home-Bildschirm“</b> wählen</li></ol>`}
+  </div>`;
+}
+
 export function ProfileTab() {
   const app = useApp();
   const { state, today, store, caps } = app;
@@ -61,6 +74,7 @@ export function ProfileTab() {
       <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
     </div>
     <div class="card"><h2>Countdown</h2><${Countdown} /></div>
+    <${InstallTip} />
     <${WeekCard} />
     <${BadgesCard} />
     ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>

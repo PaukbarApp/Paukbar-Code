@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'preact/hooks';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'preact/hooks';
 import { Fragment } from 'preact';
 import { html } from './ui/html.js';
 import { AppCtx } from './ui/context.js';
@@ -35,6 +35,32 @@ export function App({ store, initialState, caps }) {
   const [chat, setChat] = useState([]);
   const ref = useRef(state);
   const today = todayKey();
+  const [timer, setTimer] = useState({ mode: 'focus', endAt: null, left: 25 * 60 });
+
+  // Back gesture / back button on the standalone website closes the top layer (sheet, then overlay).
+  const layers = overlays.length + (sheet ? 1 : 0);
+  const hist = useRef({ pushed: 0, ignore: 0 });
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
+  const topLevel = typeof window !== 'undefined' && window.top === window;
+  useLayoutEffect(() => {
+    if (!topLevel) return;
+    const h = hist.current;
+    if (layers > h.pushed) { for (let i = h.pushed; i < layers; i++) history.pushState({ paukbar: i + 1 }, ''); h.pushed = layers; }
+    else if (layers < h.pushed) { const n = h.pushed - layers; h.pushed = layers; h.ignore += 1; history.go(-n); }
+  }, [layers]);
+  useEffect(() => {
+    if (!topLevel) return;
+    const onPop = () => {
+      const h = hist.current;
+      if (h.ignore > 0) { h.ignore -= 1; return; }
+      if (h.pushed === 0) return;
+      h.pushed -= 1;
+      if (sheetRef.current) setSheet(null); else setOverlays(st => st.slice(0, -1));
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     const flush = () => store.flush();
@@ -82,7 +108,17 @@ export function App({ store, initialState, caps }) {
     return a;
   }, [store]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat };
+  // Lerntimer runs at app level so it keeps going when its window is closed.
+  useEffect(() => {
+    if (!timer.endAt) return;
+    const t = setTimeout(() => {
+      if (timer.mode === 'focus') { api.dispatch(A.logMinutes, todayKey(), 25); api.toast('25 Minuten geschafft! Zeit für eine Pause.'); setTimer({ mode: 'break', endAt: null, left: 5 * 60 }); }
+      else { api.toast('Pause vorbei, weiter geht’s!'); setTimer({ mode: 'focus', endAt: null, left: 25 * 60 }); }
+    }, Math.max(0, timer.endAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [timer]);
+
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
