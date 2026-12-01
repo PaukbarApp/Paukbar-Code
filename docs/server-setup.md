@@ -76,3 +76,9 @@ Danach in der App einmal abmelden und neu anmelden → im Profil erscheint **Adm
 - **Kostenlos-Grenzen:** 500 MB Datenbank, 1 GB Bilder (ca. 3000 Zettel), 50.000 Nutzer im Monat.
 - **Rechtliches:** Der Datenschutz-Hinweis ist in der App. Ob du wegen der Bitte um Unterstützung ein Impressum
   brauchst, lass im Zweifel kurz prüfen (z. B. Lehrkraft fragen) – das hier ist keine Rechtsberatung.
+
+## 8. Klasse einrichten (neu)
+1. **SQL Editor** → **+ New** → Inhalt von `supabase/klasse.sql` einfügen → **Run** → „Success".
+2. Neue `index.html` hochladen.
+3. In der App unten auf **Klasse** → **Klasse gründen** (z. B. „FOW12") → **Einladung kopieren** → in die WhatsApp-Gruppe.
+4. Mitschüler: App öffnen → **Klasse** → Code eingeben → **Beitreten**.
