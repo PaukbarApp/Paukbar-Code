@@ -12,6 +12,7 @@ function toError(e) {
   if (/\bbad_code\b/.test(msg)) return err('bad_code');
   if (/no_class/.test(msg)) return err('no_class');
   if (/too_many_attempts/.test(msg)) return err('too_many_attempts');
+  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest']) if (msg.includes(c)) return err(c);
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -29,6 +30,12 @@ async function run(fn) {
   if (res?.error) throw toError(res.error);
   return res?.data;
 }
+
+const duelOut = d => ({
+  id: d.id, status: d.status, settings: d.settings || {}, questions: d.questions || [], curIdx: d.cur_idx, role: d.role,
+  hostName: d.host_name, guestName: d.guest_name ?? null, answers: d.answers || [], totals: d.totals || { me: 0, them: 0 },
+  result: d.result ?? null, endedReason: d.ended_reason ?? null,
+});
 
 const readSavedSession = () => { try { return JSON.parse(localStorage.getItem('paukbar:auth')); } catch { return null; } };
 
@@ -143,7 +150,7 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       await uid();
       const o = await run(() => sb.rpc('class_overview'));
       if (!o) return null;
-      return { class: o.class, members: (o.members || []).map(m => ({ name: m.name, weekXp: Number(m.week_xp) || 0, me: !!m.me })) };
+      return { class: o.class, members: (o.members || []).map(m => ({ name: m.name, weekXp: Number(m.week_xp) || 0, weekWins: Number(m.week_wins) || 0, me: !!m.me })) };
     },
     async listClassEntries() {
       const me = await uid();
@@ -157,6 +164,46 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       await run(() => sb.from('class_entries').upsert({ class_id: cid, author: me, ref: entry.id, kind: entry.kind, subject_id: entry.subjectId || null, subject_name: subject.name || null, subject_color: subject.color || null, title: String(entry.title).slice(0, 120), date: entry.date, time: entry.time || null, topic_ids: entry.topicIds || [] }, { onConflict: 'class_id,author,ref' }));
     },
     async unshareEntry(ref) { const me = await uid(); await run(() => sb.from('class_entries').delete().eq('author', me).eq('ref', ref)); },
+
+    // Duels (supabase/klasse.sql). Points and winners come from the server.
+    async createDuel({ settings, questions }) { await uid(); return run(() => sb.rpc('create_duel', { duel_settings: settings, duel_questions: questions })); },
+    async joinDuel(id) { await uid(); return duelOut(await run(() => sb.rpc('join_duel', { duel: id }))); },
+    async duelState(id) { await uid(); return duelOut(await run(() => sb.rpc('duel_state', { duel: id }))); },
+    async startDuel(id) { await uid(); await run(() => sb.rpc('start_duel', { duel: id })); },
+    async setQuestion(id, idx) { await uid(); await run(() => sb.rpc('set_question', { duel: id, q_idx: idx })); },
+    async submitAnswer(id, idx, correct, ms) {
+      await uid();
+      const r = await run(() => sb.rpc('submit_answer', { duel: id, q_idx: idx, is_correct: !!correct, answer_ms: Math.round(ms) }));
+      return { count: Number(r?.count) || 0 };
+    },
+    async finishDuel(id, reason = 'normal') { await uid(); return duelOut(await run(() => sb.rpc('finish_duel', { duel: id, end_reason: reason }))); },
+    async cancelDuel(id) { await uid(); await run(() => sb.rpc('cancel_duel', { duel: id })); },
+    async classDuels() {
+      await uid();
+      const r = await run(() => sb.rpc('class_duels'));
+      if (!r) return null;
+      return {
+        open: (r.open || []).map(d => ({ id: d.id, hostName: d.host_name, settings: d.settings || {} })),
+        recent: (r.recent || []).map(d => ({ id: d.id, opponent: d.opponent, mine: Number(d.mine) || 0, theirs: Number(d.theirs) || 0, result: d.result, endedAt: d.ended_at })),
+      };
+    },
+    // Private realtime channel (policies in klasse.sql): broadcast event "msg" and presence.
+    channel(name, { key, meta = null, onMessage, onPresence, onStatus } = {}) {
+      const ch = sb.channel(name, { config: { private: true, broadcast: { self: false }, presence: { key, enabled: true } } });
+      ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMessage?.(payload));
+      ch.on('presence', { event: 'sync' }, () => onPresence?.(Object.entries(ch.presenceState()).map(([k, metas]) => {
+        const { presence_ref, ...rest } = metas[0] || {}; // eslint-disable-line no-unused-vars
+        return { key: k, ...rest };
+      })));
+      (async () => {
+        try { await sb.realtime.setAuth(); } catch { /* subscribe reports the problem */ }
+        ch.subscribe(async status => {
+          onStatus?.(status);
+          if (status === 'SUBSCRIBED' && meta) { try { await ch.track(meta); } catch { /* presence is best effort */ } }
+        });
+      })();
+      return { send: msg => { ch.send({ type: 'broadcast', event: 'msg', payload: msg }); }, leave: () => { sb.removeChannel(ch); } };
+    },
 
     async adminStats() {
       const s = await run(() => sb.rpc('admin_stats'));
