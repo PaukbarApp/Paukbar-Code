@@ -327,3 +327,5 @@ p { margin: 0 0 .6em; }
 .sol-step { background: var(--surface); border-radius: 14px; padding: 12px 14px; }
 .sol-step h4 { font-size: 15px; margin-bottom: 6px; }
 .sol-step pre { margin: 0; font: 500 15px/1.5 var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.support svg.mascot { width: 44px; height: 44px; flex: none; }
+.support p { margin-bottom: 12px; }

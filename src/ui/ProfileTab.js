@@ -10,6 +10,7 @@ import { currentStreak } from '../logic/streak.js';
 import { exportBackup, importBackup } from '../state/backup.js';
 import * as A from '../state/actions.js';
 import { PREMIUM_ENABLED } from '../config.js';
+import { SupportCard } from './Feedback.js';
 
 function EditProfile() {
   const app = useApp();
@@ -75,6 +76,7 @@ export function ProfileTab() {
         : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`)}
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${Confirm} title="Fortschritt zurücksetzen?" text="XP, Lernserie und geschaffte Stationen werden gelöscht. Profil und Käufe bleiben." yes="Ja, zurücksetzen" onYes=${() => { app.dispatch(A.resetProgress); app.closeSheet(); app.toast('Zurückgesetzt'); }} onClose=${app.closeSheet} />`)}>Fortschritt zurücksetzen<span></span></button>
     </div>
+    <${SupportCard} />
     <p class="disclaimer">Paukbar ist ein Prototyp und gratis. Lerninhalte ohne Gewähr.</p>
   </div>`;
 }
