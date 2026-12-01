@@ -2,6 +2,12 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-01 (2) – Live-Duelle
+**Geändert:** Live-Quiz-Duelle gebaut (Plan `docs/superpowers/plans/2026-12-01-paukbar-duelle.md`): SQL in `supabase/klasse.sql` (Tabellen `duels`, `duel_answers`, RPCs, Realtime-Policies), Fake-Server mit Kanälen + `_view` + `_bot`, `src/logic/duel.js`, `src/logic/duelGame.js`, `src/ui/Duel.js`, `src/ui/classLive.js`, Klasse-Reiter mit Duell-Karte, Datenschutz-Text ergänzt. Frischer Prüfer: 3 wichtige Punkte behoben (Wartezimmer, Zurück-Geste, Kanal neu verbinden), Rest in PROJECT_STATUS.
+**Entscheidungen (Claude):** „Gegner weg“ = Ende nach Punkten (Design-Entscheidung 2) · Duell-SQL in `klasse.sql` (ein Schritt für den Betreiber) · Größengrenze Claude-Seite 700 → 800 KB · Test-Timing über `&duelFast=1`.
+**Beim Betreiber offen:** `klasse.sql` (neu, mit Duellen) ausführen, DANN `website/index.html` hochladen · Admin-SQL · Markt-Zettel korrigieren/teilen.
+**Als Nächstes:** Profil-Umbau besprechen/bauen (Wunsch: Unterreiter Dashboard/Profil/Support, schöneres Admin, Blitzi-Avatare mit Rändern, „Pauk-Pass“ mit XP-Belohnungen). Antwortstil: Caveman (kurz, einfach) – Betreiber will das „viel intensiver“.
+
 ## 2026-12-01 (lange Session, mehrfach kompaktiert)
 
 **Geändert (Reihenfolge):** Phase 1 (Notenverlauf, Lernkalender, Zufallsprüfung, Notfallmodus) → Formeln pro Thema statt pro Fach, Fächer umbenannt („Marketing (LG 2)“ usw.) → Probeklausur mit Themenwahl → 18 neue Themen (Mathe 4, LG 4 5, Bio 3, LG 2 3; Mathe II/LG 5/Politik/Englisch abgebrochen durch Nutzungslimit, nichts davon geschrieben) → Website: Update-Hinweis, Sichern-Knopf, Vorschaubild → Server (Supabase): Anmeldung, Sync, Börse, Admin → Review-Fixes (Bild-Löschen, Konflikt-Schutz `put_state`, Offline-Start) → Marke + Folien → LG 4 Markt-Themen aus Notizen (`src/content/markt.js`) → mehrere Fotos pro Upload → Klasse über Server + Reiter + Review-Fixes.
@@ -15,7 +21,7 @@ Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Ein
 - Offen: **`supabase/klasse.sql` ausführen** (vor dem Hochladen der neuen `index.html`!) · sich zum Admin machen (SQL in `docs/server-setup.md` §7) · eigene Markt-Zettel teilen und freigeben (vorher 2 Fehler in den Notizen korrigieren: Nachfrageüberhang = Preis *unter* GP; Bedürfnispyramide Stufe 1 *physiologisch*).
 - Klausuren: LG 4 am 2.12., Bio 3.12., Mathe 7.12., LG 2 10.12., LG 5 11.12.
 
-**Als Nächstes:** Betreiber nach den offenen Punkten fragen → Inhalte LG 5 + Politik (Klausur 11.12.) → Live-Duelle (Phase B).
+**Als Nächstes (damals):** Betreiber-Punkte → Inhalte LG 5 + Politik → Duelle (erledigt, siehe oben).
 
 **Zu untersuchen:** Live-Verhalten von `delete_my_account` und Trigger auf `auth.users` in echtem Supabase (nur im pglite-Stub getestet) · ob iPhone-Home-App den Update-Hinweis zuverlässig zeigt.
 
