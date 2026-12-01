@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createStore, chooseInitial } from '../../src/state/store.js';
+import { defaultState } from '../../src/state/schema.js';
+import { createFakeServer } from '../../src/server/fake.js';
+
+const memLocal = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m }; };
+const signedIn = async (opts) => { const s = createFakeServer(opts); await s.verifyCode('a@x.de', '123456'); return s; };
+const withXp = xp => ({ ...defaultState(), xp });
+
+test('chooseInitial: nothing online → local; empty phone → account; both filled → ask', () => {
+  assert.equal(chooseInitial(withXp(10), null), 'local');
+  assert.equal(chooseInitial(defaultState(), { state: withXp(50) }), 'remote');
+  assert.equal(chooseInitial(null, { state: withXp(50) }), 'remote');
+  assert.equal(chooseInitial(withXp(10), { state: withXp(50) }), 'ask');
+});
+
+test('an older phone cache never overwrites a newer account state', async () => {
+  const server = await signedIn();
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': '2026-01-01T00:00:00.000Z' });
+  await server.putState(withXp(99));
+  const store = createStore({ server, local, debounceMs: 1 });
+  const s = await store.load();
+  assert.equal(s.xp, 99);
+  assert.equal(JSON.parse(local.getItem('paukbar:v1')).xp, 99);
+  assert.equal((await server.getState()).state.xp, 99);
+  assert.equal(store.syncStatus, 'ok');
+});
+
+test('empty account: the phone state is uploaded', async () => {
+  const server = await signedIn();
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': new Date().toISOString() });
+  const store = createStore({ server, local, debounceMs: 1 });
+  assert.equal((await store.load()).xp, 10);
+  await store.flush();
+  assert.equal((await server.getState()).state.xp, 10);
+});
+
+test('load({ prefer }) keeps the chosen side', async () => {
+  const server = await signedIn();
+  await server.putState(withXp(99));
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': new Date(Date.now() + 1e6).toISOString() });
+  const store = createStore({ server, local, debounceMs: 1 });
+  assert.equal((await store.load({ prefer: 'remote' })).xp, 99);
+  const store2 = createStore({ server, local: memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)) }), debounceMs: 1 });
+  assert.equal((await store2.load({ prefer: 'local' })).xp, 10);
+  await store2.flush();
+  assert.equal((await server.getState()).state.xp, 10);
+});
+
+test('save is debounced: one upload with the last state, phone copy written too', async () => {
+  const server = await signedIn();
+  let puts = 0;
+  const put = server.putState;
+  server.putState = async s => { puts++; return put(s); };
+  const local = memLocal();
+  const store = createStore({ server, local, debounceMs: 5 });
+  await store.load();
+  puts = 0;
+  store.save(withXp(1)); store.save(withXp(2)); store.save(withXp(3));
+  await new Promise(r => setTimeout(r, 30));
+  await store.flush();
+  assert.equal(puts, 1);
+  assert.equal((await server.getState()).state.xp, 3);
+  assert.equal(JSON.parse(local.getItem('paukbar:v1')).xp, 3);
+});
+
+test('server asleep or offline: phone copy loads fast and status says offline', async () => {
+  const server = await signedIn({ latencyMs: 2000 });
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(7)) });
+  const store = createStore({ server, local, debounceMs: 1, cloudTimeoutMs: 50 });
+  const seen = [];
+  store.onStatus(s => seen.push(s));
+  const t0 = Date.now();
+  assert.equal((await store.load()).xp, 7);
+  assert.ok(Date.now() - t0 < 1000);
+  assert.equal(store.syncStatus, 'offline');
+  assert.deepEqual(seen.at(-1), 'offline');
+});
+
+test('failed upload is retried with the next save', async () => {
+  const server = await signedIn();
+  const store = createStore({ server, local: memLocal(), debounceMs: 1 });
+  await store.load();
+  server._offline = true;
+  store.save(withXp(5)); await store.flush();
+  assert.equal(store.syncStatus, 'offline');
+  server._offline = false;
+  store.save(withXp(6)); await store.flush();
+  assert.equal(store.syncStatus, 'ok');
+  assert.equal((await server.getState()).state.xp, 6);
+});
+
+test('own note pictures go to the account, with a phone copy', async () => {
+  const server = await signedIn();
+  const local = memLocal();
+  const store = createStore({ server, local, debounceMs: 1 });
+  await store.load();
+  await store.saveThumb('u-1', 'data:image/jpeg;base64,AAA');
+  assert.equal(await server.getThumb('u-1'), 'data:image/jpeg;base64,AAA');
+  const other = createStore({ server, local: memLocal(), debounceMs: 1 });
+  assert.equal(await other.loadThumb('u-1'), 'data:image/jpeg;base64,AAA');
+});

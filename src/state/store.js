@@ -1,23 +1,58 @@
 import { defaultState, migrate } from './schema.js';
 
 const KEY = 'paukbar:v1';
+const KEY_AT = 'paukbar:v1:at'; // when the phone copy was last written (compared with the account's updatedAt)
 const THUMB = id => `paukbar:thumb:${id}`;
 function withTimeout(p, ms) {
   let t;
   return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej({ code: 'timeout' }), ms); })]).finally(() => clearTimeout(t));
 }
 
-// Persistence: per-viewer db subtree when available, localStorage mirror/fallback, else memory.
-export function createStore({ db, userId, local, debounceMs = 500 }) {
+const hasContent = s => !!s && ((s.xp || 0) > 0 || Object.keys(s.progress || {}).length > 0 || (s.uploads || []).length > 0 || (s.planner?.entries || []).length > 0);
+
+// First login on a device: which state to keep? 'local' (phone), 'remote' (account) or 'ask' the user.
+export function chooseInitial(localState, remote) {
+  if (!remote?.state) return 'local';
+  if (!hasContent(localState)) return 'remote';
+  return hasContent(remote.state) ? 'ask' : 'local';
+}
+
+// Persistence: account on the server ("cloud", website), per-viewer db subtree (Claude),
+// localStorage mirror/fallback, else memory.
+export function createStore({ db, userId, local, server, debounceMs = 500, cloudTimeoutMs = 8000 }) {
   const useDb = !!(db && userId);
   const statePath = useDb ? `data/users/${userId}/state` : null;
-  let pending = null, timer = null, chain = Promise.resolve();
+  let pending = null, unsent = null, timer = null, chain = Promise.resolve();
+  const listeners = new Set();
+  const setStatus = s => { store.syncStatus = s; listeners.forEach(fn => fn(s)); };
+  const writeLocal = (state, at = new Date().toISOString()) => {
+    try { local?.setItem(KEY, JSON.stringify(state)); local?.setItem(KEY_AT, at); } catch { /* storage full or blocked */ }
+  };
 
   const store = {
-    mode: useDb ? 'db' : local ? 'local' : 'memory',
-    async load() {
-      let fromLocal = null;
-      try { const raw = local?.getItem(KEY); if (raw) fromLocal = JSON.parse(raw); } catch { fromLocal = null; }
+    mode: server ? 'cloud' : useDb ? 'db' : local ? 'local' : 'memory',
+    syncStatus: 'ok',
+    onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    async load({ prefer } = {}) {
+      let fromLocal = null, localAt = null;
+      try { const raw = local?.getItem(KEY); if (raw) fromLocal = JSON.parse(raw); localAt = local?.getItem(KEY_AT) || null; } catch { fromLocal = null; }
+      if (store.mode === 'cloud') {
+        try {
+          const remote = await withTimeout(server.getState(), cloudTimeoutMs);
+          setStatus('ok');
+          const useRemote = remote?.state && prefer !== 'local' && (prefer === 'remote' || !fromLocal || !localAt || remote.updatedAt >= localAt);
+          if (useRemote) {
+            const s = migrate(remote.state);
+            writeLocal(s, remote.updatedAt);
+            return s;
+          }
+          pending = fromLocal ? migrate(fromLocal) : defaultState();
+          return pending;
+        } catch {
+          setStatus('offline');
+          return fromLocal ? migrate(fromLocal) : defaultState();
+        }
+      }
       if (store.mode === 'db') {
         try {
           const snap = await withTimeout(db.doc(statePath).get(), 10000);
@@ -37,11 +72,16 @@ export function createStore({ db, userId, local, debounceMs = 500 }) {
     },
     flush() {
       clearTimeout(timer);
-      const state = pending;
+      const state = pending || (store.mode === 'cloud' ? unsent : null);
       pending = null;
       if (!state) return chain;
       chain = chain.then(async () => {
-        try { local?.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
+        writeLocal(state);
+        if (store.mode === 'cloud') {
+          setStatus('saving');
+          try { await withTimeout(server.putState(state), cloudTimeoutMs); unsent = null; setStatus('ok'); }
+          catch { unsent = state; setStatus('offline'); }
+        }
         if (store.mode === 'db') {
           try { await db.doc(statePath).set({ state, updatedAt: new Date().toISOString() }); }
           catch { store.mode = local ? 'local' : 'memory'; }
@@ -50,12 +90,21 @@ export function createStore({ db, userId, local, debounceMs = 500 }) {
       return chain;
     },
     async saveThumb(id, dataUrl) {
+      if (store.mode === 'cloud') {
+        try { local?.setItem(THUMB(id), dataUrl); } catch { /* ignore */ }
+        try { await server.putThumb(id, dataUrl); } catch { /* phone copy stays */ }
+        return;
+      }
       if (store.mode === 'db') {
         try { await db.doc(`data/users/${userId}/thumb_${id}`).set({ dataUrl }); return; } catch { /* fall through */ }
       }
       try { local?.setItem(THUMB(id), dataUrl); } catch { /* ignore */ }
     },
     async loadThumb(id) {
+      if (store.mode === 'cloud') {
+        try { const v = local?.getItem(THUMB(id)); if (v) return v; } catch { /* ignore */ }
+        try { const v = await server.getThumb(id); if (v) { try { local?.setItem(THUMB(id), v); } catch { /* ignore */ } } return v ?? null; } catch { return null; }
+      }
       if (store.mode === 'db') {
         try { const s = await db.doc(`data/users/${userId}/thumb_${id}`).get(); if (s.exists) return s.data().dataUrl; } catch { /* fall through */ }
       }
