@@ -11,7 +11,7 @@ test('Zettel library: search, open, save, own photo upload (downscaled), delete'
   await page.goto(server.url);
   await finishOnboarding(page);
   await page.getByRole('tab', { name: 'Zettel' }).click();
-  const total = await page.evaluate(() => ['mathe', 'lg4', 'lg2', 'biologie'].reduce((n, id) => n + window.__PAUKBAR_TEST__.getSubject(id).topics.length, 0));
+  const total = await page.evaluate(() => ['mathe', 'deutsch', 'englisch', 'lg4', 'lg2', 'lg5', 'lg1', 'politik', 'religion', 'biologie'].reduce((n, id) => n + window.__PAUKBAR_TEST__.getSubject(id).topics.length, 0));
   assert.equal(await page.locator('.zcard').count(), total);
   await page.getByLabel('Lernzettel suchen').fill('Polynomdivision');
   assert.equal(await page.locator('.zcard').count(), 1);

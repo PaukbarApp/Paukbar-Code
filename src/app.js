@@ -16,6 +16,8 @@ import { Tour } from './ui/Tour.js';
 import { PlannerTab } from './ui/PlannerTab.js';
 import { ZettelTab } from './ui/ZettelTab.js';
 import { Flashcards } from './ui/Flashcards.js';
+import { Probeklausur, Formelsammlung, Lerntimer } from './ui/Tools.js';
+import { getTopic } from './content/catalog.js';
 import { StationSheet } from './ui/StationSheet.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
@@ -62,6 +64,14 @@ export function App({ store, initialState, caps }) {
     a.openZettel = topicId => a.openOverlay({ render: () => html`<${SheetView} topicId=${topicId} key=${topicId} />` });
     a.openStation = topicId => a.openSheet(() => html`<${StationSheet} topicId=${topicId} />`);
     a.openCards = topicId => { const key = `fc-${topicId}-${Date.now()}`; a.openOverlay({ render: () => html`<${Flashcards} topicId=${topicId} key=${key} />` }); };
+    a.openMistakes = () => {
+      const items = Object.values(ref.current.mistakes || {}).filter(m => getTopic(m.topicId)?.topic.quiz[m.qi]).sort((x, y) => y.count - x.count).slice(0, 12).map(({ topicId, qi }) => ({ topicId, qi }));
+      const key = `mi-${Date.now()}`;
+      a.openOverlay({ render: () => html`<${Quiz} items=${items} key=${key} />` });
+    };
+    a.openExam = () => { const key = `pk-${Date.now()}`; a.openOverlay({ render: () => html`<${Probeklausur} key=${key} />` }); };
+    a.openFormeln = id => a.openOverlay({ render: () => html`<${Formelsammlung} subjectId=${id} key=${id} />` });
+    a.openTimer = () => a.openOverlay({ render: () => html`<${Lerntimer} key="timer" />` });
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };

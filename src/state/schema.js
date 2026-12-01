@@ -15,6 +15,9 @@ export function defaultState() {
     ki: { day: '', count: 0 },
     tourDone: false,
     cards: {},
+    mistakes: {},
+    log: {},
+    grades: {},
   };
 }
 

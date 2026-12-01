@@ -463,3 +463,34 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .btn.fc-again { background: var(--bad-soft); color: var(--bad); }
 .btn.fc-ok { background: var(--ok-soft); color: var(--ok); }
 @media (prefers-reduced-motion: reduce) { .fc-inner { transition: none; } }
+
+/* ---------- Tagesziel, Werkzeuge, Timer ---------- */
+.goal { background: var(--surface); border-radius: 20px; padding: 14px 16px; margin: 6px 0 12px; }
+.goal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.goal-head h2 { font: 700 17px/1.2 var(--display); }
+.goal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.goal-item { background: var(--bg); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+.goal-item .bar { height: 8px; }
+.goal-item.done { outline: 2px solid var(--ok); }
+.goal-plan { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.tools { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)) 10px; padding: 0 var(--gutter); scrollbar-width: none; }
+.tools::-webkit-scrollbar { display: none; }
+.tools .btn { flex: none; }
+.timer-pill.warn { background: var(--bad-soft); color: var(--bad); }
+.timer-ring { width: min(260px, 70vw); aspect-ratio: 1; border-radius: 50%; margin: 20px auto; display: grid; place-items: center; background: conic-gradient(var(--primary) calc(var(--p) * 360deg), var(--surface-2) 0); }
+.timer-ring > div { width: 84%; aspect-ratio: 1; border-radius: 50%; background: var(--bg); display: grid; place-content: center; text-align: center; gap: 4px; }
+.timer-ring b { font: 700 46px/1 var(--display); font-variant-numeric: tabular-nums; }
+.timer-ring span { color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.badge-item { background: var(--bg); border-radius: 14px; padding: 10px 8px; text-align: center; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--ink-2); }
+.badge-item b { font-size: 13px; color: var(--ink); }
+.badge-item .medal { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font: 700 18px/1 var(--display); color: var(--ink-2); }
+.badge-item.on .medal { background: var(--marker); color: var(--marker-ink); box-shadow: 0 3px 0 #a6b800; }
+.badge-item:not(.on) { opacity: .6; }
+.week-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 90px; margin: 6px 0 4px; }
+.week-bars div { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--ink-2); font-weight: 700; }
+.week-bars i { width: 70%; border-radius: 6px 6px 2px 2px; background: var(--primary); min-height: 4px; }
+.week-bars i.off { background: var(--surface-2); }
+.grade-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.grade-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.grade-chip { border: 0; border-radius: 999px; padding: 4px 10px; background: var(--surface-2); font-weight: 700; font-size: 13px; }

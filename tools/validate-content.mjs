@@ -21,6 +21,6 @@ for (const t of TOPICS) {
   for (const ty of ['mc', 'tf', 'order']) if (!t.quiz?.some(q => q.type === ty)) p.push(t.id + ': missing ' + ty);
 }
 const txt = JSON.stringify(TOPICS);
-for (const bad of ['<', '>', '$', '^', '\\\\', '\\frac']) if (txt.includes(bad)) p.push('forbidden text: ' + bad);
+for (const bad of ['$', '^', '\\\\', '\\frac']) if (txt.includes(bad)) p.push('forbidden text: ' + bad);
 console.log(p.length ? p.join('\n') : 'OK');
 process.exit(p.length ? 1 : 0);

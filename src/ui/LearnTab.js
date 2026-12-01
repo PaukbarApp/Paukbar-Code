@@ -7,6 +7,10 @@ import { IconCheck, IconLock, IconPlay, IconClock, IconTrophy } from './icons.js
 import { subjectsForProfile, getSubject } from '../content/catalog.js';
 import { stationStatuses } from '../logic/progress.js';
 import { daysUntil } from '../logic/dates.js';
+import { upNext } from '../logic/planner.js';
+import { studyPlan } from '../logic/studyplan.js';
+import { hasFormeln } from './Tools.js';
+import { getTopic } from '../content/catalog.js';
 import { plain } from './Rich.js';
 
 const ROW = 112;
@@ -54,16 +58,42 @@ function Path({ subject }) {
   </div>`;
 }
 
+function Goal() {
+  const app = useApp();
+  const { state, today } = app;
+  const log = state.log?.[today] || {};
+  const q = Math.min(1, log.quizzes || 0), c = Math.min(10, log.cards || 0);
+  const exams = state.planner.entries.filter(e => e.kind === 'exam' && e.date >= today && e.topicIds?.length).sort((a, b) => a.date.localeCompare(b.date));
+  const exam = exams[0];
+  const todays = exam ? (studyPlan(exam, today, state.progress)[today] || []).filter(id => getTopic(id)) : [];
+  return html`<div class="goal">
+    <div class="goal-head"><h2>Heute</h2>${q && c === 10 ? html`<span class="pill" style="background:var(--ok-soft);color:var(--ok)">Tagesziel geschafft</span>` : null}</div>
+    <div class="goal-row">
+      <div class=${`goal-item ${q ? 'done' : ''}`}><span>Quiz <span>${q}/1</span></span><div class="bar"><i style=${`width:${q * 100}%`}></i></div></div>
+      <div class=${`goal-item ${c === 10 ? 'done' : ''}`}><span>Karteikarten <span>${c}/10</span></span><div class="bar"><i style=${`width:${c * 10}%`}></i></div></div>
+    </div>
+    ${todays.length > 0 && html`<div class="goal-plan"><span>Lernplan für <b>${exam.title}</b>: ${todays.map(id => plain(getTopic(id).topic.title)).join(', ')}</span><button class="btn small marker" onClick=${() => app.openStation(todays[0])}>Üben</button></div>`}
+  </div>`;
+}
+
 export function LearnTab() {
-  const { state, openKlausur } = useApp();
+  const app = useApp();
+  const { state, openKlausur } = app;
   const subjects = subjectsForProfile(state.profile);
   const [sel, setSel] = useState(() => (subjects.find(s => s.topics.length) || subjects[0])?.id);
   const subject = getSubject(sel) || subjects[0];
   const done = subject ? subject.topics.filter(t => state.progress[t.id]?.passed).length : 0;
   return html`<div class="page">
     <div class="hello"><h1>Hallo ${state.profile.name}!</h1><${Countdown} /></div>
+    <${Goal} />
     <div class="subject-bar" role="group" aria-label="Fach wählen">
       ${subjects.map(s => html`<button class="subject-chip" aria-pressed=${s.id === sel} style=${`--c:${s.color}`} onClick=${() => setSel(s.id)}><span class="dot"></span>${s.short}</button>`)}
+    </div>
+    <div class="tools">
+      ${Object.keys(state.mistakes || {}).length > 0 && html`<button class="btn small line" onClick=${() => app.openMistakes()}>Fehler-Training (${Object.values(state.mistakes).filter(m => getTopic(m.topicId)).length})</button>`}
+      <button class="btn small line" onClick=${app.openExam}>Probeklausur</button>
+      ${subject && hasFormeln(subject.id) && html`<button class="btn small line" onClick=${() => app.openFormeln(subject.id)}>Formeln</button>`}
+      <button class="btn small line" onClick=${app.openTimer}>Lerntimer</button>
     </div>
     ${subject && html`
       <div class="subject-head"><h2>${subject.name}</h2>${subject.topics.length > 0 && html`<span class="pill">${done}/${subject.topics.length} geschafft</span>`}</div>

@@ -60,7 +60,7 @@ export function plannerSubjects(state) {
 }
 export const plannerSubject = (state, id) => plannerSubjects(state).find(x => x.id === id) || { id, name: 'Fach', color: '#868e96' };
 
-const FORBIDDEN = ['$', '\\frac', '^', '<'];
+const FORBIDDEN = ['$', '\\frac', '^']; // < and > are allowed: all content is escaped before rendering (VBA needs them)
 export function validateSubject(subject) {
   const p = [];
   const ids = new Set();

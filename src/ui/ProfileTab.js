@@ -11,6 +11,7 @@ import { exportBackup, importBackup } from '../state/backup.js';
 import * as A from '../state/actions.js';
 import { PREMIUM_ENABLED } from '../config.js';
 import { SupportCard } from './Feedback.js';
+import { BadgesCard, WeekCard, GradesSheet } from './ProfileExtras.js';
 
 function EditProfile() {
   const app = useApp();
@@ -60,6 +61,8 @@ export function ProfileTab() {
       <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
     </div>
     <div class="card"><h2>Countdown</h2><${Countdown} /></div>
+    <${WeekCard} />
+    <${BadgesCard} />
     ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
       ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
     </div>`}
@@ -71,6 +74,7 @@ export function ProfileTab() {
       </div></div>`}
     <div class="card">
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
+      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt pro Fach</span></button>
       <button class="list-btn" onClick=${() => { app.dispatch(A.restartTour); app.goTab('learn'); }}>App-Tour ansehen<span>30 Sekunden</span></button>
       ${PREMIUM_ENABLED && (state.premium
         ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`
