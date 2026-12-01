@@ -39,6 +39,11 @@ create table if not exists public.zettel (
   created_at timestamptz not null default now()
 );
 create index if not exists zettel_status_created on public.zettel (status, created_at desc);
+-- Class of a note: Bildungsgang + Jahrgang, e.g. fachabi-wirtschaft-12 (older notes have none).
+alter table public.zettel add column if not exists cohort text;
+do $$ begin
+  alter table public.zettel add constraint zettel_cohort_check check (cohort is null or cohort ~ '^(fachabi|abi)-[a-z]{2,20}-1[0-3]$');
+exception when duplicate_object then null; end $$;
 
 create table if not exists public.zettel_reports (
   zettel_id uuid not null references public.zettel(id) on delete cascade,
@@ -165,7 +170,7 @@ grant update (newsletter) on public.profiles to authenticated;
 grant select, insert, update on public.user_state to authenticated;
 grant select, insert, update, delete on public.user_thumbs to authenticated;
 grant select on public.zettel to anon, authenticated;
-grant insert (title, subject_id, image_path) on public.zettel to authenticated;
+grant insert (title, subject_id, image_path, cohort) on public.zettel to authenticated;
 grant delete on public.zettel to authenticated;
 grant select, insert (zettel_id) on public.zettel_reports to authenticated;
 

@@ -5,6 +5,7 @@ import { getTopic } from '../content/catalog.js';
 import { peerLook } from '../logic/pass.js';
 
 const BUCKET = 'zettel';
+const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
 
 function toError(e) {
   const err = code => Object.assign(new Error(code), { code, cause: e });
@@ -13,7 +14,7 @@ function toError(e) {
   if (/\bbad_code\b/.test(msg)) return err('bad_code');
   if (/no_class/.test(msg)) return err('no_class');
   if (/too_many_attempts/.test(msg)) return err('too_many_attempts');
-  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest']) if (msg.includes(c)) return err(c);
+  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest', 'bad_timetable']) if (msg.includes(c)) return err(c);
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -51,7 +52,7 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     if (!u) throw Object.assign(new Error('not_signed_in'), { code: 'not_signed_in' });
     return u.id;
   };
-  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, imageUrl: publicUrl(z.image_path), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
+  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, cohort: z.cohort || null, imageUrl: publicUrl(z.image_path), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
 
   const server = {
     async sendCode(email) { await run(() => sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })); },
@@ -104,22 +105,23 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     },
     async putThumb(id, dataUrl) { const me = await uid(); await run(() => sb.from('user_thumbs').upsert({ user_id: me, id, data_url: dataUrl })); },
 
-    async listZettel({ subjectId } = {}) {
+    async listZettel({ subjectId, cohort } = {}) {
       const me = (await user())?.id || null;
       const rows = await run(() => {
-        let q = sb.from('zettel').select('id, title, subject_id, image_path, status, owner, created_at').order('created_at', { ascending: false }).limit(200);
+        let q = sb.from('zettel').select('id, title, subject_id, cohort, image_path, status, owner, created_at').order('created_at', { ascending: false }).limit(200);
         if (subjectId) q = q.eq('subject_id', subjectId);
+        if (cohort && COHORT.test(cohort)) q = q.or(`cohort.eq.${cohort},cohort.is.null`); // checked format only
         return q;
       });
       return (rows || []).filter(z => z.status === 'visible' || z.owner === me).map(note(me));
     },
-    async uploadZettel({ title, subjectId, blob }) {
+    async uploadZettel({ title, subjectId, blob, cohort = null }) {
       const me = await uid();
       if ((await server.getProfile()).banned) throw Object.assign(new Error('banned'), { code: 'banned' });
       const path = `${me}/${crypto.randomUUID()}.jpg`;
       await run(() => files.upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
       try {
-        const row = await run(() => sb.from('zettel').insert({ title, subject_id: subjectId, image_path: path }).select('id, status').single());
+        const row = await run(() => sb.from('zettel').insert({ title, subject_id: subjectId, image_path: path, cohort: COHORT.test(cohort || '') ? cohort : null }).select('id, status').single());
         return { id: row.id, status: row.status };
       } catch (e) {
         try { await files.remove([path]); } catch { /* best effort */ }
@@ -166,6 +168,14 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       await run(() => sb.from('class_entries').upsert({ class_id: cid, author: me, ref: entry.id, kind: entry.kind, subject_id: entry.subjectId || null, subject_name: subject.name || null, subject_color: subject.color || null, title: String(entry.title).slice(0, 120), date: entry.date, time: entry.time || null, topic_ids: entry.topicIds || [] }, { onConflict: 'class_id,author,ref' }));
     },
     async unshareEntry(ref) { const me = await uid(); await run(() => sb.from('class_entries').delete().eq('author', me).eq('ref', ref)); },
+
+    // Class timetable (supabase/klasse.sql): last save wins; only the name of who saved it comes back.
+    async getTimetable() {
+      await uid();
+      const t = await run(() => sb.rpc('get_timetable'));
+      return t ? { mode: t.mode, anchor: t.anchor ?? null, periods: t.periods || [], cells: t.cells || {}, updatedBy: t.updated_by_name ?? null, updatedAt: t.updated_at } : null;
+    },
+    async saveTimetable(tt) { await uid(); await run(() => sb.rpc('save_timetable', { tt_mode: tt.mode, tt_anchor: tt.anchor ?? null, tt_periods: tt.periods, tt_cells: tt.cells })); },
 
     // Duels (supabase/klasse.sql). Points and winners come from the server.
     async createDuel({ settings, questions }) { await uid(); return run(() => sb.rpc('create_duel', { duel_settings: settings, duel_questions: questions })); },

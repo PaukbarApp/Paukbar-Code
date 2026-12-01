@@ -436,3 +436,49 @@ revoke all on function public.create_duel(jsonb, jsonb), public.join_duel(uuid),
   public.submit_answer(uuid, int, boolean, int), public.finish_duel(uuid, text), public.cancel_duel(uuid), public.class_duels(), public.can_use_topic(text) from public, anon;
 grant execute on function public.create_duel(jsonb, jsonb), public.join_duel(uuid), public.duel_state(uuid), public.start_duel(uuid), public.set_question(uuid, int),
   public.submit_answer(uuid, int, boolean, int), public.finish_duel(uuid, text), public.cancel_duel(uuid), public.class_duels(), public.can_use_topic(text) to authenticated;
+
+-- ---------- Class timetable (Stundenplan) ----------
+-- One plan per class; every member may change it (last save wins). Mode normal or ab (A/B weeks,
+-- anchor = Monday of an A week). Cells: {"A": {"day-lesson": {s, r, c}}, "B": {...}}.
+create table if not exists public.class_timetable (
+  class_id uuid primary key references public.classes(id) on delete cascade,
+  mode text not null default 'normal' check (mode in ('normal', 'ab')),
+  anchor date,
+  periods jsonb not null default '[]'::jsonb,
+  cells jsonb not null default '{}'::jsonb,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.class_timetable enable row level security;
+revoke all on public.class_timetable from anon, authenticated;
+
+create or replace function public.get_timetable() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare cid uuid := public.my_class_id(); t public.class_timetable;
+begin
+  if cid is null then return null; end if;
+  select * into t from public.class_timetable where class_id = cid;
+  if t.class_id is null then return null; end if;
+  return jsonb_build_object('mode', t.mode, 'anchor', t.anchor, 'periods', t.periods, 'cells', t.cells,
+    'updated_by_name', case when t.updated_by is null then null else public.member_name(t.updated_by) end, 'updated_at', t.updated_at);
+end $$;
+
+create or replace function public.save_timetable(tt_mode text, tt_anchor date, tt_periods jsonb, tt_cells jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare cid uuid := public.my_class_id();
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  if cid is null then raise exception 'no_class'; end if;
+  if tt_mode is null or tt_mode not in ('normal', 'ab')
+     or jsonb_typeof(tt_periods) is distinct from 'array' or jsonb_array_length(tt_periods) > 12
+     or jsonb_typeof(tt_cells) is distinct from 'object' or pg_column_size(tt_cells) > 16000 or pg_column_size(tt_periods) > 2000 then
+    raise exception 'bad_timetable';
+  end if;
+  insert into public.class_timetable (class_id, mode, anchor, periods, cells, updated_by, updated_at)
+    values (cid, tt_mode, case when tt_mode = 'ab' then tt_anchor end, tt_periods, tt_cells, auth.uid(), now())
+    on conflict (class_id) do update set mode = excluded.mode, anchor = excluded.anchor, periods = excluded.periods,
+      cells = excluded.cells, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+end $$;
+
+revoke all on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb) from public, anon;
+grant execute on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb) to authenticated;

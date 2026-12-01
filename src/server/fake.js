@@ -28,6 +28,8 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   let classEntries = []; // { classId, author, ref, ... }
   const duels = new Map(); // id -> duel (like supabase/klasse.sql)
   const topics = new Map(); // realtime channel name -> Set of subscribers
+  const timetables = new Map(); // classId -> timetable (like class_timetable)
+  const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
   let current = null; // email
   let n = 0;
   let lastT = 0;
@@ -40,7 +42,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const need = () => me() || fail('not_signed_in');
   const admin = () => { const u = need(); if (!u.isAdmin) fail('forbidden'); return u; };
   const byId = id => [...users.values()].find(u => u.userId === id);
-  const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, imageUrl: z.imageUrl, status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
+  const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, cohort: z.cohort || null, imageUrl: z.imageUrl, status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
 
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const myClass = () => { const u = me(); return u?.classId ? classes.get(u.classId) : null; };
@@ -107,20 +109,21 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async getThumb(id) { return need().thumbs.get(id) ?? null; },
     async putThumb(id, dataUrl) { need().thumbs.set(id, dataUrl); },
 
-    async listZettel({ subjectId } = {}) {
+    async listZettel({ subjectId, cohort } = {}) {
       const u = me();
       return [...zettel.values()]
         .filter(z => z.status === 'visible' || (u && z.owner === u.userId))
         .filter(z => !subjectId || z.subjectId === subjectId)
+        .filter(z => !cohort || !z.cohort || z.cohort === cohort)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(z => note(z, u));
     },
-    async uploadZettel({ title, subjectId, blob }) {
+    async uploadZettel({ title, subjectId, blob, cohort = null }) {
       const u = need();
       if (u.banned) fail('banned');
       const id = `z${++n}`;
       const status = u.approvedCount >= APPROVALS_NEEDED ? 'visible' : 'pending';
-      zettel.set(id, { id, owner: u.userId, title: String(title).slice(0, 80), subjectId, imageUrl: await toDataUrl(blob), status, reporters: new Set(), createdAt: new Date(Date.now() + n).toISOString() });
+      zettel.set(id, { id, owner: u.userId, title: String(title).slice(0, 80), subjectId, cohort: COHORT.test(cohort || '') ? cohort : null, imageUrl: await toDataUrl(blob), status, reporters: new Set(), createdAt: new Date(Date.now() + n).toISOString() });
       return { id, status };
     },
     async reportZettel(id) {
@@ -168,7 +171,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       for (const d of duels.values()) if ((d.status === 'lobby' || d.status === 'running') && (d.host === u.userId || d.guest === u.userId)) end(d, { status: 'cancelled', endedReason: 'left' });
       u.classId = null;
       classEntries = classEntries.filter(e => !(e.classId === cid && e.author === u.userId));
-      if (![...users.values()].some(x => x.classId === cid)) { classes.delete(cid); classEntries = classEntries.filter(e => e.classId !== cid); }
+      if (![...users.values()].some(x => x.classId === cid)) { classes.delete(cid); timetables.delete(cid); classEntries = classEntries.filter(e => e.classId !== cid); }
     },
     async classOverview() {
       const u = need();
@@ -193,6 +196,20 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async unshareEntry(ref) {
       const u = need();
       classEntries = classEntries.filter(e => !(e.author === u.userId && e.ref === ref));
+    },
+
+    // Class timetable (like class_timetable in supabase/klasse.sql): every member may change it.
+    async getTimetable() {
+      const u = need();
+      const t = u.classId && timetables.get(u.classId);
+      return t ? { ...structuredClone(t.tt), updatedBy: nameOf(t.by), updatedAt: t.at } : null;
+    },
+    async saveTimetable(tt = {}) {
+      const u = need();
+      if (!u.classId) fail('no_class');
+      const ok = ['normal', 'ab'].includes(tt.mode) && Array.isArray(tt.periods) && tt.periods.length <= 12 && tt.cells && typeof tt.cells === 'object' && JSON.stringify(tt.cells).length < 16000;
+      if (!ok) fail('bad_timetable');
+      timetables.set(u.classId, { tt: { mode: tt.mode, anchor: tt.mode === 'ab' ? tt.anchor || null : null, periods: structuredClone(tt.periods), cells: structuredClone(tt.cells) }, by: u.userId, at: nextTs() });
     },
 
     // Duels (like supabase/klasse.sql).
