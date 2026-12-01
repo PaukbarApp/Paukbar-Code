@@ -77,8 +77,9 @@ Danach in der App einmal abmelden und neu anmelden → im Profil erscheint **Adm
 - **Rechtliches:** Der Datenschutz-Hinweis ist in der App. Ob du wegen der Bitte um Unterstützung ein Impressum
   brauchst, lass im Zweifel kurz prüfen (z. B. Lehrkraft fragen) – das hier ist keine Rechtsberatung.
 
-## 8. Klasse einrichten (neu)
-1. **SQL Editor** → **+ New** → Inhalt von `supabase/klasse.sql` einfügen → **Run** → „Success".
-2. Neue `index.html` hochladen.
+## 8. Klasse und Quiz-Duelle einrichten
+1. **SQL Editor** → **+ New** → kompletten Inhalt von `supabase/klasse.sql` einfügen → **Run** → „Success". (Schon mal ausgeführt? Einfach nochmal – die Datei enthält jetzt auch die Duelle und schadet doppelt nicht.)
+2. Erst danach die neue `index.html` hochladen.
 3. In der App unten auf **Klasse** → **Klasse gründen** (z. B. „FOW12") → **Einladung kopieren** → in die WhatsApp-Gruppe.
 4. Mitschüler: App öffnen → **Klasse** → Code eingeben → **Beitreten**.
+5. Duelle: **Klasse** → **Neues Duell** (oder bei „Online jetzt" auf **Duell**) → Thema/Fach/nächste Arbeit, Länge, Schwierigkeit → **Duell erstellen** → jemanden **einladen** oder **Link teilen** → **Duell starten**. Live-Verbindung (Supabase Realtime) ist bei Supabase schon an, dafür musst du nichts einstellen.
