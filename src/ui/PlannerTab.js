@@ -49,6 +49,8 @@ function EntryEditor({ entry, date }) {
     </div>
     ${e.kind === 'exam' && learn?.topics.length > 0 && html`<div class="field"><span style="font-weight:700;font-size:14px">Welche Themen kommen dran?</span>
       <div class="topic-checks">${learn.topics.map(t => html`<label><input type="checkbox" checked=${e.topicIds.includes(t.id)} onChange=${() => set({ topicIds: e.topicIds.includes(t.id) ? e.topicIds.filter(x => x !== t.id) : [...e.topicIds, t.id] })} />${plain(t.title)}</label>`)}</div></div>`}
+    <label class="share-check"><input type="checkbox" id="pe-share" checked=${!!e.shared} onChange=${ev => set({ shared: ev.target.checked })} disabled=${!!e.fromClass} /><span>Mit der Klasse teilen</span></label>
+    ${e.fromClass && html`<p class="entry-meta" style="margin-top:-8px">Kommt aus einem Klassen-Code.</p>`}
     <div class="field"><label for="pe-note">Notiz (optional)</label><textarea id="pe-note" rows="2" value=${e.note} onInput=${ev => set({ note: ev.target.value })}></textarea></div>
     <div class="sheet-actions">
       <button class="btn primary block" disabled=${!canSave} onClick=${save}>Speichern</button>
@@ -59,12 +61,13 @@ function EntryEditor({ entry, date }) {
 
 function EntryRow({ e }) {
   const app = useApp();
-  const subj = e.subjectId ? plannerSubject(app.state, e.subjectId) : { name: 'Abschluss', color: 'var(--primary)' };
+  let subj = e.subjectId ? plannerSubject(app.state, e.subjectId) : { name: 'Abschluss', color: 'var(--primary)' };
+  if (subj.name === 'Fach' && e.subjectName) subj = { name: e.subjectName, color: e.subjectColor || subj.color };
   const edit = () => !e.synthetic && app.openSheet(() => html`<${EntryEditor} entry=${e} />`);
   return html`<div class=${`entry ${e.done ? 'done' : ''}`} style=${`--c:${subj.color}`}>
     ${e.kind === 'homework' && html`<input type="checkbox" aria-label=${`Erledigt: ${e.title}`} checked=${e.done} onChange=${() => app.dispatch(A.toggleDone, e.id)} />`}
     <button class="entry-body" onClick=${edit} aria-label=${`Bearbeiten: ${e.title}`}>
-      <span class="entry-title">${e.title}</span>
+      <span class="entry-title">${e.title}${(e.shared || e.fromClass) && html`<span class="class-tag">Klasse</span>`}</span>
       <span class="entry-meta">${subj.name}${e.time ? ` · ${e.time} Uhr` : ''}${e.note ? ` · ${e.note}` : ''}</span>
     </button>
   </div>`;
@@ -102,6 +105,7 @@ export function PlannerTab() {
   const d = toDate(sel);
   return html`<div class="page planner">
     <div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Planer</h2>
+      <button class="btn small line" onClick=${app.openKlasse}>Klasse</button>
       <div class="seg small" role="group" aria-label="Ansicht"><button aria-pressed=${view === 'week'} onClick=${() => setView('week')}>Woche</button><button aria-pressed=${view === 'month'} onClick=${() => setView('month')}>Monat</button></div></div>
     <div class="cal-nav">
       <button class="icon-btn" aria-label=${view === 'week' ? 'Vorherige Woche' : 'Vorheriger Monat'} onClick=${() => setSel(view === 'week' ? addDays(sel, -7) : addDays(monthGrid(sel)[0][0], -1))}><${IconBack} /></button>

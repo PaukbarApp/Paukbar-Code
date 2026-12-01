@@ -8,7 +8,7 @@ const STEPS = [
   { el: () => document.querySelector('.subject-bar'), title: 'Deine Fächer', text: 'Oben wählst du dein Fach. In Mathe gibt es außerdem das Klausur-Training mit den Aufgabentypen eurer Klausur.' },
   { el: () => document.querySelector('.station.current') || document.querySelector('.station'), title: 'Der Lernpfad', text: 'Jede Station ist ein Thema. Tipp drauf: erst den Lernzettel ansehen, dann das Quiz. Ab 4 von 6 richtigen ist die Station geschafft. Mit Karteikarten wiederholst du alles.' },
   { el: () => document.querySelector('.stats'), title: 'Serie und XP', text: 'Die Flamme zählt deine Lerntage am Stück, der Stern deine XP. Ein Quiz am Tag hält die Serie am Leben.' },
-  { el: tab('Planer'), title: 'Planer', text: 'Dein Hausaufgabenheft: Hausaufgaben, Klausuren und Termine eintragen und abhaken. Klausuren verknüpfst du mit Themen und übst direkt.' },
+  { el: tab('Planer'), title: 'Planer', text: 'Dein Hausaufgabenheft: Hausaufgaben, Klausuren und Termine eintragen und abhaken. Klausuren verknüpfst du mit Themen und übst direkt. Über „Klasse“ teilst du Termine per Code mit deiner Klasse.' },
   { el: tab('Zettel'), title: 'Zettel', text: 'Alle Lernzettel zum Durchsuchen, deine gespeicherten und Fotos deiner eigenen Mitschriften.' },
   { el: tab('KI'), ki: true, title: 'KI-Hilfe', text: 'Die KI erklärt dir Themen, gibt dir Übungsaufgaben und prüft deine Rechenwege, auch per Foto.' },
   { el: tab('Profil'), title: 'Profil', text: 'Im Profil sicherst du deinen Fortschritt, meldest Fehler, schlägst Ideen vor und kannst diese Tour nochmal starten.' },

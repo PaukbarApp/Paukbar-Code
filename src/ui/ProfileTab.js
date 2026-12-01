@@ -74,6 +74,7 @@ export function ProfileTab() {
       </div></div>`}
     <div class="card">
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
+      <button class="list-btn" onClick=${app.openKlasse}>Meine Klasse<span>${state.klasse?.name || 'Code teilen'}</span></button>
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt pro Fach</span></button>
       <button class="list-btn" onClick=${() => { app.dispatch(A.restartTour); app.goTab('learn'); }}>App-Tour ansehen<span>30 Sekunden</span></button>
       ${PREMIUM_ENABLED && (state.premium
