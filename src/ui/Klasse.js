@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { IconX } from './icons.js';
-import { buildPayload, encodeClassCode, decodeClassCode, mergeClassCode, ranking } from '../logic/klasse.js';
+import { buildPayload, encodeClassCode, decodeClassCode, mergeClassCode, ranking, shareText } from '../logic/klasse.js';
 import * as A from '../state/actions.js';
 
 export function KlasseView() {
@@ -15,10 +15,13 @@ export function KlasseView() {
   const rank = ranking(state, today);
   const saveName = () => { app.dispatch(s => ({ ...s, klasse: { ...s.klasse, name: name.trim() } })); app.toast('Klasse gespeichert'); };
   const create = async () => {
-    const c = await encodeClassCode(buildPayload(app.getState(), today));
-    setCode(c);
-    try { await navigator.clipboard?.writeText(c); app.toast('Code kopiert'); } catch { /* clipboard blocked */ }
+    const p = buildPayload(app.getState(), today);
+    const c = await encodeClassCode(p);
+    const msg = shareText(p, c);
+    setCode({ c, msg });
+    copy(msg);
   };
+  const copy = async msg => { try { await navigator.clipboard.writeText(msg); app.toast('Nachricht kopiert ✓'); } catch { app.toast('Kopieren ging nicht – unten markieren und kopieren'); } };
   const take = async () => {
     try {
       const p = await decodeClassCode(paste);
@@ -40,8 +43,15 @@ export function KlasseView() {
       <h2>Termine teilen</h2>
       <p>${shared === 0 ? 'Setze im Planer bei Klausuren, Hausaufgaben oder Terminen das Häkchen „Mit der Klasse teilen“.' : `${shared} ${shared === 1 ? 'Eintrag wird' : 'Einträge werden'} geteilt.`} Der Code enthält außerdem deine XP dieser Woche für die Rangliste.</p>
       <button class="btn primary block" onClick=${create}>Klassen-Code erstellen</button>
-      ${code && html`<div class="field" style="margin-top:12px"><label for="k-code">Dein Klassen-Code</label><textarea id="k-code" rows="4" readonly value=${code} onFocus=${e => e.target.select()}></textarea>
-        <p class="entry-meta">Schick den Code in eure Klassengruppe. Wer ihn in Paukbar einfügt, hat alle Termine im Planer.</p></div>`}
+      ${code && html`<div class="code-msg">
+        <p><b>${code.msg.split('\n')[0]}</b></p>
+        <p class="entry-meta">Code: ${code.c.slice(0, 18)}…${code.c.slice(-6)} · ${code.c.length} Zeichen</p>
+        <button class="btn small marker" onClick=${() => copy(code.msg)}>Nachricht nochmal kopieren</button>
+        <details><summary>Ganzen Code anzeigen</summary>
+          <label class="sr" for="k-code">Dein Klassen-Code</label><textarea id="k-code" rows="5" readonly value=${code.msg} onFocus=${e => e.target.select()}></textarea>
+        </details>
+        <p class="entry-meta">Füg die Nachricht in eure Klassengruppe ein. Wer sie in Paukbar einfügt, hat alle Termine im Planer.</p>
+      </div>`}
     </div>
     <div class="card">
       <h2>Code von anderen</h2>

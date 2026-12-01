@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeClassCode, decodeClassCode, buildPayload, mergeClassCode, ranking, weekXp } from '../../src/logic/klasse.js';
+import { encodeClassCode, decodeClassCode, buildPayload, mergeClassCode, ranking, weekXp, shareText } from '../../src/logic/klasse.js';
 import { defaultState } from '../../src/state/schema.js';
 import * as A from '../../src/state/actions.js';
 
@@ -58,4 +58,31 @@ test('ranking of the current week includes me and ignores old weeks', () => {
   bob = mergeClassCode(bob, buildPayload(alice(), T)).state;
   bob = { ...bob, klasse: { ...bob.klasse, scores: { ...bob.klasse.scores, Old: { xp: 500, week: '2026-11-23' } } } };
   assert.deepEqual(ranking(bob, T).map(r => [r.name, r.xp, r.me]), [['Bo', 70, true], ['Alex', 50, false]]);
+});
+
+test('v2 codes are short and the share text is personal', async () => {
+  const p = buildPayload(alice(), T);
+  const code = await encodeClassCode(p);
+  assert.match(code, /^PAUKBAR-2/);
+  assert.ok(code.length < 120, `length ${code.length}`);
+  const msg = shareText(p, code);
+  assert.match(msg, /FOW12-2/);
+  assert.match(msg, /von Alex/);
+  assert.match(msg, /1 Termin\b/);
+  assert.deepEqual(await decodeClassCode(msg), p);
+});
+test('custom subjects travel with name and colour', async () => {
+  let s = alice();
+  s = A.addCustomSubject(s, 'Projektmanagement', '#e8590c');
+  const cid = s.planner.customSubjects[0].id;
+  s = A.addEntry(s, { kind: 'event', subjectId: cid, title: 'Präsentation', date: '2026-12-09', shared: true });
+  const p = await decodeClassCode(await encodeClassCode(buildPayload(s, T)));
+  const e = p.e.find(x => x.t === 'Präsentation');
+  assert.deepEqual([e.sn, e.sc], ['Projektmanagement', '#e8590c']);
+  assert.equal(p.e.find(x => x.t === 'Mathe-Klausur').sn, undefined);
+});
+test('old v1 codes still decode', async () => {
+  const v1 = { v: 1, k: 'X', e: [{ id: 'e-1', kind: 'exam', s: 'mathe', t: 'T', d: '2026-12-07', h: '', n: '', tp: [] }], x: { n: 'A', p: 1, w: '2026-11-30' } };
+  const b = Buffer.from(JSON.stringify(v1)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal((await decodeClassCode(`PAUKBAR-1p-${b}`)).e[0].t, 'T');
 });

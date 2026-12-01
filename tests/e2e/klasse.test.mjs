@@ -29,7 +29,7 @@ test('Klasse per Code: Alex shares an exam, Bo pastes the code and sees it plus 
   await a.getByRole('button', { name: 'Klasse', exact: true }).click();
   await ka.getByRole('button', { name: 'Klassen-Code erstellen' }).click();
   const code = await ka.getByLabel('Dein Klassen-Code').inputValue();
-  assert.match(code, /PAUKBAR-1/);
+  assert.match(code, /PAUKBAR-2/);
 
   const b = await newPhone(browser);
   await b.goto(server.url);
