@@ -329,3 +329,46 @@ p { margin: 0 0 .6em; }
 .sol-step pre { margin: 0; font: 500 15px/1.5 var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .support svg.mascot { width: 44px; height: 44px; flex: none; }
 .support p { margin-bottom: 12px; }
+
+/* ---------- Lernzettel: notebook look (Karopapier, Handschrift, Textmarker) ---------- */
+.notes-ov { --paper: #fffef9; --grid: #dfe6f1; --pen: #2a2440; --soft: color-mix(in srgb, var(--c) 30%, #fff); --softer: color-mix(in srgb, var(--c) 14%, #fff); }
+.paper { position: relative; margin: 4px 0 18px; padding: 18px 16px 14px; border-radius: 6px; color: var(--pen); background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 8px 24px rgba(27,21,51,.10); font: 400 18px/1.5 'Kalam', 'Figtree', cursive; }
+.paper strong { font-weight: 700; background: linear-gradient(transparent 52%, color-mix(in srgb, #ffe66d 85%, transparent) 52%, color-mix(in srgb, #ffe66d 85%, transparent) 92%, transparent 92%); padding: 0 1px; }
+.paper p { margin: 0 0 .5em; }
+.paper-head { position: relative; text-align: center; padding: 14px 6px 8px; margin-bottom: 6px; }
+.kicker { font: 700 13px/1 'Figtree', sans-serif; letter-spacing: .28em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 75%, #000); margin-bottom: 8px; }
+.hand-title { font: 400 clamp(32px, 10vw, 50px)/1.08 'Caveat Brush', 'Kalam', cursive; letter-spacing: 0; margin: 0; overflow-wrap: anywhere; hyphens: auto; }
+.hand-title span { background: linear-gradient(transparent 50%, var(--soft) 50%, var(--soft) 88%, transparent 88%); padding: 0 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.tape { position: absolute; width: 74px; height: 22px; background: color-mix(in srgb, var(--c) 35%, rgba(255,255,255,.55)); opacity: .75; }
+.tape-l { left: -10px; top: -6px; transform: rotate(-24deg); }
+.tape-r { right: -10px; top: -6px; transform: rotate(22deg); }
+.doodle { position: absolute; color: color-mix(in srgb, var(--c) 70%, #000); }
+.doodle.d1 { width: 22px; height: 22px; right: 4px; top: 6px; transform: rotate(14deg); }
+.doodle.d2 { width: 70px; height: 16px; left: 50%; bottom: -6px; transform: translateX(-50%); opacity: .7; }
+.doodle.inline { position: static; width: 22px; height: 22px; vertical-align: -5px; }
+.note { position: relative; margin: 18px 0; }
+.note h2 { color: var(--pen); margin: 0 0 8px; }
+.h-banner { display: inline-block; font: 700 18px/1 'Kalam', cursive; padding: 7px 22px 6px 14px; background: var(--soft); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
+.h-spaced { font: 700 15px/1.2 'Figtree', sans-serif; letter-spacing: .32em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 2px dotted color-mix(in srgb, var(--c) 60%, #fff); }
+.h-marker { display: inline-block; font: 700 20px/1.1 'Kalam', cursive; background: linear-gradient(transparent 55%, var(--soft) 55%); padding: 0 4px; }
+.h-sticky { font: 700 19px/1.2 'Kalam', cursive; }
+.merk { margin-top: 10px !important; padding: 10px 12px; border: 2px dashed color-mix(in srgb, var(--c) 60%, #fff); border-radius: 12px; background: color-mix(in srgb, var(--paper) 80%, transparent); font-weight: 700; }
+.arrows { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.arrows li { position: relative; padding-left: 26px; }
+.arrows li::before { content: '→'; position: absolute; left: 2px; top: 0; font-weight: 700; color: color-mix(in srgb, var(--c) 80%, #000); }
+.boxed { border: 2px solid color-mix(in srgb, var(--c) 55%, #fff); border-radius: 14px; padding: 30px 12px 12px; background: color-mix(in srgb, var(--paper) 85%, transparent); margin-top: 26px; }
+.boxed .tab { position: absolute; top: -14px; left: 12px; background: var(--soft); border-radius: 8px; padding: 3px 12px; font: 700 15px/1.3 'Kalam', cursive; }
+.boxed .task { font-weight: 700; margin-bottom: 6px; }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.steps li::marker { font-weight: 700; color: color-mix(in srgb, var(--c) 80%, #000); }
+.result { margin-top: 10px; padding: 8px 10px; background: var(--softer); border-left: 4px solid var(--c); border-radius: 0 10px 10px 0; }
+.sticky { background: #fff3a6; padding: 18px 14px 12px; border-radius: 3px; transform: rotate(-1.2deg); box-shadow: 0 6px 14px rgba(60,50,0,.14); margin-top: 26px; }
+.sticky .tape { left: 50%; top: -10px; transform: translateX(-50%) rotate(-3deg); width: 90px; background: rgba(255,255,255,.6); opacity: 1; }
+.sticky ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; }
+.checks input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; flex: none; margin-top: 4px; border: 2px solid var(--pen); border-radius: 5px 3px 6px 4px; background: transparent; display: grid; place-items: center; }
+.checks input:checked { background: var(--soft); }
+.checks input:checked::after { content: '✓'; font: 700 16px/1 'Kalam', cursive; color: var(--pen); }
+.paper-foot { text-align: center; font: 500 12px/1.3 'Figtree', sans-serif; color: #7a7590; margin-top: 18px !important; }
+.paper .locked-area .unlock-card { color: var(--ink); }

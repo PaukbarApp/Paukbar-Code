@@ -15,8 +15,8 @@ export function StationSheet({ topicId }) {
     <h2>${plain(topic.title)}</h2>
     <p class="sub">${plain(topic.short)}</p>
     <div class="sheet-actions">
-      <button class="btn primary block" onClick=${() => app.startQuiz(topicId)}><${IconPlay} />Quiz starten</button>
-      <button class="btn line block" onClick=${() => app.openZettel(topicId)}><${IconBook} />Lernzettel lesen${PREMIUM_ENABLED && !app.state.premium ? ' (Vorschau)' : ''}</button>
+      <button class="btn primary block" onClick=${() => app.openZettel(topicId)}><${IconBook} />Lernzettel ansehen${PREMIUM_ENABLED && !app.state.premium ? ' (Vorschau)' : ''}</button>
+      <button class="btn line block" onClick=${() => app.startQuiz(topicId)}><${IconPlay} />Quiz starten</button>
       ${app.caps.sample && html`<button class="btn ghost block" onClick=${() => app.openKi({ topicId })}><${IconSpark} />KI zu diesem Thema fragen</button>`}
     </div>
   <//>`;
