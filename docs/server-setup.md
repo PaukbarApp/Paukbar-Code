@@ -1,0 +1,72 @@
+# Paukbar-Server einrichten (Supabase) – Schritt für Schritt
+
+Dauer: ca. 20 Minuten. Alles im Browser. Reihenfolge einhalten.
+
+## 0. Sicherheit zuerst
+- **Secret Key** (`sb_secret_…`) niemals teilen. Wurde er irgendwo gezeigt: *Project Settings → API Keys → Secret keys →
+  … → Delete/Roll*. Paukbar braucht ihn nicht.
+- In der App stehen nur die **Project URL** und der **Publishable Key** – die sind öffentlich gedacht.
+
+## 1. Datenbank anlegen (SQL)
+1. Supabase-Dashboard → dein Projekt → links **SQL Editor** → **New query**.
+2. Inhalt von `supabase/schema.sql` komplett einfügen → **Run**. Es muss „Success" kommen.
+3. Neue Query, Inhalt von `supabase/storage.sql` einfügen → **Run**.
+   (Beide Dateien darf man später nochmal ausführen, z. B. nach einem Update.)
+
+## 2. Gmail zum Mail-Versand vorbereiten
+Der Gratis-Server darf selbst nur ca. 2 Mails pro Stunde senden. Darum gehen die Codes über deine Gmail.
+1. Mit `paukbar.feedback@gmail.com` bei Google anmelden → **Google-Konto verwalten → Sicherheit**.
+2. **Bestätigung in zwei Schritten** einschalten (Pflicht für App-Passwörter).
+3. Oben suchen: **App-Passwörter** → Name „Paukbar Supabase" → **Erstellen**.
+4. Das 16-stellige Passwort kopieren. **Nirgends schicken**, nur gleich bei Supabase eintragen.
+
+## 3. Supabase: Mails über Gmail senden
+**Authentication → Emails → SMTP Settings** (in manchen Versionen: *Project Settings → Authentication → SMTP*):
+- Enable Custom SMTP: **an**
+- Sender email: `paukbar.feedback@gmail.com` · Sender name: `Paukbar`
+- Host: `smtp.gmail.com` · Port: `465`
+- Username: `paukbar.feedback@gmail.com` · Password: das App-Passwort aus Schritt 2
+- **Save**
+
+Danach **Authentication → Rate Limits**: „emails sent per hour" auf z. B. **100** stellen.
+
+## 4. Code statt Link in der Mail
+**Authentication → Emails → Templates**. In **beiden** Vorlagen „**Magic Link**" und „**Confirm signup**"
+den Text ersetzen durch z. B.:
+
+```
+<h2>Dein Paukbar-Code</h2>
+<p>Gib diesen Code in der App ein:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+<p>Der Code gilt eine Stunde. Wenn du dich nicht anmelden wolltest, ignorier diese Mail.</p>
+```
+Betreff z. B. „Dein Paukbar-Code". Speichern.
+
+Unter **Authentication → Sign In / Providers → Email** prüfen: Email **an**, **Email OTP Length = 6**.
+
+## 5. Adresse der Website eintragen
+**Authentication → URL Configuration** → Site URL: `https://paukbarapp.github.io` → Save.
+
+## 6. Website hochladen und testen
+1. Die neuen Dateien (`index.html` usw.) wie immer bei `PaukbarApp.github.io` hochladen.
+2. Website öffnen → Anmelden mit deiner Mail → Code aus der Mail eintippen.
+   Kommt keine Mail: Spam-Ordner prüfen; im Dashboard unter **Authentication → Users** sehen, ob du angelegt wurdest;
+   SMTP-Daten aus Schritt 3 prüfen.
+
+## 7. Dich selbst zum Admin machen
+Nachdem du dich einmal angemeldet hast: **SQL Editor** → neue Query (eigene Mail einsetzen):
+
+```sql
+update public.profiles set is_admin = true
+where id = (select id from auth.users where email = 'DEINE-MAIL@beispiel.de');
+```
+Danach in der App einmal abmelden und neu anmelden → im Profil erscheint **Admin**.
+
+## Gut zu wissen
+- **Projekt schläft** nach 7 Tagen ohne Nutzung (z. B. Ferien). Dann im Dashboard auf **Restore/Resume** klicken.
+  Die App funktioniert in der Zeit mit dem Stand auf dem Handy weiter und speichert später nach.
+- **Newsletter:** Im Admin-Bereich „Newsletter-Liste kopieren" → in Gmail ins **BCC**-Feld einfügen (nie ins „An"-Feld).
+  In jede Mail: „Abmelden: In der App unter Profil → News per Mail den Haken entfernen."
+- **Kostenlos-Grenzen:** 500 MB Datenbank, 1 GB Bilder (ca. 3000 Zettel), 50.000 Nutzer im Monat.
+- **Rechtliches:** Der Datenschutz-Hinweis ist in der App. Ob du wegen der Bitte um Unterstützung ein Impressum
+  brauchst, lass im Zweifel kurz prüfen (z. B. Lehrkraft fragen) – das hier ist keine Rechtsberatung.
