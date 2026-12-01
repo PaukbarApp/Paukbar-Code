@@ -13,6 +13,19 @@ import * as A from '../state/actions.js';
 const KINDS = [['homework', 'Hausaufgabe'], ['exam', 'Klausur'], ['event', 'Termin']];
 const COLORS = ['#e8590c', '#d6336c', '#7048e8', '#1c7ed6', '#0ca678', '#74b816', '#f59f00', '#5c677d'];
 
+// Website with a class on the server: a ticked "Mit der Klasse teilen" entry is mirrored to the
+// class; changes follow, and unticking removes it there.
+function syncClass(app, s, id, before) {
+  if (!app.server) return;
+  const saved = s.planner.entries.find(x => x.id === id);
+  if (saved?.shared && !saved.fromClass) {
+    app.server.shareEntry(saved, plannerSubject(s, saved.subjectId))
+      .catch(err => app.toast(err?.code === 'no_class' ? 'Du bist noch in keiner Klasse – tritt unter „Klasse“ bei.' : 'Teilen mit der Klasse hat nicht geklappt.'));
+  } else if (before?.shared) {
+    app.server.unshareEntry(id).catch(() => {});
+  }
+}
+
 function EntryEditor({ entry, date }) {
   const app = useApp();
   const subjects = plannerSubjects(app.state);
@@ -29,10 +42,11 @@ function EntryEditor({ entry, date }) {
     const data = { ...e, subjectId, title: e.title.trim(), topicIds: e.kind === 'exam' ? e.topicIds : [] };
     s = entry ? A.updateEntry(s, entry.id, data) : A.addEntry(s, data);
     app.dispatch(A.replaceState, s);
+    syncClass(app, s, entry ? entry.id : s.planner.entries.at(-1).id, entry);
     app.closeSheet();
     app.toast(entry ? 'Gespeichert' : 'Eingetragen');
   };
-  const del = () => app.openSheet(() => html`<${Confirm} title="Eintrag löschen?" text=${e.title} yes="Löschen" onYes=${() => { app.dispatch(A.deleteEntry, entry.id); app.closeSheet(); }} onClose=${app.closeSheet} />`);
+  const del = () => app.openSheet(() => html`<${Confirm} title="Eintrag löschen?" text=${e.title} yes="Löschen" onYes=${() => { app.dispatch(A.deleteEntry, entry.id); if (app.server && entry.shared) app.server.unshareEntry(entry.id).catch(() => {}); app.closeSheet(); }} onClose=${app.closeSheet} />`);
   return html`<${Sheet} onClose=${app.closeSheet} label="Eintrag">
     <h2>${entry ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}</h2>
     <div class="seg" role="group" aria-label="Art">${KINDS.map(([k, l]) => html`<button aria-pressed=${e.kind === k} onClick=${() => set({ kind: k })}>${l}</button>`)}</div>
@@ -50,7 +64,7 @@ function EntryEditor({ entry, date }) {
     ${e.kind === 'exam' && learn?.topics.length > 0 && html`<div class="field"><span style="font-weight:700;font-size:14px">Welche Themen kommen dran?</span>
       <div class="topic-checks">${learn.topics.map(t => html`<label><input type="checkbox" checked=${e.topicIds.includes(t.id)} onChange=${() => set({ topicIds: e.topicIds.includes(t.id) ? e.topicIds.filter(x => x !== t.id) : [...e.topicIds, t.id] })} />${plain(t.title)}</label>`)}</div></div>`}
     <label class="share-check"><input type="checkbox" id="pe-share" checked=${!!e.shared} onChange=${ev => set({ shared: ev.target.checked })} disabled=${!!e.fromClass} /><span>Mit der Klasse teilen</span></label>
-    ${e.fromClass && html`<p class="entry-meta" style="margin-top:-8px">Kommt aus einem Klassen-Code.</p>`}
+    ${e.fromClass && html`<p class="entry-meta" style="margin-top:-8px">Kommt aus deiner Klasse.</p>`}
     <div class="field"><label for="pe-note">Notiz (optional)</label><textarea id="pe-note" rows="2" value=${e.note} onInput=${ev => set({ note: ev.target.value })}></textarea></div>
     <div class="sheet-actions">
       <button class="btn primary block" disabled=${!canSave} onClick=${save}>Speichern</button>

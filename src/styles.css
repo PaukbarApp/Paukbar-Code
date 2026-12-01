@@ -621,3 +621,7 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .rank-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 800; }
 .rank-row:first-of-type .rank-n { background: var(--marker); color: var(--marker-ink); }
 .soon-card { border: 2px dashed var(--line); background: transparent; }
+.class-entry { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.class-entry:last-child { border-bottom: 0; }
+.ce-body { display: grid; gap: 2px; min-width: 0; }
+.ok-text { color: var(--ok); font-weight: 700; }

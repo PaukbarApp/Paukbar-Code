@@ -3,6 +3,11 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
+import { plannerSubjects, getTopic } from '../content/catalog.js';
+import { formatDE } from '../logic/dates.js';
+import * as A from '../state/actions.js';
+
+const KIND = { exam: 'Klausur', homework: 'Hausaufgabe', event: 'Termin' };
 
 // The "Klasse" tab. Website: the class lives on the server (join once with a short code).
 // Claude version (no server): the code-based class as before.
@@ -42,7 +47,8 @@ function KlasseServer() {
     setData(d => ({ ...d, status: d.status === 'ready' ? 'ready' : 'loading' }));
     try {
       const overview = await server.classOverview();
-      setData({ status: 'ready', overview });
+      const entries = overview ? await server.listClassEntries() : [];
+      setData({ status: 'ready', overview, entries });
     } catch { setData({ status: 'offline' }); }
   };
   useEffect(() => { load(); }, []);
@@ -57,6 +63,18 @@ function KlasseServer() {
     const text = `Komm in unsere Paukbar-Klasse „${c.name}“! Öffne paukbarapp.github.io, tipp unten auf „Klasse“ und gib den Code ${c.code} ein.`;
     try { await navigator.clipboard.writeText(text); app.toast('Einladung kopiert – füg sie in eure WhatsApp-Gruppe ein'); }
     catch { app.toast(`Code: ${c.code}`); }
+  };
+  // Someone else's date into my own planner (custom subjects come along with name and colour).
+  const take = e => {
+    let s = app.getState();
+    let subjectId = e.subjectId;
+    if (!plannerSubjects(s).some(x => x.id === subjectId)) {
+      if (e.subjectName) { s = A.addCustomSubject(s, e.subjectName, e.subjectColor || '#868e96'); subjectId = s.planner.customSubjects.at(-1).id; }
+      else subjectId = plannerSubjects(s)[0]?.id;
+    }
+    s = A.addEntry(s, { kind: e.kind, subjectId, title: e.title, date: e.date, time: e.time || '', topicIds: e.kind === 'exam' ? (e.topicIds || []).filter(id => getTopic(id)) : [], fromClass: true, classRef: e.id });
+    app.dispatch(A.replaceState, s);
+    app.toast('In deinem Planer');
   };
   const leave = () => app.openSheet(() => html`<${Confirm} title="Klasse verlassen?" text="Deine geteilten Termine verschwinden aus der Klasse. Mit dem Code kannst du jederzeit wieder beitreten." yes="Ja, verlassen" onYes=${() => { app.closeSheet(); act(() => server.leaveClass()); }} onClose=${app.closeSheet} />`);
 
@@ -91,6 +109,19 @@ function KlasseServer() {
     <div class="card"><h2>Rangliste dieser Woche</h2>
       ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><b>${m.name}${m.me ? ' (du)' : ''}</b><span>${m.weekXp} XP</span></div>`)}
       <p class="entry-meta" style="margin-top:8px">XP von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
+    </div>
+    <div class="card"><h2>Termine der Klasse</h2>
+      ${(() => {
+        const upcoming = (data.entries || []).filter(e => e.date >= app.today);
+        if (!upcoming.length) return html`<p class="entry-meta">Noch keine geteilten Termine. Setz im Planer bei einer Klausur oder Hausaufgabe den Haken „Mit der Klasse teilen“.</p>`;
+        return upcoming.map(e => html`<div class="class-entry">
+          <span class="pill">${KIND[e.kind] || 'Termin'}</span>
+          <div class="ce-body"><b>${e.title}</b><span class="entry-meta">${formatDE(e.date)}${e.time ? ` · ${e.time} Uhr` : ''}${e.subjectName ? ` · ${e.subjectName}` : ''}</span></div>
+          ${e.mine ? html`<span class="entry-meta">von dir</span>`
+            : state.planner.entries.some(x => x.classRef === e.id) ? html`<span class="entry-meta ok-text">Im Planer ✓</span>`
+            : html`<button class="btn small line" onClick=${() => take(e)}>In meinen Planer</button>`}
+        </div>`);
+      })()}
     </div>
     <div class="card soon-card"><h2>Quiz-Duelle kommen bald</h2><p class="entry-meta">Live gegen deine Klasse: gleiche Fragen, gleiche Zeit, wer ist schneller richtig?</p></div>
     <div class="card"><h2>Materialbörse</h2><p class="entry-meta" style="margin-bottom:10px">Lernzettel von allen – teile deine eigenen.</p>
