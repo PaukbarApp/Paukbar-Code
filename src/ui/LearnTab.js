@@ -7,9 +7,9 @@ import { topicPhases } from '../logic/phases.js';
 import { daysUntil } from '../logic/dates.js';
 import { upNext } from '../logic/planner.js';
 import { studyPlan } from '../logic/studyplan.js';
-import { hasFormeln } from './Tools.js';
 import { getTopic } from '../content/catalog.js';
 import { plain } from './Rich.js';
+import { NotfallBanner } from './Insights.js';
 
 export function Countdown() {
   const { state, today } = useApp();
@@ -63,14 +63,16 @@ export function LearnTab() {
   const done = subject ? subject.topics.filter(t => state.progress[t.id]?.passed).length : 0;
   return html`<div class="page">
     <div class="hello"><h1>Hallo ${state.profile.name}!</h1><${Countdown} /></div>
+    <${NotfallBanner} />
     <${Goal} />
     <div class="subject-bar" role="group" aria-label="Fach wählen">
       ${subjects.map(s => html`<button class="subject-chip" aria-pressed=${s.id === sel} style=${`--c:${s.color}`} onClick=${() => setSel(s.id)}><span class="dot"></span>${s.short}</button>`)}
     </div>
     <div class="tools">
       ${Object.keys(state.mistakes || {}).length > 0 && html`<button class="btn small line" onClick=${() => app.openMistakes()}>Fehler-Training (${Object.values(state.mistakes).filter(m => getTopic(m.topicId)).length})</button>`}
-      <button class="btn small line" onClick=${app.openExam}>Probeklausur</button>
-      ${subject && hasFormeln(subject.id) && html`<button class="btn small line" onClick=${() => app.openFormeln(subject.id)}>Formeln</button>`}
+      <button class="btn small line" onClick=${() => app.openRandom()}>Zufallsprüfung</button>
+      <button class="btn small line" onClick=${() => app.openExam()}>Probeklausur</button>
+      <button class="btn small line" onClick=${() => app.openNotfall(null, subject?.topics.length ? subject.id : null)}>Klausur-Notfall</button>
       <button class="btn small line" onClick=${app.openTimer}>Lerntimer</button>
     </div>
     ${subject && html`

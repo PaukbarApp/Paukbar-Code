@@ -38,10 +38,10 @@ function Confetti() {
 }
 
 // Station quiz (topicId) or Fehler-Training (items = [{topicId, qi}]).
-export function Quiz({ topicId, items }) {
+export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) {
   const app = useApp();
   const list = useMemo(() => (items || getTopic(topicId).topic.quiz.map((_, qi) => ({ topicId, qi }))).map(it => ({ ...it, q: getTopic(it.topicId).topic.quiz[it.qi] })), [topicId]);
-  const title = items ? 'Fehler-Training' : plain(getTopic(topicId).topic.title);
+  const title = customTitle || (items ? 'Fehler-Training' : plain(getTopic(topicId).topic.title));
   const [i, setI] = useState(0);
   const [sel, setSel] = useState(null);
   const [picked, setPicked] = useState([]);
@@ -65,7 +65,7 @@ export function Quiz({ topicId, items }) {
     if (i + 1 < list.length) { setI(i + 1); setSel(null); setPicked([]); setChecked(null); return; }
     if (items) {
       app.dispatch(A.rewardXp, app.today, correct * 10);
-      setResult({ correct, xp: correct * 10, passed: correct === list.length, newlyPassed: false, mistakes: true });
+      setResult({ correct, xp: correct * 10, passed: correct === list.length, newlyPassed: false, mistakes: kind === 'mistakes', free: kind !== 'mistakes' });
       return;
     }
     const r = A.recordQuiz(app.getState(), topicId, correct, list.length, app.today);
@@ -80,10 +80,10 @@ export function Quiz({ topicId, items }) {
       ${passed && html`<${Confetti} />`}
       <div class="result">
         <${Mascot} mood=${passed ? 'happy' : 'encourage'} />
-        <h1>${result.mistakes ? (passed ? 'Alle Fehler ausgebügelt!' : 'Schon besser!') : passed ? (newlyPassed ? 'Station geschafft!' : 'Stark wiederholt!') : 'Fast geschafft!'}</h1>
+        <h1>${result.free ? (result.correct / list.length >= 0.67 ? 'Stark!' : 'Da geht noch was!') : result.mistakes ? (passed ? 'Alle Fehler ausgebügelt!' : 'Schon besser!') : passed ? (newlyPassed ? 'Thema geschafft!' : 'Stark wiederholt!') : 'Fast geschafft!'}</h1>
         <div class="big">${result.correct} von ${list.length}</div>
         <span class="xp-gain">+${xp} XP</span>
-        <p style="color:var(--ink-2);max-width:32ch">${result.mistakes ? 'Richtig beantwortete Fragen verschwinden aus deinem Fehler-Training.' : passed ? 'Die nächste Station ist frei. Weiter so!' : 'Ab 4 richtigen Antworten ist die Station geschafft. Falsche Fragen landen im Fehler-Training.'}</p>
+        <p style="color:var(--ink-2);max-width:32ch">${result.free ? 'Falsche Antworten landen im Fehler-Training.' : result.mistakes ? 'Richtig beantwortete Fragen verschwinden aus deinem Fehler-Training.' : passed ? 'Die nächste Station ist frei. Weiter so!' : 'Ab 4 richtigen Antworten ist die Station geschafft. Falsche Fragen landen im Fehler-Training.'}</p>
       </div>
       <div class="q-spacer"></div>
       <div class="sheet-actions">

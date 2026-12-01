@@ -39,6 +39,7 @@ test('Fehler-Training, Probeklausur, Formeln, Timer, Tagesziel', async () => {
   await page.getByRole('button', { name: 'Probeklausur' }).click();
   const pk = page.getByRole('dialog', { name: 'Probeklausur' });
   await pk.getByRole('button', { name: /LG 4/ }).click();
+  await pk.getByRole('button', { name: '10 Fragen' }).click();
   await pk.getByRole('button', { name: 'Start' }).click();
   await pk.locator('.timer-pill').waitFor();
   const n = Number((await pk.locator('.q-count').innerText()).split('/')[1]);
@@ -50,9 +51,15 @@ test('Fehler-Training, Probeklausur, Formeln, Timer, Tagesziel', async () => {
   await pk.getByText(/Geschätzte Note/).waitFor();
   await pk.getByRole('button', { name: 'Fertig' }).click();
 
-  await page.getByRole('button', { name: 'Formeln' }).click();
-  await page.getByRole('dialog', { name: /Formelsammlung/ }).getByText(/BIP/).first().waitFor();
-  await page.getByRole('button', { name: 'Schließen' }).click();
+  // Formeln live in the topics now: only the formulas of that one topic.
+  assert.equal(await page.locator('.tools').getByRole('button', { name: 'Formeln', exact: true }).count(), 0);
+  await page.locator('.topic-card', { hasText: 'Bruttoinlandsprodukt' }).click();
+  await page.getByRole('dialog', { name: /^Thema:/ }).getByRole('button', { name: 'Formeln', exact: true }).click();
+  const fs = page.getByRole('dialog', { name: /Formeln:/ });
+  await fs.getByText(/BIP pro Kopf/).first().waitFor();
+  assert.equal(await fs.getByText(/Angebotsüberhang/).count(), 0);
+  await fs.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
 
   await page.getByRole('button', { name: 'Lerntimer' }).click();
   const tm = page.getByRole('dialog', { name: 'Lerntimer' });

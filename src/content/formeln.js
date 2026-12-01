@@ -1,22 +1,76 @@
-// Formelsammlung per subject (own wording; notation as in class).
-export const FORMELN = {
-  mathe: [
-    { title: 'Quadratische Funktionen', items: ['**pq-Formel:** 0 = x² + px + q → x₁,₂ = −p/2 ± √((p/2)² − q)', '**Vorher normieren:** 0 = ax² + bx + c durch a teilen', '**Scheitelpunktform:** f(x) = a(x − xs)² + ys mit SP(xs|ys)', '**Scheitelstelle aus den Nullstellen:** xs = (x₁ + x₂) : 2'] },
-    { title: 'Ableiten', items: ['**Potenzregel:** f(x) = xⁿ → f′(x) = n · xⁿ⁻¹', '**Faktorregel:** f(x) = a · xⁿ → f′(x) = a · n · xⁿ⁻¹', '**Summenregel:** jeden Summanden einzeln ableiten, Konstanten fallen weg', '**Tangente:** t(x) = m · x + n mit m = f′(x₀), n durch Einsetzen von P(x₀|f(x₀))'] },
-    { title: 'Kurvendiskussion', items: ['**Nullstellen:** f(x) = 0 (3. Grad: raten, Polynomdivision, pq-Formel)', '**Extrempunkte:** f′(x) = 0; f″(x) kleiner als 0 → Hochpunkt, größer als 0 → Tiefpunkt', '**Wendepunkt:** f″(x) = 0 und f‴(x) ≠ 0', '**Symmetrie:** nur gerade Exponenten → achsensymmetrisch zur y-Achse; nur ungerade → punktsymmetrisch zum Ursprung', '**Schnittpunkt mit der y-Achse:** Sy(0|f(0))'] },
-    { title: 'Kosten, Erlös, Gewinn', items: ['**Erlös Polypol:** E(x) = p · x', '**Erlös Monopol:** E(x) = p(x) · x', '**Gewinn:** G(x) = E(x) − (K(x)) – Klammern setzen!', '**Gewinnschwelle und -grenze:** G(x) = 0, nur Lösungen in Dök', '**Gewinnmaximum:** G′(x) = 0 und G″(x) kleiner als 0', '**Höchstpreis:** p(0); **Sättigungsmenge:** p(x) = 0', '**Wendepunkt der Kosten:** K″(x) = 0 → Übergang degressiv zu progressiv'] },
-  ],
-  lg4: [
-    { title: 'Prozente und Schaubilder', items: ['**Veränderung in %:** (neu − alt) ÷ alt · 100 %', '**Prozentpunkte:** Differenz zweier Prozentwerte, z. B. 4 % → 5 % = +1 Prozentpunkt (= +25 %)', '**Indexwert:** Wert ÷ Wert im Basisjahr · 100'] },
-    { title: 'Bruttoinlandsprodukt', items: ['**Wachstumsrate:** (BIP neu − BIP alt) ÷ BIP alt · 100 %', '**Reales Wachstum:** ≈ nominales Wachstum − Preissteigerung', '**BIP pro Kopf:** BIP ÷ Einwohnerzahl', '**Verwendung:** BIP = Konsum + Investitionen + Staatskonsum + (Exporte − Importe)'] },
-    { title: 'Kreislauf und Markt', items: ['**Kreislaufprinzip:** Summe der Zuflüsse = Summe der Abflüsse je Sektor', '**Marktgleichgewicht:** Angebotsmenge = Nachfragemenge', '**Angebotsüberhang:** Preis über dem Gleichgewichtspreis', '**Nachfrageüberhang:** Preis unter dem Gleichgewichtspreis'] },
-  ],
-  lg2: [
-    { title: 'Marktgrößen', items: ['**Sättigungsgrad:** Marktvolumen × 100 ÷ Marktpotenzial', '**Marktanteil:** Absatzvolumen × 100 ÷ Marktvolumen', '**Relativer Marktanteil:** eigener Marktanteil ÷ Marktanteil des stärksten Konkurrenten', '**Ausschöpfungsgrad:** Absatzvolumen × 100 ÷ Absatzpotenzial', '**Umgestellt:** Marktvolumen = Absatzvolumen × 100 ÷ Marktanteil'] },
-    { title: 'Portfolio (BCG)', items: ['**Marktwachstum:** (Marktvolumen neu − Marktvolumen alt) ÷ Marktvolumen alt × 100', '**Eigener Umsatz:** Marktanteil × Marktvolumen ÷ 100', '**Eigener Marktanteil:** relativer Marktanteil × Marktanteil Hauptkonkurrent', '**Grenzen (ohne Vorgabe):** relativer Marktanteil 1,0 und Marktwachstum 10 %'] },
-  ],
-  biologie: [
-    { title: 'Stoffwechsel', items: ['**Fotosynthese (Chloroplast):** 6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂, angetrieben von Lichtenergie', '**Zellatmung (Mitochondrium):** C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + Energie (ATP)'] },
-    { title: 'DNA', items: ['**Nukleotid:** Phosphat + Desoxyribose + Base', '**Basenpaarung:** A–T (2 Wasserstoffbrücken), G–C (3 Wasserstoffbrücken)', '**Chargaff:** A = T und G = C, also A + G = T + C = 50 %'] },
-  ],
+// Formeln per topic (own wording; notation as in class). A formula may appear in
+// several topics on purpose: every topic shows everything it needs.
+// New topics can also carry their own list as `formeln: [...]` in the content file.
+import { getTopic } from './catalog.js';
+
+const F = {
+  pq: '**pq-Formel:** 0 = x² + px + q → x₁,₂ = −p/2 ± √((p/2)² − q)',
+  normieren: '**Vorher normieren:** 0 = ax² + bx + c durch a teilen',
+  scheitelform: '**Scheitelpunktform:** f(x) = a(x − xs)² + ys mit SP(xs|ys)',
+  scheitelNs: '**Scheitelstelle aus den Nullstellen:** xs = (x₁ + x₂) : 2',
+  nullsetzen: '**Nullstellen:** f(x) = 0 setzen',
+  ausklammern: '**Kein Absolutglied:** x ausklammern → x · (…) = 0, ein Faktor muss 0 sein',
+  nullstellen3: '**3. Grad mit Absolutglied:** Nullstelle raten (Teiler des Absolutglieds), Polynomdivision durch (x − x₁), dann pq-Formel',
+  sy: '**Schnittpunkt mit der y-Achse:** Sy(0|f(0))',
+  symmetrie: '**Symmetrie:** nur gerade Exponenten → achsensymmetrisch zur y-Achse; nur ungerade → punktsymmetrisch zum Ursprung',
+  potenz: '**Potenzregel:** f(x) = xⁿ → f′(x) = n · xⁿ⁻¹',
+  faktor: '**Faktorregel:** f(x) = a · xⁿ → f′(x) = a · n · xⁿ⁻¹',
+  summe: '**Summenregel:** jeden Summanden einzeln ableiten, Konstanten fallen weg',
+  tangente: '**Tangente:** t(x) = m · x + n mit m = f′(x₀), n durch Einsetzen von P(x₀|f(x₀))',
+  extrem: '**Extrempunkte:** f′(x) = 0; f″(x) kleiner als 0 → Hochpunkt, größer als 0 → Tiefpunkt',
+  ywert: '**y-Wert:** x in f(x) einsetzen, nicht in f′(x)',
+  wende: '**Wendepunkt:** f″(x) = 0 und f‴(x) ≠ 0',
+  erlosPolypol: '**Erlös Polypol:** E(x) = p · x',
+  erlosMonopol: '**Erlös Monopol:** E(x) = p(x) · x',
+  gewinn: '**Gewinn:** G(x) = E(x) − (K(x)) – Klammern setzen!',
+  schwelle: '**Gewinnschwelle und -grenze:** G(x) = 0, nur Lösungen in Dök',
+  gewinnmax: '**Gewinnmaximum:** G′(x) = 0 und G″(x) kleiner als 0',
+  hoechstpreis: '**Höchstpreis:** p(0); **Sättigungsmenge:** p(x) = 0',
+  kostenWende: '**Wendepunkt der Kosten:** K″(x) = 0 → Übergang degressiv zu progressiv',
+  prozent: '**Veränderung in %:** (neu − alt) ÷ alt · 100 %',
+  punkte: '**Prozentpunkte:** Differenz zweier Prozentwerte, z. B. 4 % → 5 % = +1 Prozentpunkt (= +25 %)',
+  index: '**Indexwert:** Wert ÷ Wert im Basisjahr · 100',
+  wachstum: '**Wachstumsrate:** (BIP neu − BIP alt) ÷ BIP alt · 100 %',
+  real: '**Reales Wachstum:** ≈ nominales Wachstum − Preissteigerung',
+  proKopf: '**BIP pro Kopf:** BIP ÷ Einwohnerzahl',
+  verwendung: '**Verwendung:** BIP = Konsum + Investitionen + Staatskonsum + (Exporte − Importe)',
+  kreislauf: '**Kreislaufprinzip:** Summe der Zuflüsse = Summe der Abflüsse je Sektor',
+  gleichgewicht: '**Marktgleichgewicht:** Angebotsmenge = Nachfragemenge',
+  angebotsUe: '**Angebotsüberhang:** Preis über dem Gleichgewichtspreis',
+  nachfrageUe: '**Nachfrageüberhang:** Preis unter dem Gleichgewichtspreis',
+  saettigung: '**Sättigungsgrad:** Marktvolumen × 100 ÷ Marktpotenzial',
+  anteil: '**Marktanteil:** Absatzvolumen × 100 ÷ Marktvolumen',
+  relAnteil: '**Relativer Marktanteil:** eigener Marktanteil ÷ Marktanteil des stärksten Konkurrenten',
+  ausschoepfung: '**Ausschöpfungsgrad:** Absatzvolumen × 100 ÷ Absatzpotenzial',
+  umgestellt: '**Umgestellt:** Marktvolumen = Absatzvolumen × 100 ÷ Marktanteil',
+  mWachstum: '**Marktwachstum:** (Marktvolumen neu − Marktvolumen alt) ÷ Marktvolumen alt × 100',
+  umsatz: '**Eigener Umsatz:** Marktanteil × Marktvolumen ÷ 100',
+  eigenerAnteil: '**Eigener Marktanteil:** relativer Marktanteil × Marktanteil Hauptkonkurrent',
+  grenzen: '**Grenzen (ohne Vorgabe):** relativer Marktanteil 1,0 und Marktwachstum 10 %',
+  foto: '**Fotosynthese (Chloroplast):** 6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂, angetrieben von Lichtenergie',
+  atmung: '**Zellatmung (Mitochondrium):** C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + Energie (ATP)',
+  nukleotid: '**Nukleotid:** Phosphat + Desoxyribose + Base',
+  basen: '**Basenpaarung:** A–T (2 Wasserstoffbrücken), G–C (3 Wasserstoffbrücken)',
+  chargaff: '**Chargaff:** A = T und G = C, also A + G = T + C = 50 %',
 };
+
+const pick = (...keys) => keys.map(k => F[k]);
+export const TOPIC_FORMELN = {
+  'ma-quad': pick('nullsetzen', 'pq', 'normieren', 'scheitelform', 'scheitelNs', 'sy'),
+  'ma-ganzrational': pick('nullsetzen', 'ausklammern', 'pq', 'symmetrie', 'sy'),
+  'ma-polydiv': pick('nullsetzen', 'ausklammern', 'nullstellen3', 'pq', 'normieren'),
+  'ma-ableitung': pick('potenz', 'faktor', 'summe', 'tangente'),
+  'ma-extrem': pick('potenz', 'summe', 'extrem', 'pq', 'normieren', 'ywert'),
+  'ma-wende': pick('potenz', 'summe', 'wende', 'ywert'),
+  'ma-oekonomie': pick('erlosPolypol', 'erlosMonopol', 'gewinn', 'schwelle', 'nullstellen3', 'pq', 'gewinnmax', 'hoechstpreis', 'kostenWende'),
+  'bv-schaubild': pick('prozent', 'punkte', 'index'),
+  'bv-kreislauf': pick('kreislauf'),
+  'bv-bip': pick('wachstum', 'real', 'proKopf', 'verwendung', 'prozent'),
+  'bv-preis': pick('gleichgewicht', 'angebotsUe', 'nachfrageUe'),
+  'lg2-groessen': pick('saettigung', 'anteil', 'relAnteil', 'ausschoepfung', 'umgestellt'),
+  'lg2-portfolio': pick('mWachstum', 'relAnteil', 'umsatz', 'eigenerAnteil', 'grenzen'),
+  'bi-organellen': pick('foto', 'atmung'),
+  'bi-dna': pick('nukleotid', 'basen', 'chargaff'),
+};
+
+export const formelnFor = topicId => getTopic(topicId)?.topic.formeln || TOPIC_FORMELN[topicId] || [];

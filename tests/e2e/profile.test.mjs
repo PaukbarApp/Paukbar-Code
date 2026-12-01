@@ -15,7 +15,8 @@ test('profile shows data, edits persist, reset and restore work', async () => {
   await page.getByRole('heading', { name: 'Alex' }).waitFor();
   assert.match(await page.locator('.profile-top').innerText(), /Muster-BBS[\s\S]*Klasse 12/);
   await page.getByText('Dein Fortschritt wird nur auf diesem Gerät gespeichert').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Fortschritt sichern' }).count(), 0); // no downloads capability here
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Fortschritt sichern' }).click()]);
+  assert.equal(dl.suggestedFilename(), 'paukbar-sicherung.json');
 
   await page.getByRole('button', { name: 'Profil bearbeiten' }).click();
   await page.getByLabel('Schule').fill('BBS Neu');

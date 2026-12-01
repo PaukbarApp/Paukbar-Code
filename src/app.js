@@ -21,8 +21,10 @@ import { Probeklausur, Formelsammlung, Lerntimer } from './ui/Tools.js';
 import { KlasseView } from './ui/Klasse.js';
 import { getTopic } from './content/catalog.js';
 import { ThemaView } from './ui/ThemaView.js';
+import { RandomExamSheet, NotfallView } from './ui/Insights.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
+import { checkForUpdate } from './logic/update.js';
 
 export function App({ store, initialState, caps }) {
   const [state, setState] = useState(initialState);
@@ -98,8 +100,10 @@ export function App({ store, initialState, caps }) {
       const key = `mi-${Date.now()}`;
       a.openOverlay({ render: () => html`<${Quiz} items=${items} key=${key} />` });
     };
-    a.openExam = () => { const key = `pk-${Date.now()}`; a.openOverlay({ render: () => html`<${Probeklausur} key=${key} />` }); };
-    a.openFormeln = id => a.openOverlay({ render: () => html`<${Formelsammlung} subjectId=${id} key=${id} />` });
+    a.openExam = (preset, max) => { const key = `pk-${Date.now()}`; a.openOverlay({ render: () => html`<${Probeklausur} preset=${preset} max=${max} key=${key} />` }); };
+    a.openRandom = () => a.openSheet(() => html`<${RandomExamSheet} />`);
+    a.openNotfall = (entry, subjectId) => a.openOverlay({ render: () => html`<${NotfallView} entry=${entry} subjectId=${subjectId} key=${`nf-${entry?.id || subjectId || ''}`} />` });
+    a.openFormeln = (topicIds, label) => a.openOverlay({ render: () => html`<${Formelsammlung} topicIds=${topicIds} label=${label} key=${`fo-${[].concat(topicIds).join()}`} />` });
     a.openKlasse = () => a.openOverlay({ render: () => html`<${KlasseView} key="klasse" />` });
     a.openTimer = () => a.openOverlay({ render: () => html`<${Lerntimer} key="timer" />` });
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
@@ -107,6 +111,22 @@ export function App({ store, initialState, caps }) {
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
     return a;
   }, [store]);
+
+  // Website: look for a newer version on start and whenever the app comes back to the front.
+  const [update, setUpdate] = useState(false);
+  useEffect(() => {
+    const mine = document.querySelector('meta[name="paukbar-build"]')?.content;
+    if (!mine || window.top !== window) return;
+    let last = 0;
+    const check = async () => {
+      if (document.hidden || Date.now() - last < 10 * 60000) return;
+      last = Date.now();
+      if (await checkForUpdate(fetch, location.href.split('#')[0], mine)) setUpdate(true);
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
 
   // Lerntimer runs at app level so it keeps going when its window is closed.
   useEffect(() => {
@@ -140,5 +160,6 @@ export function App({ store, initialState, caps }) {
     ${sheet?.()}
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
+    ${update && html`<div class="update-bar" role="status"><span>Neue Version von Paukbar ist da.</span><button class="btn small marker" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
   <//>`;
 }

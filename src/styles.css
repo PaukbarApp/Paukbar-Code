@@ -542,3 +542,38 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .timer-mini { margin-left: auto; border: 0; border-radius: 999px; padding: 6px 10px; background: var(--primary); color: var(--primary-ink); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .timer-mini + .stats { margin-left: 0; }
 .install-tip ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* ---------- Notenverlauf, Lernkalender, Notfall ---------- */
+.gchart { width: 100%; margin: 6px 0 10px; }
+.gchart svg { display: block; overflow: visible; }
+.gchart .grid { stroke: var(--line); stroke-width: 1; }
+.gchart .tick { fill: var(--ink-2); font-size: 12px; font-weight: 600; text-anchor: end; }
+.gchart .tick.start { text-anchor: start; }
+.gchart circle.pt { cursor: pointer; }
+.gchart-sel { font-size: 14px; margin: 4px 0 0; }
+.heat-wrap { display: grid; grid-template-columns: 22px 1fr; gap: 4px; }
+.heat-days { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; font-size: 10px; color: var(--ink-2); font-weight: 700; }
+.heat { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.heat-col { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; }
+.heat button, .heat-scale i { aspect-ratio: 1; width: 100%; border: 0; border-radius: 3px; padding: 0; display: block; }
+.heat-scale i { width: 11px; height: 11px; display: inline-block; vertical-align: -1px; }
+.l0 { background: var(--surface-2); } .l1 { background: #c9b8f5; } .l2 { background: #a084ef; } .l3 { background: #7448e3; } .l4 { background: #4a1fc4; }
+.heat button.future { background: transparent; }
+.heat button.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.heat-legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.heat-scale { font-size: 12px; color: var(--ink-2); display: inline-flex; gap: 3px; align-items: center; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .l1 { background: #3d2e7a; } :root:not([data-theme="light"]) .l2 { background: #5a43b8; } :root:not([data-theme="light"]) .l3 { background: #8466f0; } :root:not([data-theme="light"]) .l4 { background: #c0aeff; } }
+:root[data-theme="dark"] .l1 { background: #3d2e7a; } :root[data-theme="dark"] .l2 { background: #5a43b8; } :root[data-theme="dark"] .l3 { background: #8466f0; } :root[data-theme="dark"] .l4 { background: #c0aeff; }
+.notfall-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bad-soft); border: 2px solid var(--bad); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; }
+.notfall-banner div { display: grid; gap: 2px; }
+.notfall-banner span { font-size: 14px; color: var(--ink-2); }
+.nf-step { display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.nf-step h2 { font: 700 17px/1.2 var(--display); margin-bottom: 6px; }
+.nf-n { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center; font: 700 14px/1 var(--display); }
+.nf-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15px; }
+.linkish { border: 0; background: none; color: var(--primary); font-weight: 700; padding: 0; text-decoration: underline; }
+.gap-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; }
+.gap-row > span { display: grid; }
+.update-bar { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 10px 12px 10px 16px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 520px; margin: 0 auto; }
+.pk-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; }
+.pk-head .up-label { margin: 0; }

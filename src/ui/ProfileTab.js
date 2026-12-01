@@ -8,10 +8,12 @@ import { Countdown } from './LearnTab.js';
 import { subjectsForProfile, TRACK_LABEL } from '../content/catalog.js';
 import { currentStreak } from '../logic/streak.js';
 import { exportBackup, importBackup } from '../state/backup.js';
+import { saveBlob } from '../logic/sheetImage.js';
 import * as A from '../state/actions.js';
 import { PREMIUM_ENABLED } from '../config.js';
 import { SupportCard } from './Feedback.js';
 import { BadgesCard, WeekCard, GradesSheet } from './ProfileExtras.js';
+import { LearnCalendar } from './Insights.js';
 
 function EditProfile() {
   const app = useApp();
@@ -51,7 +53,12 @@ export function ProfileTab() {
   const subjects = subjectsForProfile(p).filter(s => s.topics.length);
   const backup = async () => {
     try {
-      await caps.downloads.save({ filename: 'paukbar-sicherung.json', data: exportBackup(app.getState()) });
+      const name = 'paukbar-sicherung.json';
+      const blob = new Blob([exportBackup(app.getState())], { type: 'application/json' });
+      const file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+      // Home-screen app on iPhone: the share sheet ("In Dateien sichern") is the reliable way.
+      if (!caps.downloads && navigator.standalone && file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Paukbar-Sicherung' });
+      else await saveBlob(blob, name, caps.downloads);
       app.toast('Sicherung gespeichert');
     } catch { app.toast('Sicherung wurde nicht gespeichert'); }
   };
@@ -76,20 +83,21 @@ export function ProfileTab() {
     <div class="card"><h2>Countdown</h2><${Countdown} /></div>
     <${InstallTip} />
     <${WeekCard} />
+    <${LearnCalendar} />
     <${BadgesCard} />
     ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
       ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
     </div>`}
     ${store.mode !== 'db' && html`<div class="card"><h2>Speichern</h2>
-      <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu, damit nichts verloren geht.</p>
+      <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu (z. B. in „Dateien“), damit nichts verloren geht – vor allem, bevor du die App löschst.</p>
       <div class="sheet-actions" style="margin-top:0">
-        ${caps.downloads && html`<button class="btn line block" onClick=${backup}>Fortschritt sichern</button>`}
+        <button class="btn line block" onClick=${backup}>Fortschritt sichern</button>
         <label class="btn ghost block">Wiederherstellen<input type="file" accept="application/json,.json" data-restore hidden onChange=${restore} /></label>
       </div></div>`}
     <div class="card">
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${EditProfile} />`)}>Profil bearbeiten<span>Name, Schule, Fächer, Datum</span></button>
       <button class="list-btn" onClick=${app.openKlasse}>Meine Klasse<span>${state.klasse?.name || 'Code teilen'}</span></button>
-      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt pro Fach</span></button>
+      <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt & Verlauf</span></button>
       <button class="list-btn" onClick=${() => { app.dispatch(A.restartTour); app.goTab('learn'); }}>App-Tour ansehen<span>30 Sekunden</span></button>
       ${PREMIUM_ENABLED && (state.premium
         ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`

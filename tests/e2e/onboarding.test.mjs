@@ -18,7 +18,7 @@ test('onboarding leads to the Lernen tab and persists', async () => {
   assert.match(await page.locator('.stats').innerText(), /0[\s\S]*0/);
   assert.match(await page.locator('.countdown').innerText(), /Fachabi in \d+ Tagen/);
   const chips = await page.locator('.subject-chip').allInnerTexts();
-  assert.deepEqual(chips.map(s => s.trim()), ['Mathe', 'Deutsch', 'Englisch', 'LG 4', 'LG 2', 'LG 5', 'LG 1', 'Politik', 'Religion', 'Bio']);
+  assert.deepEqual(chips.map(s => s.trim()), ['Mathe', 'Deutsch', 'Englisch', 'Wirtschaftspolitik (LG 4)', 'Marketing (LG 2)', 'Informationsverarbeitung (LG 5)', 'Projekte (LG 1)', 'Politik', 'Religion', 'Bio']);
   assert.ok(await noSideScroll(page));
   await page.reload();
   await page.getByRole('heading', { name: /Hallo Alex/ }).waitFor();

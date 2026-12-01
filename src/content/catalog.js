@@ -4,6 +4,7 @@ import { TOPICS as POLITIK } from './politik.js';
 import { TOPICS as LG5 } from './lg5.js';
 import { TOPICS as LG1 } from './lg1.js';
 import { TOPICS as RELIGION } from './religion.js';
+import { TOPICS as ENGLISCH } from './englisch.js';
 import { EXTRA_TOPICS } from './extra.js';
 
 const S = (id, name, short, abbr, color, topics, comingSoon = []) => ({ id, name, short, abbr, color, topics, comingSoon });
@@ -12,11 +13,11 @@ const t = id => EXTRA_TOPICS[id] || [];
 export const SUBJECTS = [
   S('mathe', 'Mathe', 'Mathe', 'Ma', '#2f6fed', MATHE, MATHE.length ? ['Integralrechnung', 'Exponentialfunktionen & Wachstum', 'Stochastik'] : ['Quadratische Funktionen', 'Ganzrationale Funktionen', 'Polynomdivision & Nullstellen', 'Ableitungen, Steigung & Tangente', 'Extrempunkte', 'Wendepunkte', 'Kosten, Erlös, Gewinn']),
   S('deutsch', 'Deutsch', 'Deutsch', 'De', '#d6336c', DEUTSCH, DEUTSCH.length ? [] : ['Gedichtanalyse', 'Lyrik-Epochen', 'Sachtextanalyse', '„Die Physiker“', 'Erörterung', 'das/dass & Zitieren']),
-  S('englisch', 'Englisch', 'Englisch', 'En', '#c92a2a', [], ['Tenses & if-clauses', 'Text analysis', 'Comment & mediation']),
-  S('lg4', 'LG 4 · Wirtschaftspolitik', 'LG 4', 'L4', '#e67700', t('lg4'), t('lg4').length ? [] : ['Schaubilder auswerten', 'Wirtschaftskreislauf', 'Bruttoinlandsprodukt', 'Angebot, Nachfrage & Preisbildung']),
-  S('lg2', 'LG 2 · Marketing', 'LG 2', 'L2', '#2b8a3e', t('lg2'), t('lg2').length ? [] : ['Marktforschung', 'Marktgrößen', 'Marktsegmentierung', 'Produktpolitik', 'Portfolioanalyse', 'SWOT-Analyse']),
-  S('lg5', 'LG 5 · Informationsverarbeitung', 'LG 5', 'L5', '#0c8599', LG5, LG5.length ? [] : ['Access-Formulare & Steuerelemente', 'VBA-Grundlagen', 'VBA-Verzweigungen']),
-  S('lg1', 'LG 1 · Projekte', 'LG 1', 'L1', '#5c677d', LG1, LG1.length ? [] : ['Projektmanagement']),
+  S('englisch', 'Englisch', 'Englisch', 'En', '#c92a2a', ENGLISCH, ENGLISCH.length ? [] : ['Tenses & if-clauses', 'Text analysis', 'Comment & mediation']),
+  S('lg4', 'Wirtschaftspolitik (LG 4)', 'Wirtschaftspolitik (LG 4)', 'L4', '#e67700', t('lg4'), t('lg4').length ? [] : ['Schaubilder auswerten', 'Wirtschaftskreislauf', 'Bruttoinlandsprodukt', 'Angebot, Nachfrage & Preisbildung']),
+  S('lg2', 'Marketing (LG 2)', 'Marketing (LG 2)', 'L2', '#2b8a3e', t('lg2'), t('lg2').length ? [] : ['Marktforschung', 'Marktgrößen', 'Marktsegmentierung', 'Produktpolitik', 'Portfolioanalyse', 'SWOT-Analyse']),
+  S('lg5', 'Informationsverarbeitung (LG 5)', 'Informationsverarbeitung (LG 5)', 'L5', '#0c8599', LG5, LG5.length ? [] : ['Access-Formulare & Steuerelemente', 'VBA-Grundlagen', 'VBA-Verzweigungen']),
+  S('lg1', 'Projekte (LG 1)', 'Projekte (LG 1)', 'L1', '#5c677d', LG1, LG1.length ? [] : ['Projektmanagement']),
   S('politik', 'Politik', 'Politik', 'Po', '#364fc7', POLITIK, POLITIK.length ? [] : ['Meinungsfreiheit und ihre Grenzen', 'Karikaturinterpretation', 'Demokratie & Wahlen']),
   S('religion', 'Religion', 'Religion', 'Re', '#a07a00', RELIGION, RELIGION.length ? [] : ['Werte & Normen', 'Gerechtigkeit', 'Zukunftsvorstellungen & Hoffnung']),
   S('biologie', 'Biologie', 'Bio', 'Bi', '#2f9e44', t('biologie'), t('biologie').length ? [] : ['Organisationsebenen', 'Pflanzliche und tierische Zelle', 'Zellorganellen', 'Zellkern & DNA']),

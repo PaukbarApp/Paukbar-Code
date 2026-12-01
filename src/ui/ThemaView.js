@@ -32,7 +32,7 @@ export function ThemaView({ topicId }) {
     ${!next && html`<p class="thema-done">Stark! Dieses Thema hast du durch. Wiederhole ab und zu die Karteikarten.</p>`}
     <div class="thema-extras">
       ${app.caps.sample && html`<button class="btn small ghost" onClick=${() => app.openKi({ topicId })}><${IconSpark} />KI zu diesem Thema fragen</button>`}
-      ${hasFormeln(subject.id) && html`<button class="btn small ghost" onClick=${() => app.openFormeln(subject.id)}>Formeln</button>`}
+      ${hasFormeln(topicId) && html`<button class="btn small line" onClick=${() => app.openFormeln(topicId)}>Formeln</button>`}
     </div>
   </div></div>`;
 }

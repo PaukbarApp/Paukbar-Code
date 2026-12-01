@@ -1,0 +1,56 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Figtree:wght@600;700;800&display=block" rel="stylesheet">
+<style>
+:root{--p:#5527d8;--y:#e4ff3a;--ink:#1b1533;--paper:#fffdf6}
+*{box-sizing:border-box;margin:0}
+body{background:#888;display:grid;gap:40px;padding:40px;font-family:Figtree,system-ui,sans-serif}
+.banner{width:1200px;height:630px;position:relative;overflow:hidden}
+.blitzi{display:block}
+.chips{display:flex;gap:12px;flex-wrap:wrap}
+.chip{font:700 24px/1 Figtree;padding:12px 18px;border-radius:999px}
+/* A: bold type */
+.a{background:var(--p);color:#fff}
+.a .glow{position:absolute;right:-120px;top:-80px;width:720px;height:720px;border-radius:50%;background:radial-gradient(circle,rgba(228,255,58,.35),rgba(228,255,58,0) 65%)}
+.a .txt{position:absolute;left:84px;top:96px;width:640px}
+.a h1{font:800 132px/0.95 Unbounded;color:var(--y);letter-spacing:-.04em}
+.a p{font:700 38px/1.2 Figtree;margin:22px 0 34px}
+.a .chip{background:rgba(255,255,255,.14);color:#fff}
+.a .blitzi{position:absolute;right:70px;top:70px;width:470px;height:470px;transform:rotate(6deg)}
+.a .url{position:absolute;left:84px;bottom:52px;font:700 26px/1 Figtree;color:rgba(255,255,255,.8)}
+/* B: notebook */
+.b{background-color:var(--paper);background-image:linear-gradient(#e3e8f5 2px,transparent 2px),linear-gradient(90deg,#e3e8f5 2px,transparent 2px);background-size:42px 42px;color:var(--ink)}
+.b .tape{position:absolute;width:190px;height:46px;background:rgba(228,255,58,.75);top:26px}
+.b .t1{left:70px;transform:rotate(-6deg)} .b .t2{right:70px;transform:rotate(5deg)}
+.b .txt{position:absolute;left:90px;top:120px;width:660px}
+.b h1{font:800 120px/1 Unbounded;color:var(--p);letter-spacing:-.04em}
+.b p{font:800 46px/1.2 Figtree;margin:26px 0 32px}
+.b mark{background:linear-gradient(transparent 45%,var(--y) 45%,var(--y) 92%,transparent 92%);color:inherit;padding:0 6px}
+.b .chip{background:#fff;border:3px solid var(--ink);color:var(--ink)}
+.b .blitzi{position:absolute;right:80px;top:110px;width:400px;height:400px;transform:rotate(-4deg)}
+.b .url{position:absolute;right:90px;bottom:44px;font:700 26px/1 Figtree;color:#5b5675}
+/* C: dark centered */
+.c{background:radial-gradient(circle at 50% 42%,#3b1f9a 0,#1b1533 62%);color:#fff;text-align:center}
+.c .ring{position:absolute;left:50%;top:44%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;border:3px dashed rgba(228,255,58,.35)}
+.c .blitzi{position:absolute;left:50%;top:40px;width:330px;height:330px;margin-left:-165px}
+.c h1{position:absolute;left:0;right:0;top:372px;font:800 96px/1 Unbounded;color:var(--y);letter-spacing:-.04em}
+.c p{position:absolute;left:0;right:0;top:486px;font:700 36px/1.2 Figtree}
+.c .url{position:absolute;left:0;right:0;bottom:34px;font:700 24px/1 Figtree;color:rgba(255,255,255,.7)}
+</style></head><body>
+<template id="blitzi"><svg class="blitzi" viewBox="0 0 100 100" aria-hidden="true">
+<ellipse cx="50" cy="94" rx="22" ry="4" fill="#1b1533" opacity=".15"/>
+<path d="M58 4L20 54h24l-8 40 44-56H55z" fill="#2a1270"/>
+<path d="M58 4L20 54h24l-8 40 44-56H55z" fill="#e4ff3a" transform="translate(-3 -2)"/>
+<path d="M58 4L20 54h24l-8 40" fill="none" stroke="#fffde0" stroke-width="2.5" stroke-linejoin="round" transform="translate(-3 -2)" opacity=".8"/>
+<circle cx="38" cy="55" r="3.6" fill="#ff9ab8" opacity=".75"/><circle cx="68" cy="53" r="3.6" fill="#ff9ab8" opacity=".75"/>
+<path d="M41 47q4-5 8 0M58 47q4-5 8 0" stroke="#1b1533" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+<path d="M44 56q9.5 10 19 0z" fill="#1b1533"/><path d="M48 59.5q5.5 3.4 11 0" stroke="#ff7aa2" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg></template>
+<div class="banner a" id="bold-type"><div class="glow"></div><div class="txt"><h1>Paukbar</h1><p>Lernen fürs Fachabi.<br>Kostenlos.</p>
+<div class="chips"><span class="chip">Lernzettel</span><span class="chip">Quiz</span><span class="chip">Karteikarten</span><span class="chip">Planer</span></div></div>
+<slot-b></slot-b><span class="url">paukbarapp.github.io</span></div>
+<div class="banner b" id="notebook"><span class="tape t1"></span><span class="tape t2"></span><div class="txt"><h1>Paukbar</h1><p>Lern-App fürs <mark>Fachabi</mark></p>
+<div class="chips"><span class="chip">Lernzettel</span><span class="chip">Quiz</span><span class="chip">Klausuren</span></div></div><slot-b></slot-b><span class="url">kostenlos · paukbarapp.github.io</span></div>
+<div class="banner c" id="spotlight"><div class="ring"></div><slot-b></slot-b><h1>Paukbar</h1><p>Lern-App fürs Fachabi – kostenlos</p><span class="url">paukbarapp.github.io</span></div>
+<script>document.querySelectorAll('slot-b').forEach(s=>s.replaceWith(document.getElementById('blitzi').content.cloneNode(true)))</script>
+</body></html>
