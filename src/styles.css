@@ -625,3 +625,55 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .class-entry:last-child { border-bottom: 0; }
 .ce-body { display: grid; gap: 2px; min-width: 0; }
 .ok-text { color: var(--ok); font-weight: 700; }
+
+/* ---------- Quiz-Duelle ---------- */
+.duel-sub { font: 700 15px/1.2 var(--display); margin: 18px 0 6px; }
+.online-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.online-row:last-child { border-bottom: 0; }
+.online-row .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.online-row .ce-body { display: grid; min-width: 0; }
+.duel-ico { font-size: 18px; }
+.duel-recent { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.duel-recent:last-child { border-bottom: 0; }
+.duel-recent.win b { color: var(--ok); }
+.duel-recent.loss b { color: var(--bad); }
+.rank-row small { color: var(--ink-2); font-weight: 600; }
+.duel-hint { margin: -6px 0 12px; }
+.duel-chips { margin-bottom: 14px; }
+.duel-lobby { text-align: center; }
+.duel-lobby h2 { font: 700 20px/1.2 var(--display); margin: 4px 0 6px; }
+.duel-lobby .kicker { --c: var(--primary); text-align: center; letter-spacing: .12em; }
+.duel .btn.block + .btn.block { margin-top: 8px; }
+.duel-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; background: var(--surface); border-radius: 18px; padding: 10px 14px; margin-bottom: 10px; }
+.duel-score div { display: grid; min-width: 0; }
+.duel-score .them { text-align: right; }
+.duel-score span { font-size: 13px; font-weight: 700; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-score b { font: 700 24px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.duel-score .me b { color: var(--primary); }
+.duel-score .vs { font-weight: 800; color: var(--ink-2); font-size: 13px; }
+.duel-timer { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-bottom: 14px; }
+.duel-timer i { display: block; height: 100%; background: var(--primary); border-radius: inherit; animation: duel-time linear forwards; }
+.duel-timer.stop i { animation-play-state: paused; opacity: .5; }
+@keyframes duel-time { from { width: 100%; } to { width: 0; } }
+fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
+.duel-wait { margin-top: 14px; text-align: center; font-weight: 700; color: var(--ink-2); }
+.duel-result { text-align: center; display: grid; justify-items: center; gap: 8px; padding-top: 16px; }
+.duel-result svg.mascot { width: 120px; height: 120px; }
+.duel-result h1 { font: 700 30px/1.1 var(--display); letter-spacing: -.02em; }
+.duel-result .xp-gain { background: var(--marker); color: var(--marker-ink); font-weight: 800; padding: 6px 14px; border-radius: 999px; }
+.duel-final { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 8px; width: 100%; margin: 6px 0; }
+.duel-final span { font-weight: 700; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-final span:first-child { text-align: right; }
+.duel-final span:last-child { text-align: left; }
+.duel-final b { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+.duel-final i { font-style: normal; font-weight: 800; color: var(--ink-2); }
+.duel-review { margin-top: 18px; }
+.duel-qrow { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.duel-qrow:last-child { border-bottom: 0; }
+.duel-qrow summary { display: flex; gap: 8px; align-items: baseline; font-weight: 700; cursor: pointer; min-height: 32px; }
+.duel-qrow summary .entry-meta { margin-left: auto; }
+.duel-qrow > :not(summary) { margin-top: 8px; font-size: 15px; }
+.bad-text { color: var(--bad); }
+.invite-bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px); z-index: 85; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; background: var(--primary); color: var(--primary-ink); border-radius: 18px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); max-width: 520px; margin: 0 auto; animation: up .2s; }
+.invite-bar > div { display: flex; gap: 6px; }
+.invite-bar .btn.ghost { background: rgba(255, 255, 255, .16); color: var(--primary-ink); }

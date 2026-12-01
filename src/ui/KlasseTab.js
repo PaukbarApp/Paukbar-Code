@@ -53,6 +53,25 @@ function KlasseLocal() {
   </div>`;
 }
 
+const RESULT = { win: 'Gewonnen gegen', loss: 'Verloren gegen', tie: 'Unentschieden gegen' };
+function DuelsCard({ duels }) {
+  const app = useApp();
+  const online = app.classLive?.online || [];
+  const open = duels?.open || [];
+  const recent = duels?.recent || [];
+  return html`<div class="card duel-card"><h2>Quiz-Duelle</h2>
+    <p class="entry-meta" style="margin-bottom:12px">Live gegen deine Klasse: gleiche Fragen, gleiche Zeit – wer ist schneller richtig?</p>
+    <button class="btn primary block" onClick=${() => app.openDuel({})}>Neues Duell</button>
+    <h3 class="duel-sub">Online jetzt</h3>
+    ${online.length ? online.map(p => html`<div class="online-row"><span class="dot" aria-hidden="true"></span><b>${p.name}</b><button class="btn small line" onClick=${() => app.openDuel({ opponent: p })}>Duell</button></div>`)
+      : html`<p class="entry-meta">Gerade ist niemand sonst online. Starte ein Duell und teile den Link.</p>`}
+    ${open.length > 0 && html`<h3 class="duel-sub">Offene Duelle</h3>
+      ${open.map(d => html`<div class="online-row"><span class="duel-ico" aria-hidden="true">⚔️</span><span class="ce-body"><b>${d.hostName}</b><span class="entry-meta">${[d.settings?.label, d.settings?.count && `${d.settings.count} Fragen`].filter(Boolean).join(' · ')}</span></span><button class="btn small marker" onClick=${() => app.openDuel({ join: d.id })}>Mitmachen</button></div>`)}`}
+    ${recent.length > 0 && html`<h3 class="duel-sub">Letzte Ergebnisse</h3>
+      ${recent.map(r => html`<div class=${`duel-recent ${r.result}`}><span>${RESULT[r.result] || 'Gegen'} ${r.opponent}</span><b>${r.mine} : ${r.theirs}</b></div>`)}`}
+  </div>`;
+}
+
 function KlasseServer() {
   const app = useApp();
   const { server, state } = app;
@@ -68,14 +87,16 @@ function KlasseServer() {
       const overview = await server.classOverview();
       let entries = overview ? await server.listClassEntries() : [];
       if (overview && await reconcile(app, entries)) entries = await server.listClassEntries();
-      setData({ status: 'ready', overview, entries });
+      const duels = overview ? await server.classDuels().catch(() => null) : null;
+      setData({ status: 'ready', overview, entries, duels });
     } catch (e) { setData({ status: e?.code === 'offline' ? 'offline' : 'error' }); }
   };
-  useEffect(() => { load(); }, []);
+  // Load on open and again whenever a duel (or another window) was closed.
+  useEffect(() => { if (!app.overlay) load(); }, [!!app.overlay]);
 
   const act = async fn => {
     setBusy(true); setErr('');
-    try { await fn(); await load(); }
+    try { await fn(); await load(); app.classLive?.refresh(); }
     catch (e) { setErr(JOIN_ERRORS[e?.code] || 'Das hat nicht geklappt. Versuch es gleich nochmal.'); }
     setBusy(false);
   };
@@ -136,8 +157,8 @@ function KlasseServer() {
       <button class="btn primary block" onClick=${() => invite(o.class)}>Einladung kopieren</button>
     </div>
     <div class="card"><h2>Rangliste dieser Woche</h2>
-      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><b>${m.name}${m.me ? ' (du)' : ''}</b><span>${m.weekXp} XP</span></div>`)}
-      <p class="entry-meta" style="margin-top:8px">XP von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
+      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><b>${m.name}${m.me ? ' (du)' : ''}</b><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
+      <p class="entry-meta" style="margin-top:8px">XP und Duell-Siege von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
     </div>
     <div class="card"><h2>Termine der Klasse</h2>
       ${(() => {
@@ -156,7 +177,7 @@ function KlasseServer() {
         </div>`);
       })()}
     </div>
-    <div class="card soon-card"><h2>Quiz-Duelle kommen bald</h2><p class="entry-meta">Live gegen deine Klasse: gleiche Fragen, gleiche Zeit, wer ist schneller richtig?</p></div>
+    <${DuelsCard} duels=${data.duels} />
     <div class="card"><h2>Materialbörse</h2><p class="entry-meta" style="margin-bottom:10px">Lernzettel von allen – teile deine eigenen.</p>
       <button class="btn line block" onClick=${() => app.goTab('market')}>Zur Materialbörse</button></div>
     ${err && html`<p class="login-err" role="alert">${err}</p>`}

@@ -376,11 +376,13 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       game = g;
     };
     const join = async id => play(await view.joinDuel(id));
-    const cls = view.channel(`class:${u.classId}`, { key, meta: { name }, onMessage: m => { if (m?.t === 'invite' && m.to === key) join(m.duelId); } });
+    let present = [];
+    const cls = view.channel(`class:${u.classId}`, { key, meta: { name }, onPresence: l => { present = l; }, onMessage: m => { if (m?.t === 'invite' && m.to === key) join(m.duelId); } });
     return {
       key, join,
       async host({ settings = {}, questions }) { const id = await view.createDuel({ settings, questions }); play(await view.duelState(id)); return id; },
       quit: () => game?.quit(),
+      inviteAll: (duelId, label = '') => { for (const p of present) if (p.key !== key) cls.send({ t: 'invite', to: p.key, duelId, from: name, label }); },
       vanish: () => { clearTimeout(pending); game?.dispose(); cls.leave(); },
     };
   };

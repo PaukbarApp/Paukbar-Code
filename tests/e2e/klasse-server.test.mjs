@@ -28,7 +28,7 @@ test('Klasse tab sits in the middle; found, joined and left on the server', asyn
   assert.match(code, /^FOW12-[A-HJKMNP-Z2-9]{5}$/);
   await page.getByRole('button', { name: 'Einladung kopieren' }).click();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(code));
-  await page.getByText('Quiz-Duelle kommen bald').waitFor();
+  await page.getByRole('heading', { name: 'Quiz-Duelle' }).waitFor();
   const rank = page.locator('.rank-row');
   await rank.filter({ hasText: 'Noel (du)' }).waitFor();
 

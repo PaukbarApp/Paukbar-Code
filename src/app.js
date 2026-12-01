@@ -23,6 +23,8 @@ import { getTopic } from './content/catalog.js';
 import { ThemaView } from './ui/ThemaView.js';
 import { RandomExamSheet, NotfallView } from './ui/Insights.js';
 import { KlasseTab } from './ui/KlasseTab.js';
+import { DuelView } from './ui/Duel.js';
+import { useClassLive } from './ui/classLive.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
@@ -111,6 +113,7 @@ export function App({ store, initialState, caps, server = null, account: initial
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
+    a.openDuel = (opts = {}) => { const key = `duel-${opts.join || ''}-${Date.now()}`; a.openOverlay({ render: () => html`<${DuelView} join=${opts.join || null} opponent=${opts.opponent || null} key=${key} />` }); };
     a.openPrivacy = () => a.openOverlay({ render: () => html`<${Privacy} onClose=${a.closeOverlay} key="privacy" />` });
     return a;
   }, [store]);
@@ -124,6 +127,21 @@ export function App({ store, initialState, caps, server = null, account: initial
     const retry = () => store.flush();
     addEventListener('online', retry);
     return () => { off?.(); removeEventListener('online', retry); };
+  }, []);
+
+  // Website: who of my class is online, duel invites, and duel links (#duel=<id>).
+  const classLive = useClassLive(server, account, state.profile.name);
+  useEffect(() => {
+    if (!server) return undefined;
+    const openLink = () => {
+      const m = location.hash.match(/^#duel=([A-Za-z0-9-]{1,64})$/);
+      if (!m) return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      api.openDuel({ join: m[1] });
+    };
+    openLink();
+    addEventListener('hashchange', openLink);
+    return () => removeEventListener('hashchange', openLink);
   }, []);
 
   // Website: look for a newer version on start and whenever the app comes back to the front.
@@ -152,7 +170,7 @@ export function App({ store, initialState, caps, server = null, account: initial
     return () => clearTimeout(t);
   }, [timer]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer, server, account, setAccount, syncStatus };
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer, server, account, setAccount, syncStatus, classLive };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
@@ -175,6 +193,11 @@ export function App({ store, initialState, caps, server = null, account: initial
     ${sheet?.()}
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
+    ${server && classLive.invite && html`<div class="invite-bar" role="alert">
+      <span>⚔️ <b>${classLive.invite.from}</b> fordert dich heraus${classLive.invite.label ? ` (${classLive.invite.label})` : ''}</span>
+      <div><button class="btn small marker" onClick=${() => { const id = classLive.invite.duelId; classLive.dismiss(); api.openDuel({ join: id }); }}>Annehmen</button>
+      <button class="btn small ghost" onClick=${classLive.dismiss}>Später</button></div>
+    </div>`}
     ${server && syncStatus === 'offline' && html`<div class="sync-bar" role="status">Offline – wird später gespeichert</div>`}
     ${server && syncStatus === 'conflict' && html`<div class="overlay" role="dialog" aria-label="Welchen Stand behalten?"><div class="overlay-inner">
       <h1 style="margin-top:8px">Welchen Stand behalten?</h1>

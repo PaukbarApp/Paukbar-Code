@@ -23,6 +23,8 @@ async function boot() {
   const fake = test && params.has('fakeServer') ? { offline: params.has('fakeOffline'), signedIn: params.get('fakeUser'), seedXp: Number(params.get('fakeRemoteXp')) || 0 } : null;
   const server = getServer({ url: SERVER_URL, key: SERVER_KEY }, { framed: window.top !== window, test, fake });
   if (test) window.__PAUKBAR_TEST__.server = server;
+  // Short duel timing for tests (20 s per question is too slow for them).
+  if (test && params.has('duelFast')) window.__PAUKBAR_TEST__.duelTiming = { answerMs: 4000, revealMs: 500, graceMs: 400, goneMs: 2500, watchMs: 1500 };
   if (server) {
     const local = safeLocalStorage();
     render(html`<${Gate} server=${server} local=${local} onReady=${({ store, state, account }) => {

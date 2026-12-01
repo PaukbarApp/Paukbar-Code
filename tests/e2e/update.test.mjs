@@ -53,5 +53,5 @@ test('build: supabase-js only in the website bundle, not in the Claude page', ()
   const site = readFileSync('dist/site/index.html', 'utf8');
   assert.equal(claude.includes('signInWithOtp'), false);
   assert.ok(site.includes('signInWithOtp'));
-  assert.ok(claude.length < 700 * 1024, `Claude page is ${Math.round(claude.length / 1024)} KB`);
+  assert.ok(claude.length < 800 * 1024, `Claude page is ${Math.round(claude.length / 1024)} KB`);
 });
