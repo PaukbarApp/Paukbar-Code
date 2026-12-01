@@ -11,6 +11,14 @@ const TIMEOUT = 8000;
 const timeout = (p, ms = TIMEOUT) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'offline' }), ms))]);
 const get = (local, k) => { try { return local?.getItem(k) ?? null; } catch { return null; } };
 const readLocal = local => { try { return JSON.parse(get(local, STATE_KEYS[0])); } catch { return null; } };
+// Sign-out / account deletion: nothing of this person stays on the phone.
+export function forgetPhone(local) {
+  try {
+    const keys = [];
+    for (let i = 0; i < local.length; i++) { const k = local.key(i); if (k?.startsWith('paukbar:')) keys.push(k); }
+    keys.forEach(k => local.removeItem(k));
+  } catch { /* storage blocked */ }
+}
 const summary = s => `${s?.xp || 0} XP · ${Object.keys(s?.progress || {}).length} Themen`;
 const MESSAGES = {
   bad_email: 'Bitte gib eine gültige E-Mail-Adresse ein.',

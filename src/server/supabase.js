@@ -1,0 +1,137 @@
+// The Paukbar server on Supabase (website only). Same interface as fake.js; the rules live in
+// supabase/schema.sql + storage.sql. Errors become Error objects with a short .code.
+import { createClient } from '@supabase/supabase-js';
+import { getTopic } from '../content/catalog.js';
+
+const BUCKET = 'zettel';
+
+function toError(e) {
+  const err = code => Object.assign(new Error(code), { code, cause: e });
+  const msg = String(e?.message || '').toLowerCase();
+  if (/banned/.test(msg)) return err('banned');
+  if (/not_signed_in/.test(msg)) return err('not_signed_in');
+  if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
+  if (e?.code === 'otp_expired' || /expired|invalid.*(token|otp|code)/.test(msg)) return err('bad_code');
+  if (e?.status === 429 || e?.code === 'over_email_send_rate_limit' || /rate limit|too many/.test(msg)) return err('rate_limited');
+  if (e?.code === 'email_address_invalid' || /email.*invalid|invalid.*email|unable to validate email/.test(msg)) return err('bad_email');
+  if (e?.code === '23505') return err('duplicate');
+  if (e instanceof TypeError || e?.name === 'AuthRetryableFetchError' || /fetch|network|load failed/.test(msg)) return err('offline');
+  return err('server');
+}
+// Runs a supabase call: thrown network errors and returned { error } both become our errors.
+async function run(fn) {
+  let res;
+  try { res = await fn(); } catch (e) { throw toError(e); }
+  if (res?.error) throw toError(res.error);
+  return res?.data;
+}
+
+export function createSupabaseServer({ url, key, client } = {}) {
+  const sb = client || createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'paukbar:auth' } });
+  const files = sb.storage.from(BUCKET);
+  const publicUrl = path => files.getPublicUrl(path).data.publicUrl;
+  const user = async () => (await sb.auth.getSession()).data?.session?.user || null;
+  const uid = async () => {
+    const u = await user();
+    if (!u) throw Object.assign(new Error('not_signed_in'), { code: 'not_signed_in' });
+    return u.id;
+  };
+  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, imageUrl: publicUrl(z.image_path), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
+
+  const server = {
+    async sendCode(email) { await run(() => sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })); },
+    async verifyCode(email, code) {
+      const data = await run(() => sb.auth.verifyOtp({ email, token: code, type: 'email' }));
+      return { userId: data.user.id, email: data.user.email };
+    },
+    async currentUser() { const u = await user(); return u ? { userId: u.id, email: u.email } : null; },
+    async signOut() { try { await sb.auth.signOut({ scope: 'local' }); } catch { /* local session is cleared anyway */ } },
+    async deleteAccount() {
+      const me = await uid();
+      const listed = await run(() => files.list(me, { limit: 1000 }));
+      if (listed?.length) await run(() => files.remove(listed.map(f => `${me}/${f.name}`)));
+      await run(() => sb.rpc('delete_my_account'));
+      await server.signOut();
+    },
+    async getProfile() {
+      const me = await uid();
+      const p = await run(() => sb.from('profiles').select('newsletter, is_admin, banned, approved_count').eq('id', me).maybeSingle());
+      return { newsletter: !!p?.newsletter, isAdmin: !!p?.is_admin, banned: !!p?.banned, approvedCount: p?.approved_count || 0 };
+    },
+    async setNewsletter(on) { const me = await uid(); await run(() => sb.from('profiles').update({ newsletter: !!on }).eq('id', me)); },
+    async getState() {
+      const me = await uid();
+      const row = await run(() => sb.from('user_state').select('state, updated_at').eq('user_id', me).maybeSingle());
+      return row ? { state: row.state, updatedAt: row.updated_at } : null;
+    },
+    async putState(state) {
+      const me = await uid();
+      const row = await run(() => sb.from('user_state').upsert({ user_id: me, state }, { onConflict: 'user_id' }).select('updated_at').single());
+      return { updatedAt: row?.updated_at };
+    },
+    async getThumb(id) {
+      const me = await uid();
+      const row = await run(() => sb.from('user_thumbs').select('data_url').eq('user_id', me).eq('id', id).maybeSingle());
+      return row?.data_url ?? null;
+    },
+    async putThumb(id, dataUrl) { const me = await uid(); await run(() => sb.from('user_thumbs').upsert({ user_id: me, id, data_url: dataUrl })); },
+
+    async listZettel({ subjectId } = {}) {
+      const me = (await user())?.id || null;
+      const rows = await run(() => {
+        let q = sb.from('zettel').select('id, title, subject_id, image_path, status, owner, created_at').order('created_at', { ascending: false }).limit(200);
+        if (subjectId) q = q.eq('subject_id', subjectId);
+        return q;
+      });
+      return (rows || []).filter(z => z.status === 'visible' || z.owner === me).map(note(me));
+    },
+    async uploadZettel({ title, subjectId, blob }) {
+      const me = await uid();
+      if ((await server.getProfile()).banned) throw Object.assign(new Error('banned'), { code: 'banned' });
+      const path = `${me}/${crypto.randomUUID()}.jpg`;
+      await run(() => files.upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      try {
+        const row = await run(() => sb.from('zettel').insert({ title, subject_id: subjectId, image_path: path }).select('id, status').single());
+        return { id: row.id, status: row.status };
+      } catch (e) {
+        try { await files.remove([path]); } catch { /* best effort */ }
+        throw e;
+      }
+    },
+    async reportZettel(id) {
+      await uid();
+      try { await run(() => sb.from('zettel_reports').insert({ zettel_id: id })); }
+      catch (e) { if (e.code !== 'duplicate') throw e; }
+    },
+    async deleteZettel(id) {
+      const me = await uid();
+      const row = await run(() => sb.from('zettel').select('image_path').eq('id', id).eq('owner', me).maybeSingle());
+      if (!row) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
+      await run(() => sb.from('zettel').delete().eq('id', id));
+      try { await files.remove([row.image_path]); } catch { /* row is gone, file is orphaned at worst */ }
+    },
+
+    async adminStats() {
+      const s = await run(() => sb.rpc('admin_stats'));
+      const bySubject = {};
+      for (const t of s.top_topics || []) {
+        const subjectId = getTopic(t.topic_id)?.subject.id;
+        if (subjectId) bySubject[subjectId] = (bySubject[subjectId] || 0) + t.n;
+      }
+      const topSubjects = Object.entries(bySubject).map(([subjectId, n]) => ({ subjectId, n })).sort((a, b) => b.n - a.n).slice(0, 5);
+      return { users: s.users, active7: s.active7, xpTotal: Number(s.xp_total) || 0, quizTotal: s.quiz_total, topSubjects };
+    },
+    async adminPending() {
+      const rows = await run(() => sb.rpc('admin_pending'));
+      return (rows || []).map(z => ({ ...note(null)(z), ownerId: z.owner, reports: z.reports }));
+    },
+    async adminSetStatus(id, status) { await run(() => sb.rpc('admin_set_status', { zettel_id: id, new_status: status })); },
+    async adminDelete(id) {
+      const path = await run(() => sb.rpc('admin_delete', { zettel_id: id }));
+      if (path) { try { await files.remove([path]); } catch { /* best effort */ } }
+    },
+    async adminBan(userId, banned) { await run(() => sb.rpc('admin_ban', { target: userId, is_banned: !!banned })); },
+    async adminNewsletterList() { return ((await run(() => sb.rpc('admin_newsletter'))) || []).map(r => r.email); },
+  };
+  return server;
+}

@@ -4,30 +4,32 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-const result = await build({
-  entryPoints: ['src/main.js'],
-  bundle: true,
-  format: 'iife',
-  minify: true,
-  target: 'es2020',
-  write: false,
-  legalComments: 'none',
-});
-const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+// The Claude page never talks to the Paukbar server, so supabase-js is swapped for a stub there.
+const stubSupabase = {
+  name: 'stub-supabase',
+  setup(b) {
+    b.onResolve({ filter: /^\.\/supabase\.js$/ }, a => (a.importer.includes('/src/server/') ? { path: 'supabase-stub', namespace: 'stub' } : undefined));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const createSupabaseServer = () => null;', loader: 'js' }));
+  },
+};
 const css = readFileSync('src/styles.css', 'utf8');
-const page = readFileSync('src/index.html', 'utf8')
-  .replace('/*CSS*/', () => css)
-  .replace('//JS', () => js);
+async function bundle(plugins) {
+  const result = await build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, target: 'es2020', write: false, legalComments: 'none', plugins });
+  const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  return readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => css).replace('//JS', () => js);
+}
+const page = await bundle([stubSupabase]);
+const sitePage = await bundle([]);
 
 mkdirSync('dist/site', { recursive: true });
 writeFileSync('dist/index.html', page);
-const head = (extra = '') => '<!doctype html><html lang="de"><head><meta charset="utf-8">' +
+const head = (extra = '', body = page) => '<!doctype html><html lang="de"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' + extra +
   '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>' +
-  '</head><body>' + page + '</body></html>';
+  '</head><body>' + body + '</body></html>';
 writeFileSync('dist/preview.html', head());
 // Standalone website (GitHub Pages): installable on the home screen.
-const buildId = createHash('sha1').update(page).digest('hex').slice(0, 10);
+const buildId = createHash('sha1').update(sitePage).digest('hex').slice(0, 10);
 const siteHead = `<meta name="paukbar-build" content="${buildId}">` + '<meta name="description" content="Paukbar – Lern-App fürs Fachabi: Lernzettel, Quizze, Karteikarten, Planer.">' +
   '<meta name="theme-color" content="#5527d8">' +
   '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">' +
@@ -42,7 +44,7 @@ const siteHead = `<meta name="paukbar-build" content="${buildId}">` + '<meta nam
   '<meta property="og:image" content="https://paukbarapp.github.io/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
   '<meta property="og:image:alt" content="Paukbar – Lern-App fürs Fachabi, mit Maskottchen Blitzi">' +
   '<meta name="twitter:card" content="summary_large_image">';
-writeFileSync('dist/site/index.html', head(siteHead));
+writeFileSync('dist/site/index.html', head(siteHead, sitePage));
 writeFileSync('dist/site/manifest.webmanifest', JSON.stringify({
   name: 'Paukbar', short_name: 'Paukbar', lang: 'de', start_url: './', scope: './', display: 'standalone',
   background_color: '#ffffff', theme_color: '#5527d8',

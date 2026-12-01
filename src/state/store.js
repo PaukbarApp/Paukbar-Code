@@ -65,7 +65,10 @@ export function createStore({ db, userId, local, server, debounceMs = 500, cloud
       }
       return fromLocal ? migrate(fromLocal) : defaultState();
     },
+    // Sign-out / account deleted: drop pending saves and never write again (page reloads next).
+    forget() { clearTimeout(timer); pending = null; unsent = null; store.forgotten = true; },
     save(state) {
+      if (store.forgotten) return;
       pending = state;
       clearTimeout(timer);
       timer = setTimeout(() => store.flush(), debounceMs);
@@ -74,7 +77,7 @@ export function createStore({ db, userId, local, server, debounceMs = 500, cloud
       clearTimeout(timer);
       const state = pending || (store.mode === 'cloud' ? unsent : null);
       pending = null;
-      if (!state) return chain;
+      if (!state || store.forgotten) return chain;
       chain = chain.then(async () => {
         writeLocal(state);
         if (store.mode === 'cloud') {

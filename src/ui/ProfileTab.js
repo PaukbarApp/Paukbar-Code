@@ -14,6 +14,7 @@ import { PREMIUM_ENABLED } from '../config.js';
 import { SupportCard } from './Feedback.js';
 import { BadgesCard, WeekCard, GradesSheet } from './ProfileExtras.js';
 import { LearnCalendar } from './Insights.js';
+import { forgetPhone } from './Login.js';
 
 function EditProfile() {
   const app = useApp();
@@ -30,6 +31,36 @@ function EditProfile() {
     <${SubjectPicker} selected=${p.subjects} onToggle=${toggle} />
     <div class="sheet-actions"><button class="btn primary block" disabled=${!p.name.trim() || !p.degree || !p.track || !p.subjects.length} onClick=${save}>Speichern</button></div>
   <//>`;
+}
+
+const SYNC_TEXT = { ok: 'Gespeichert ✓', saving: 'Speichert …', offline: 'Offline – wird später gespeichert' };
+
+// Website with accounts: who is signed in, newsletter consent, sign out, delete everything.
+function AccountCard() {
+  const app = useApp();
+  const { server, account, store } = app;
+  const local = (() => { try { return window.localStorage; } catch { return null; } })();
+  const leave = () => { store.forget(); forgetPhone(local); location.reload(); };
+  const signOut = async () => { await store.flush(); await server.signOut(); leave(); };
+  const remove = async () => {
+    // No closeSheet() here: it steps back in the browser history, which races the reload.
+    try { await server.deleteAccount(); leave(); }
+    catch { app.closeSheet(); app.toast('Löschen hat nicht geklappt. Bist du online?'); }
+  };
+  const toggleNews = async on => {
+    try { await server.setNewsletter(on); app.setAccount({ ...account, newsletter: on }); app.toast(on ? 'News per Mail an' : 'News per Mail aus'); }
+    catch { app.toast('Nicht gespeichert. Bist du online?'); }
+  };
+  return html`<div class="card account-card"><h2>Konto</h2>
+    <p>Angemeldet als <b>${account.email}</b></p>
+    <p class="entry-meta" style="margin:2px 0 12px">${SYNC_TEXT[app.syncStatus] || SYNC_TEXT.ok} · dein Stand ist auf allen Geräten gleich</p>
+    <label class="share-check"><input type="checkbox" checked=${!!account.newsletter} onChange=${e => toggleNews(e.target.checked)} /><span>News per Mail (neue Funktionen, Unterstützung)</span></label>
+    <div class="sheet-actions" style="margin-top:0">
+      <button class="btn line block" onClick=${signOut}>Abmelden</button>
+      <button class="btn ghost block" onClick=${() => app.openSheet(() => html`<${Confirm} title="Konto löschen?" text="Dein Konto, dein Lernstand und deine geteilten Zettel werden endgültig gelöscht. Das kann man nicht rückgängig machen." yes="Ja, endgültig löschen" onYes=${remove} onClose=${app.closeSheet} />`)}>Konto löschen</button>
+    </div>
+    <button class="linkish" style="margin-top:10px" onClick=${app.openPrivacy}>Datenschutz</button>
+  </div>`;
 }
 
 function InstallTip() {
@@ -81,6 +112,7 @@ export function ProfileTab() {
       <div class="stat-box"><b>${Object.values(state.progress).filter(x => x.passed).length}</b><span>Stationen</span></div>
     </div>
     <div class="card"><h2>Countdown</h2><${Countdown} /></div>
+    ${app.server && app.account && html`<${AccountCard} />`}
     <${InstallTip} />
     <${WeekCard} />
     <${LearnCalendar} />
@@ -88,7 +120,7 @@ export function ProfileTab() {
     ${subjects.length > 0 && html`<div class="card"><h2>Fortschritt</h2>
       ${subjects.map(s => { const d = s.topics.filter(t => state.progress[t.id]?.passed).length; return html`<div class="prog-row" style=${`--c:${s.color}`}><span>${s.short}</span><div class="bar"><i style=${`width:${(d / s.topics.length) * 100}%`}></i></div><span>${d}/${s.topics.length}</span></div>`; })}
     </div>`}
-    ${store.mode !== 'db' && html`<div class="card"><h2>Speichern</h2>
+    ${store.mode !== 'db' && store.mode !== 'cloud' && html`<div class="card"><h2>Speichern</h2>
       <p style="margin-bottom:12px">Dein Fortschritt wird nur auf diesem Gerät gespeichert. Sichere ihn ab und zu (z. B. in „Dateien“), damit nichts verloren geht – vor allem, bevor du die App löschst.</p>
       <div class="sheet-actions" style="margin-top:0">
         <button class="btn line block" onClick=${backup}>Fortschritt sichern</button>

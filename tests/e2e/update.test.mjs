@@ -1,17 +1,19 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium, startServer, newPhone, finishOnboarding } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); server?.close(); });
-const siteUrl = () => server.url.replace('preview.html?test=1', 'site/index.html');
+const siteUrl = () => server.url.replace('preview.html?test=1', 'site/index.html?test=1&fakeServer=1');
+const SITE = /\/site\/index\.html/;
 
 test('website: no banner while the online version is the same', async () => {
   const page = await newPhone(browser);
-  const checked = page.waitForResponse(r => r.url().endsWith('/site/index.html') && r.request().resourceType() === 'fetch');
+  const checked = page.waitForResponse(r => SITE.test(r.url()) && r.request().resourceType() === 'fetch');
   await page.goto(siteUrl());
+  await loginFake(page);
   await finishOnboarding(page);
   await checked;
   await page.waitForTimeout(300);
@@ -23,10 +25,11 @@ test('website: banner offers the new version when a newer build is online', asyn
   const page = await newPhone(browser);
   const html = readFileSync('dist/site/index.html', 'utf8');
   assert.match(html, /<meta name="paukbar-build" content="[0-9a-f]{10}">/);
-  await page.route('**/site/index.html', r => r.request().resourceType() === 'fetch'
+  await page.route(SITE, r => r.request().resourceType() === 'fetch'
     ? r.fulfill({ contentType: 'text/html', body: html.replace(/(paukbar-build" content=")[^"]+/, '$1neuer000') })
     : r.continue());
   await page.goto(siteUrl());
+  await loginFake(page);
   await finishOnboarding(page);
   await page.locator('.update-bar', { hasText: 'Neue Version' }).waitFor();
   await page.getByRole('button', { name: 'Aktualisieren' }).waitFor();
@@ -43,4 +46,12 @@ test('website: WhatsApp/link preview tags point at the preview image', async () 
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
   assert.ok(png.length < 300 * 1024, 'WhatsApp needs a small image');
+});
+
+test('build: supabase-js only in the website bundle, not in the Claude page', () => {
+  const claude = readFileSync('dist/index.html', 'utf8');
+  const site = readFileSync('dist/site/index.html', 'utf8');
+  assert.equal(claude.includes('signInWithOtp'), false);
+  assert.ok(site.includes('signInWithOtp'));
+  assert.ok(claude.length < 700 * 1024, `Claude page is ${Math.round(claude.length / 1024)} KB`);
 });

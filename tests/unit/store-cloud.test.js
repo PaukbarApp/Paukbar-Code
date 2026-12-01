@@ -101,3 +101,18 @@ test('own note pictures go to the account, with a phone copy', async () => {
   const other = createStore({ server, local: memLocal(), debounceMs: 1 });
   assert.equal(await other.loadThumb('u-1'), 'data:image/jpeg;base64,AAA');
 });
+
+test('forget(): after sign-out nothing is written any more, not even pending saves', async () => {
+  const server = await signedIn();
+  const local = memLocal();
+  const store = createStore({ server, local, debounceMs: 50 });
+  await store.load();
+  await store.flush();
+  store.save(withXp(5));
+  store.forget();
+  local.removeItem('paukbar:v1');
+  await store.flush();
+  store.save(withXp(6)); await store.flush();
+  assert.equal(local.getItem('paukbar:v1'), null);
+  assert.notEqual((await server.getState())?.state?.xp, 6);
+});

@@ -46,3 +46,11 @@ export async function openTopic(page, chip, index = 0) {
   await page.locator('.topic-card').nth(index).click();
   await page.getByRole('dialog', { name: /^Thema:/ }).waitFor();
 }
+// Website with accounts (fake server, code 123456): sign in from the login screen.
+export async function loginFake(page, email = 'alex@example.de') {
+  const dlg = page.getByRole('dialog', { name: 'Anmelden' });
+  await dlg.getByLabel('E-Mail').fill(email);
+  await dlg.getByRole('button', { name: 'Code senden' }).click();
+  await dlg.getByLabel('6-stelliger Code').fill('123456');
+  await dlg.getByRole('button', { name: 'Anmelden', exact: true }).click();
+}
