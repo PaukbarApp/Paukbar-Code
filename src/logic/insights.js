@@ -14,10 +14,12 @@ export function heatmapWeeks(state, today, weeks = 17) {
 export const gradeSeries = (list = []) => [...list].sort((a, b) => (a.date && b.date ? a.date.localeCompare(b.date) : a.date ? -1 : b.date ? 1 : 0));
 
 const LEVEL_TYPES = { leicht: ['tf', 'mc'], mittel: ['tf', 'mc', 'order'], schwer: ['mc', 'order'] };
-export function pickRandomQuestions(state, { count = 10, level = 'mittel', subjectIds = [] }, rnd = Math.random) {
+// From whole subjects (round robin) or, with topicIds, from those topics only.
+export function pickRandomQuestions(state, { count = 10, level = 'mittel', subjectIds = [], topicIds = null }, rnd = Math.random) {
   const types = LEVEL_TYPES[level] || LEVEL_TYPES.mittel;
-  const bySubject = subjectIds.map(id => getSubject(id)).filter(s => s?.topics.length).map(s => {
-    const qs = s.topics.flatMap(t => t.quiz.map((q, qi) => ({ topicId: t.id, qi, type: q.type, weak: !state.progress[t.id]?.passed || !!state.mistakes?.[`${t.id}#${qi}`] })))
+  const groups = topicIds ? [topicIds.map(id => getTopic(id)?.topic).filter(Boolean)] : subjectIds.map(id => getSubject(id)?.topics).filter(t => t?.length);
+  const bySubject = groups.map(topics => {
+    const qs = topics.flatMap(t => t.quiz.map((q, qi) => ({ topicId: t.id, qi, type: q.type, weak: !state.progress[t.id]?.passed || !!state.mistakes?.[`${t.id}#${qi}`] })))
       .filter(q => types.includes(q.type));
     for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
     if (level === 'schwer') qs.sort((a, b) => Number(b.weak) - Number(a.weak));
