@@ -4,6 +4,7 @@
 import { getTopic } from '../content/catalog.js';
 import { defaultState } from '../state/schema.js';
 import { todayKey, weekOf } from '../logic/dates.js';
+import { duelPoints } from '../logic/duel.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -23,6 +24,8 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const zettel = new Map(); // id -> note
   const classes = new Map(); // id -> { id, code, name }
   let classEntries = []; // { classId, author, ref, ... }
+  const duels = new Map(); // id -> duel (like supabase/klasse.sql)
+  const topics = new Map(); // realtime channel name -> Set of subscribers
   let current = null; // email
   let n = 0;
   let lastT = 0;
@@ -40,6 +43,34 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const myClass = () => { const u = me(); return u?.classId ? classes.get(u.classId) : null; };
   const weekXp = u => { const today = todayKey(); return weekOf(today).filter(d => d <= today).reduce((a, d) => a + (u.state?.log?.[d]?.xp || 0), 0); };
+  const monday = () => { const [y, m, d] = weekOf(todayKey())[0].split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const weekWins = u => [...duels.values()].filter(d => d.classId === u.classId && d.status === 'done' && d.winner === u.userId && d.endedAt >= monday()).length;
+  const nameOf = id => (byId(id)?.state?.profile?.name || '').trim() || 'Ohne Namen';
+  const DUEL_MAX_AGE = 15 * 60000;
+  const expireDuels = () => { for (const d of duels.values()) if ((d.status === 'lobby' || d.status === 'running') && Date.now() - (d.startedAt || d.createdAt) > DUEL_MAX_AGE) Object.assign(d, { status: 'cancelled', endedAt: Date.now(), endedReason: 'expired' }); };
+  const myDuel = (u, id) => { expireDuels(); const d = duels.get(id); if (!d || (u.userId !== d.host && u.userId !== d.guest)) fail('forbidden'); return d; };
+  const points = (d, uid) => [...d.answers.values()].filter(a => a.userId === uid).reduce((x, a) => x + a.points, 0);
+  const duelOut = (d, u) => {
+    const other = u.userId === d.host ? d.guest : d.host;
+    const answers = [...d.answers.values()].sort((a, b) => a.idx - b.idx || a.at - b.at);
+    return {
+      id: d.id, status: d.status, settings: structuredClone(d.settings), questions: structuredClone(d.questions), curIdx: d.curIdx,
+      role: u.userId === d.host ? 'host' : 'guest', hostName: nameOf(d.host), guestName: d.guest ? nameOf(d.guest) : null,
+      answers: answers.map(a => ({ idx: a.idx, who: a.userId === u.userId ? 'me' : 'them', correct: a.correct, points: a.points })),
+      totals: { me: points(d, u.userId), them: other ? points(d, other) : 0 },
+      result: d.status !== 'done' ? null : d.winner == null ? 'tie' : d.winner === u.userId ? 'win' : 'loss',
+      endedReason: d.endedReason || null,
+    };
+  };
+  const end = (d, patch) => Object.assign(d, { endedAt: Date.now() }, patch);
+  // Like can_use_topic(): class:<my class>, duel:<id> for host and guest.
+  const canUse = (u, name) => {
+    const [kind, id] = String(name).split(':');
+    if (!u || !id) return false;
+    if (kind === 'class') return u.classId === id;
+    if (kind === 'duel') { const d = duels.get(id); return !!d && (d.host === u.userId || d.guest === u.userId); }
+    return false;
+  };
   const classOut = c => ({ id: c.id, code: c.code, name: c.name });
   const entryOut = (e, viewer) => ({ id: e.id, ref: e.ref, kind: e.kind, subjectId: e.subjectId, subjectName: e.subjectName, subjectColor: e.subjectColor, title: e.title, date: e.date, time: e.time, topicIds: [...e.topicIds], mine: e.author === viewer.userId });
   const api = {
@@ -57,6 +88,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async deleteAccount() {
       const u = need();
       for (const [id, z] of zettel) if (z.owner === u.userId) zettel.delete(id);
+      for (const [id, d] of duels) { if (d.host === u.userId) duels.delete(id); else if (d.guest === u.userId) d.guest = null; }
       users.delete(u.email);
       current = null;
     },
@@ -131,6 +163,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const u = need();
       const cid = u.classId;
       if (!cid) return;
+      for (const d of duels.values()) if ((d.status === 'lobby' || d.status === 'running') && (d.host === u.userId || d.guest === u.userId)) end(d, { status: 'cancelled', endedReason: 'left' });
       u.classId = null;
       classEntries = classEntries.filter(e => !(e.classId === cid && e.author === u.userId));
       if (![...users.values()].some(x => x.classId === cid)) { classes.delete(cid); classEntries = classEntries.filter(e => e.classId !== cid); }
@@ -140,7 +173,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const c = myClass();
       if (!c) return null;
       const members = [...users.values()].filter(x => x.classId === c.id)
-        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), me: x.userId === u.userId }))
+        .map(x => ({ name: (x.state?.profile?.name || '').trim() || 'Ohne Namen', weekXp: weekXp(x), weekWins: weekWins(x), me: x.userId === u.userId }))
         .sort((a, b) => b.weekXp - a.weekXp || a.name.localeCompare(b.name));
       return { class: classOut(c), members };
     },
@@ -158,6 +191,91 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async unshareEntry(ref) {
       const u = need();
       classEntries = classEntries.filter(e => !(e.author === u.userId && e.ref === ref));
+    },
+
+    // Duels (like supabase/klasse.sql).
+    async createDuel({ settings = {}, questions } = {}) {
+      const u = need();
+      if (!u.classId) fail('no_class');
+      const ok = Array.isArray(questions) && questions.length >= 1 && questions.length <= 15 && questions.every(q => typeof q?.topicId === 'string' && q.topicId.length >= 1 && q.topicId.length <= 40 && Number.isInteger(q.qi) && q.qi >= 0 && q.qi < 100);
+      if (!ok) fail('bad_duel');
+      expireDuels();
+      for (const d of duels.values()) if (d.host === u.userId && d.status === 'lobby') end(d, { status: 'cancelled', endedReason: 'replaced' });
+      const id = `d${++n}`;
+      const clean = {
+        scope: settings.scope ?? null, id: settings.id ?? null, label: String(settings.label ?? '').slice(0, 60),
+        count: Number.isInteger(settings.count) ? settings.count : null, level: ['leicht', 'mittel', 'schwer'].includes(settings.level) ? settings.level : 'mittel', build: settings.build ?? null,
+      };
+      duels.set(id, { id, classId: u.classId, host: u.userId, guest: null, status: 'lobby', settings: clean, questions: questions.map(({ topicId, qi }) => ({ topicId, qi })), curIdx: -1, winner: null, endedReason: null, createdAt: Date.now(), startedAt: null, endedAt: null, answers: new Map() });
+      return id;
+    },
+    async joinDuel(id) {
+      const u = need();
+      expireDuels();
+      const d = duels.get(id) || fail('duel_over');
+      if (d.classId !== u.classId) fail('not_your_class');
+      if (d.host === u.userId || d.guest === u.userId) return duelOut(d, u);
+      if (d.status !== 'lobby') fail('duel_over');
+      if (d.guest) fail('duel_taken');
+      d.guest = u.userId;
+      return duelOut(d, u);
+    },
+    async duelState(id) { const u = need(); return duelOut(myDuel(u, id), u); },
+    async startDuel(id) {
+      const u = need();
+      const d = myDuel(u, id);
+      if (d.host !== u.userId) fail('forbidden');
+      if (d.status === 'running') return;
+      if (d.status !== 'lobby') fail('duel_over');
+      if (!d.guest) fail('no_guest');
+      Object.assign(d, { status: 'running', startedAt: Date.now(), curIdx: 0 });
+    },
+    async setQuestion(id, idx) {
+      const u = need();
+      const d = myDuel(u, id);
+      if (d.host !== u.userId) fail('forbidden');
+      if (d.status !== 'running') fail('duel_over');
+      if (idx <= d.curIdx) return;
+      if (idx !== d.curIdx + 1 || idx >= d.questions.length) fail('bad_idx');
+      d.curIdx = idx;
+    },
+    async submitAnswer(id, idx, correct, ms) {
+      const u = need();
+      const d = myDuel(u, id);
+      if (d.status !== 'running') fail('duel_over');
+      if (idx !== d.curIdx) fail('bad_idx');
+      const key = `${u.userId}#${idx}`;
+      const t = Math.min(Math.max(Number.isFinite(ms) ? Math.round(ms) : 20000, 0), 20000);
+      if (!d.answers.has(key)) d.answers.set(key, { userId: u.userId, idx, correct: !!correct, ms: t, points: duelPoints(!!correct, t), at: Date.now() + d.answers.size / 1000 });
+      return { count: [...d.answers.values()].filter(a => a.idx === idx).length };
+    },
+    async finishDuel(id, reason = 'normal') {
+      const u = need();
+      const d = myDuel(u, id);
+      if (d.status === 'running') {
+        const hp = points(d, d.host), gp = points(d, d.guest);
+        end(d, { status: 'done', endedReason: reason === 'gone' ? 'gone' : 'normal', winner: hp > gp ? d.host : gp > hp ? d.guest : null });
+      } else if (d.status === 'lobby') end(d, { status: 'cancelled', endedReason: 'cancelled' });
+      return duelOut(d, u);
+    },
+    async cancelDuel(id) {
+      const u = need();
+      const d = myDuel(u, id);
+      if (d.status === 'lobby') { if (d.host === u.userId) end(d, { status: 'cancelled', endedReason: 'cancelled' }); else d.guest = null; }
+      else if (d.status === 'running') end(d, { status: 'done', endedReason: 'forfeit', winner: d.host === u.userId ? d.guest : d.host });
+    },
+    async classDuels() {
+      const u = need();
+      if (!u.classId) return null;
+      expireDuels();
+      const mine = [...duels.values()].filter(d => d.classId === u.classId);
+      return {
+        open: mine.filter(d => d.status === 'lobby' && !d.guest && d.host !== u.userId).sort((a, b) => b.createdAt - a.createdAt).map(d => ({ id: d.id, hostName: nameOf(d.host), settings: structuredClone(d.settings) })),
+        recent: mine.filter(d => d.status === 'done' && (d.host === u.userId || d.guest === u.userId)).sort((a, b) => b.endedAt - a.endedAt).slice(0, 5).map(d => {
+          const other = d.host === u.userId ? d.guest : d.host;
+          return { id: d.id, opponent: nameOf(other), mine: points(d, u.userId), theirs: other ? points(d, other) : 0, result: d.winner == null ? 'tie' : d.winner === u.userId ? 'win' : 'loss', endedAt: new Date(d.endedAt).toISOString() };
+        }),
+      };
     },
 
     async adminStats() {
@@ -200,6 +318,39 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   // currentUser reads the saved session like supabase-js does, so it also works offline.
   for (const [name, fn] of Object.entries(api)) server[name] = async (...args) => { if (latencyMs) await wait(latencyMs); if (server._offline && name !== 'currentUser') fail('offline'); return fn(...args); };
   server._offline = offline;
+  // Realtime stand-in: broadcast to the other subscribers (not back to me), presence = everyone with meta.
+  const channelFor = u => (name, { key, meta = null, onMessage, onPresence, onStatus } = {}) => {
+    if (!canUse(u, name)) fail('forbidden');
+    const subs = topics.get(name) || new Set();
+    topics.set(name, subs);
+    const me = { key, meta, onMessage, onPresence };
+    const later = fn => setTimeout(fn, latencyMs);
+    const presence = () => { const list = [...subs].filter(x => x.meta).map(x => ({ key: x.key, ...x.meta })); for (const x of subs) later(() => x.onPresence?.(structuredClone(list))); };
+    subs.add(me);
+    later(() => onStatus?.('SUBSCRIBED'));
+    presence();
+    return {
+      send(msg) { if (server._offline || !subs.has(me)) return; for (const x of subs) if (x !== me) later(() => { if (subs.has(x)) x.onMessage?.(structuredClone(msg)); }); },
+      leave() { if (subs.delete(me)) presence(); },
+    };
+  };
+  server.channel = (name, opts) => channelFor(me())(name, opts);
+  // Test helper: the same server seen by another user (e.g. a classmate or a bot), independent of who is signed in.
+  server._view = email => {
+    const u = newUser(email);
+    const view = { channel: (name, opts) => channelFor(users.get(email))(name, opts) };
+    for (const [name, fn] of Object.entries(api)) view[name] = async (...args) => {
+      if (latencyMs) await wait(latencyMs);
+      if (server._offline) fail('offline');
+      // Switch the user only for the synchronous start of the call (the fake checks the user there),
+      // so calls of the signed-in user running at the same time are not affected.
+      const prev = current; current = u.email;
+      let result;
+      try { result = fn(...args); } finally { current = prev; }
+      return result;
+    };
+    return view;
+  };
   server._makeAdmin = email => { newUser(email).isAdmin = true; };
   server._as = async email => { newUser(email); current = email; };
   if (signedIn) { newUser(signedIn); current = signedIn; }
