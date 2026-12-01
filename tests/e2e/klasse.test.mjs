@@ -34,8 +34,8 @@ test('Klasse per Code: Alex shares an exam, Bo pastes the code and sees it plus 
   const b = await newPhone(browser);
   await b.goto(server.url);
   await finishOnboarding(b, { name: 'Bo' });
-  await b.getByRole('tab', { name: 'Profil' }).click();
-  await b.getByRole('button', { name: 'Meine Klasse' }).click();
+  await b.getByRole('tab', { name: 'Klasse' }).click();
+  await b.getByRole('button', { name: 'Klasse per Code öffnen' }).click();
   const kb = b.getByRole('dialog', { name: 'Meine Klasse' });
   await kb.getByLabel('Klassen-Code einfügen').fill(`Hier der neue Code: ${code} 👍`);
   await kb.getByRole('button', { name: 'Übernehmen' }).click();
@@ -47,8 +47,8 @@ test('Klasse per Code: Alex shares an exam, Bo pastes the code and sees it plus 
   await b.locator('.upnext').getByText('Mathe-Klausur').waitFor();
   await b.locator('.upnext').getByRole('button', { name: 'Jetzt üben' }).waitFor();
   await kb.count();
-  await b.getByRole('tab', { name: 'Profil' }).click();
-  await b.getByRole('button', { name: 'Meine Klasse' }).click();
+  await b.getByRole('tab', { name: 'Klasse' }).click();
+  await b.getByRole('button', { name: 'Klasse per Code öffnen' }).click();
   await kb.getByLabel('Klassen-Code einfügen').fill(code);
   await kb.getByRole('button', { name: 'Übernehmen' }).click();
   await b.getByText('Schon aktuell').waitFor();

@@ -1,9 +1,10 @@
 import { html } from './html.js';
-import { IconPath, IconCalendar, IconSheets, IconSpark, IconUser } from './icons.js';
+import { IconPath, IconCalendar, IconSheets, IconSpark, IconUser, IconUsers } from './icons.js';
 
 export const TABS = [
   { id: 'learn', label: 'Lernen', Icon: IconPath },
   { id: 'planner', label: 'Planer', Icon: IconCalendar },
+  { id: 'klasse', label: 'Klasse', Icon: IconUsers },
   { id: 'market', label: 'Zettel', Icon: IconSheets },
   { id: 'ki', label: 'KI', Icon: IconSpark },
   { id: 'profile', label: 'Profil', Icon: IconUser },

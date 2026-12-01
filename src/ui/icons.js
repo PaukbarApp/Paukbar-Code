@@ -5,6 +5,7 @@ export const IconPath = I(html`<path d="M6 20c0-4 12-3 12-8S6 8 6 4"/><circle cx
 export const IconCalendar = I(html`<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>`);
 export const IconSheets = I(html`<path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>`);
 export const IconSpark = I(html`<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>`);
+export const IconUsers = I(html`<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M15.6 14.6c2.8.2 4.9 2 5.6 5"/>`);
 export const IconUser = I(html`<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>`);
 export const IconFlame = I(html`<path d="M12 22c4 0 7-2.8 7-7 0-4-3-6.5-4-10-2 2-3 3.5-3 6-1.5-1-2-2.5-2-4C7 9 5 11.5 5 15c0 4.2 3 7 7 7z" fill="currentColor" stroke="none"/>`);
 export const IconStar = I(html`<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.2 6.6L12 17.3l-5.8 3.2 1.2-6.6L2.5 9.3l6.6-.8z" fill="currentColor" stroke="none"/>`);

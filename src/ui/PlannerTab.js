@@ -105,7 +105,7 @@ export function PlannerTab() {
   const d = toDate(sel);
   return html`<div class="page planner">
     <div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Planer</h2>
-      <button class="btn small line" onClick=${app.openKlasse}>Klasse</button>
+      <button class="btn small line" onClick=${() => (app.server ? app.goTab('klasse') : app.openKlasse())}>Klasse</button>
       <div class="seg small" role="group" aria-label="Ansicht"><button aria-pressed=${view === 'week'} onClick=${() => setView('week')}>Woche</button><button aria-pressed=${view === 'month'} onClick=${() => setView('month')}>Monat</button></div></div>
     <div class="cal-nav">
       <button class="icon-btn" aria-label=${view === 'week' ? 'Vorherige Woche' : 'Vorheriger Monat'} onClick=${() => setSel(view === 'week' ? addDays(sel, -7) : addDays(monthGrid(sel)[0][0], -1))}><${IconBack} /></button>

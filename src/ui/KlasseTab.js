@@ -1,0 +1,101 @@
+import { useState, useEffect } from 'preact/hooks';
+import { html } from './html.js';
+import { useApp } from './context.js';
+import { Confirm } from './Sheet.js';
+import { Mascot } from './Mascot.js';
+
+// The "Klasse" tab. Website: the class lives on the server (join once with a short code).
+// Claude version (no server): the code-based class as before.
+const JOIN_ERRORS = {
+  bad_code: 'Diesen Code gibt es nicht. Prüf die Schreibweise, z. B. FOW12-7KQ.',
+  already_in_class: 'Du bist schon in einer Klasse. Verlass sie zuerst.',
+  offline: 'Keine Verbindung. Versuch es gleich nochmal.',
+};
+
+export function KlasseTab() {
+  const app = useApp();
+  if (!app.server) return html`<${KlasseLocal} />`;
+  return html`<${KlasseServer} />`;
+}
+
+function KlasseLocal() {
+  const app = useApp();
+  return html`<div class="page">
+    <div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Klasse</h2></div>
+    <div class="card"><h2>Klasse per Code</h2>
+      <p style="margin-bottom:12px">Teile Termine und die Wochen-Rangliste mit einem Code, den ihr euch gegenseitig schickt.</p>
+      <button class="btn primary block" onClick=${app.openKlasse}>Klasse per Code öffnen</button>
+    </div>
+  </div>`;
+}
+
+function KlasseServer() {
+  const app = useApp();
+  const { server, state } = app;
+  const [data, setData] = useState({ status: 'loading' });
+  const [name, setName] = useState(state.klasse?.name || '');
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    setData(d => ({ ...d, status: d.status === 'ready' ? 'ready' : 'loading' }));
+    try {
+      const overview = await server.classOverview();
+      setData({ status: 'ready', overview });
+    } catch { setData({ status: 'offline' }); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const act = async fn => {
+    setBusy(true); setErr('');
+    try { await fn(); await load(); }
+    catch (e) { setErr(JOIN_ERRORS[e?.code] || 'Das hat nicht geklappt. Versuch es gleich nochmal.'); }
+    setBusy(false);
+  };
+  const invite = async c => {
+    const text = `Komm in unsere Paukbar-Klasse „${c.name}“! Öffne paukbarapp.github.io, tipp unten auf „Klasse“ und gib den Code ${c.code} ein.`;
+    try { await navigator.clipboard.writeText(text); app.toast('Einladung kopiert – füg sie in eure WhatsApp-Gruppe ein'); }
+    catch { app.toast(`Code: ${c.code}`); }
+  };
+  const leave = () => app.openSheet(() => html`<${Confirm} title="Klasse verlassen?" text="Deine geteilten Termine verschwinden aus der Klasse. Mit dem Code kannst du jederzeit wieder beitreten." yes="Ja, verlassen" onYes=${() => { app.closeSheet(); act(() => server.leaveClass()); }} onClose=${app.closeSheet} />`);
+
+  const head = html`<div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Klasse</h2></div>`;
+  if (data.status === 'loading') return html`<div class="page">${head}<p class="entry-meta">Lädt …</p></div>`;
+  if (data.status === 'offline') return html`<div class="page">${head}
+    <div class="empty"><${Mascot} mood="encourage" /><h2>Keine Verbindung – Klasse gerade nicht erreichbar</h2><p>Lernen und Planer gehen trotzdem. Die Klasse braucht kurz Internet.</p>
+    <button class="btn line" onClick=${load}>Nochmal versuchen</button></div></div>`;
+
+  const o = data.overview;
+  if (!o) return html`<div class="page">${head}
+    <p class="lead-muted">Mit einer Klasse seht ihr eure Wochen-Rangliste und teilt Klausuren und Hausaufgaben. Noten und Fehler bleiben privat.</p>
+    <div class="card"><h2>Mit Code beitreten</h2>
+      <div class="field"><label for="k-code">Klassen-Code</label><input id="k-code" autocomplete="off" autocapitalize="characters" placeholder="z. B. FOW12-7KQ" value=${code} onInput=${e => setCode(e.target.value)} /></div>
+      <button class="btn primary block" disabled=${busy || !code.trim()} onClick=${() => act(() => server.joinClass(code))}>Beitreten</button>
+    </div>
+    <div class="card"><h2>Klasse gründen</h2>
+      <p class="entry-meta" style="margin-bottom:10px">Noch niemand aus deiner Klasse dabei? Gründe sie und schick den Code weiter.</p>
+      <div class="field"><label for="k-name">Name der Klasse</label><input id="k-name" maxlength="40" placeholder="z. B. FOW12" value=${name} onInput=${e => setName(e.target.value)} /></div>
+      <button class="btn line block" disabled=${busy || !name.trim()} onClick=${() => act(() => server.createClass(name.trim()))}>Klasse gründen</button>
+    </div>
+    ${err && html`<p class="login-err" role="alert">${err}</p>`}
+  </div>`;
+
+  return html`<div class="page">${head}
+    <div class="card class-head">
+      <h2>${o.class.name}</h2>
+      <p class="entry-meta">${o.members.length} ${o.members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code zum Beitreten:</p>
+      <p class="class-code">${o.class.code}</p>
+      <button class="btn primary block" onClick=${() => invite(o.class)}>Einladung kopieren</button>
+    </div>
+    <div class="card"><h2>Rangliste dieser Woche</h2>
+      ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><b>${m.name}${m.me ? ' (du)' : ''}</b><span>${m.weekXp} XP</span></div>`)}
+      <p class="entry-meta" style="margin-top:8px">XP von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
+    </div>
+    <div class="card soon-card"><h2>Quiz-Duelle kommen bald</h2><p class="entry-meta">Live gegen deine Klasse: gleiche Fragen, gleiche Zeit, wer ist schneller richtig?</p></div>
+    <div class="card"><h2>Materialbörse</h2><p class="entry-meta" style="margin-bottom:10px">Lernzettel von allen – teile deine eigenen.</p>
+      <button class="btn line block" onClick=${() => app.goTab('market')}>Zur Materialbörse</button></div>
+    ${err && html`<p class="login-err" role="alert">${err}</p>`}
+    <button class="btn ghost block" style="margin-top:6px" onClick=${leave}>Klasse verlassen</button>
+  </div>`;
+}

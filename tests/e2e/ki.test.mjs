@@ -70,7 +70,7 @@ test('without Claude runtime the KI tab and KI buttons are hidden', async () => 
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
-  assert.equal(await page.getByRole('tab').count(), 4);
+  assert.equal(await page.getByRole('tab').count(), 5); // Lernen, Planer, Klasse, Zettel, Profil
   assert.equal(await page.getByRole('tab', { name: 'KI' }).count(), 0);
   await page.locator('.topic-card').first().click();
   await page.getByRole('button', { name: 'Quiz starten' }).waitFor();

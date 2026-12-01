@@ -610,3 +610,14 @@ img.preview { width: 100%; max-height: 220px; object-fit: contain; border-radius
 .preview-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 10px; }
 .preview-row .preview { width: 100%; max-height: 220px; object-fit: contain; margin: 0; }
 .preview-row:has(> :only-child) { grid-template-columns: 1fr; }
+
+/* ---------- Klasse-Reiter ---------- */
+.lead-muted { color: var(--ink-2); margin: 0 0 14px; }
+.class-head h2 { margin-bottom: 4px; }
+.class-code { font: 700 30px/1.1 var(--display); letter-spacing: .04em; margin: 6px 0 14px; color: var(--primary); }
+.rank-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rank-row:last-of-type { border-bottom: 0; }
+.rank-row.me b { color: var(--primary); }
+.rank-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 800; }
+.rank-row:first-of-type .rank-n { background: var(--marker); color: var(--marker-ink); }
+.soon-card { border: 2px dashed var(--line); background: transparent; }

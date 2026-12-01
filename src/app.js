@@ -22,6 +22,7 @@ import { KlasseView } from './ui/Klasse.js';
 import { getTopic } from './content/catalog.js';
 import { ThemaView } from './ui/ThemaView.js';
 import { RandomExamSheet, NotfallView } from './ui/Insights.js';
+import { KlasseTab } from './ui/KlasseTab.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
@@ -159,6 +160,7 @@ export function App({ store, initialState, caps, server = null, account: initial
   const page = {
     learn: html`<${LearnTab} />`,
     planner: html`<${PlannerTab} />`,
+    klasse: html`<${KlasseTab} />`,
     market: html`<${ZettelTab} />`,
     ki: html`<${KiTab} />`,
     profile: html`<${ProfileTab} />`,
