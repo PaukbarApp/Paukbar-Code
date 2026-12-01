@@ -52,6 +52,7 @@ test('KI fragen from a station carries the topic as context', async () => {
   await page.addInitScript(fakeRuntime);
   await page.goto(server.url);
   await finishOnboarding(page);
+  await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
   await page.locator('.station').nth(0).click();
   await page.getByRole('button', { name: /KI zu diesem Thema fragen/ }).click();
   const chip = page.locator('.context-chip');

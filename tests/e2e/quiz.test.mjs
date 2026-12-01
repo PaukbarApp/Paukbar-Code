@@ -23,6 +23,7 @@ test('learning path, locked jump, perfect quiz', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
+  await page.locator('.subject-chip', { hasText: 'LG 4' }).click();
   const subject = await page.evaluate(() => window.__PAUKBAR_TEST__.getSubject('lg4'));
   assert.ok(subject.topics.length >= 4);
   assert.equal(await page.locator('.subject-chip[aria-pressed="true"]').innerText(), 'LG 4');
