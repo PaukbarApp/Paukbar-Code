@@ -15,7 +15,7 @@ test('Lernzettel are free and complete; no paywall anywhere', async () => {
   for (const h of ['Auf einen Blick', 'Das musst du können', 'Beispiel mit Lösung', 'Prüfungsfallen', 'Check vor der Prüfung']) await page.getByRole('heading', { name: h }).waitFor();
   assert.equal(await page.locator('.blurred').count(), 0);
   assert.equal(await page.getByRole('button', { name: /Premium/ }).count(), 0);
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.getByRole('button', { name: 'Gespeichert' }).waitFor();
   await page.getByText('Prototyp – Inhalte ohne Gewähr').waitFor();
   await page.context().close();

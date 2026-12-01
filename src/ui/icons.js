@@ -20,3 +20,4 @@ export const IconStop = I(html`<rect x="7" y="7" width="10" height="10" rx="2" f
 export const IconBookmark = I(html`<path d="M6 3h12v18l-6-4-6 4z"/>`);
 export const IconClock = I(html`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`);
 export const IconTrophy = I(html`<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/>`);
+export const IconDownload = I(html`<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>`);

@@ -19,7 +19,7 @@ test('profile shows data, edits persist, reset and restore work', async () => {
 
   await page.getByRole('button', { name: 'Profil bearbeiten' }).click();
   await page.getByLabel('Schule').fill('BBS Neu');
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.reload();
   await page.getByRole('tab', { name: 'Profil' }).click();
   assert.match(await page.locator('.profile-top').innerText(), /BBS Neu/);
