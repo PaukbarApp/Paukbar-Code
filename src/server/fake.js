@@ -5,6 +5,7 @@ import { getTopic } from '../content/catalog.js';
 import { defaultState } from '../state/schema.js';
 import { todayKey, weekOf } from '../logic/dates.js';
 import { duelPoints } from '../logic/duel.js';
+import { createDuelGame } from '../logic/duelGame.js';
 
 const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
@@ -350,6 +351,38 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       return result;
     };
     return view;
+  };
+  // Test helper: a classmate bot in my class – online in the class channel, accepts invites (or joins/hosts
+  // a duel on request) and answers each question after delayMs (correct: true/false or idx => bool).
+  let bots = 0;
+  server._bot = ({ name = 'Bot', correct = true, delayMs = 150, timing } = {}) => {
+    const k = ++bots;
+    const email = `bot${k}@x.de`;
+    const view = server._view(email);
+    const u = users.get(email);
+    const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name };
+    u.state = st; u.updatedAt = nextTs(); u.classId = need().classId;
+    const key = `bot${k}`;
+    let game = null, pending = null;
+    const play = duel => {
+      game?.dispose();
+      const g = createDuelGame({ server: view, duel, name, timing, onChange: v => {
+        if (v.phase === 'lobby' && v.duel.role === 'host' && v.themOnline) g.start();
+        if (v.phase === 'question' && !v.answeredMe && !pending) {
+          const i = v.idx;
+          pending = setTimeout(() => { pending = null; if (g.view().idx === i) g.answer(typeof correct === 'function' ? correct(i) : correct); }, delayMs);
+        }
+      } });
+      game = g;
+    };
+    const join = async id => play(await view.joinDuel(id));
+    const cls = view.channel(`class:${u.classId}`, { key, meta: { name }, onMessage: m => { if (m?.t === 'invite' && m.to === key) join(m.duelId); } });
+    return {
+      key, join,
+      async host({ settings = {}, questions }) { const id = await view.createDuel({ settings, questions }); play(await view.duelState(id)); return id; },
+      quit: () => game?.quit(),
+      vanish: () => { clearTimeout(pending); game?.dispose(); cls.leave(); },
+    };
   };
   server._makeAdmin = email => { newUser(email).isAdmin = true; };
   server._as = async email => { newUser(email); current = email; };
