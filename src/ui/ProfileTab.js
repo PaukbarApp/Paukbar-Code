@@ -15,6 +15,7 @@ import { SupportCard } from './Feedback.js';
 import { BadgesCard, WeekCard, GradesSheet } from './ProfileExtras.js';
 import { LearnCalendar } from './Insights.js';
 import { forgetPhone } from './Login.js';
+import { AdminView } from './Admin.js';
 
 function EditProfile() {
   const app = useApp();
@@ -131,6 +132,7 @@ export function ProfileTab() {
       <button class="list-btn" onClick=${app.openKlasse}>Meine Klasse<span>${state.klasse?.name || 'Code teilen'}</span></button>
       <button class="list-btn" onClick=${() => app.openSheet(() => html`<${GradesSheet} />`)}>Notenrechner<span>Schnitt & Verlauf</span></button>
       <button class="list-btn" onClick=${() => { app.dispatch(A.restartTour); app.goTab('learn'); }}>App-Tour ansehen<span>30 Sekunden</span></button>
+      ${app.server && app.account?.isAdmin && html`<button class="list-btn" onClick=${() => app.openOverlay({ render: () => html`<${AdminView} key="admin" />` })}>Admin<span>Zahlen, Freigaben, Newsletter</span></button>`}
       ${PREMIUM_ENABLED && (state.premium
         ? html`<button class="list-btn" onClick=${() => { app.dispatch(A.setPremium, false); app.toast('Premium beendet (Test)'); }}>Premium beenden (Test)<span>4,99 € / Monat</span></button>`
         : html`<button class="list-btn" onClick=${() => app.openPaywall('profile')}>Premium holen<span>4,99 € / Monat</span></button>`)}
