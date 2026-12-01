@@ -26,7 +26,9 @@ async function run(fn) {
   return res?.data;
 }
 
-export function createSupabaseServer({ url, key, client } = {}) {
+const readSavedSession = () => { try { return JSON.parse(localStorage.getItem('paukbar:auth')); } catch { return null; } };
+
+export function createSupabaseServer({ url, key, client, readSaved = readSavedSession } = {}) {
   const sb = client || createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'paukbar:auth' } });
   const files = sb.storage.from(BUCKET);
   const publicUrl = path => files.getPublicUrl(path).data.publicUrl;
@@ -44,7 +46,19 @@ export function createSupabaseServer({ url, key, client } = {}) {
       const data = await run(() => sb.auth.verifyOtp({ email, token: code, type: 'email' }));
       return { userId: data.user.id, email: data.user.email };
     },
-    async currentUser() { const u = await user(); return u ? { userId: u.id, email: u.email } : null; },
+    // Offline with an expired token, getSession() gives no session although the login is still saved:
+    // then the saved user counts, so the app can open from the phone copy (and refreshes later).
+    async currentUser() {
+      let res;
+      try { res = await sb.auth.getSession(); } catch (e) { res = { error: e }; }
+      const u = res?.data?.session?.user;
+      if (u) return { userId: u.id, email: u.email };
+      if (res?.error && toError(res.error).code === 'offline') {
+        const saved = readSaved()?.user;
+        if (saved?.id) return { userId: saved.id, email: saved.email };
+      }
+      return null;
+    },
     async signOut() { try { await sb.auth.signOut({ scope: 'local' }); } catch { /* local session is cleared anyway */ } },
     async deleteAccount() {
       const me = await uid();
@@ -64,10 +78,11 @@ export function createSupabaseServer({ url, key, client } = {}) {
       const row = await run(() => sb.from('user_state').select('state, updated_at').eq('user_id', me).maybeSingle());
       return row ? { state: row.state, updatedAt: row.updated_at } : null;
     },
-    async putState(state) {
-      const me = await uid();
-      const row = await run(() => sb.from('user_state').upsert({ user_id: me, state }, { onConflict: 'user_id' }).select('updated_at').single());
-      return { updatedAt: row?.updated_at };
+    // put_state refuses when another device saved since `base` (unless force) → { conflict: true }.
+    async putState(state, { base = null, force = false } = {}) {
+      await uid();
+      const r = await run(() => sb.rpc('put_state', { new_state: state, base, force }));
+      return { conflict: !!r?.conflict, updatedAt: r?.updated_at };
     },
     async getThumb(id) {
       const me = await uid();

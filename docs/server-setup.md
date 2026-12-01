@@ -53,6 +53,12 @@ Unter **Authentication → Sign In / Providers → Email** prüfen: Email **an**
    Kommt keine Mail: Spam-Ordner prüfen; im Dashboard unter **Authentication → Users** sehen, ob du angelegt wurdest;
    SMTP-Daten aus Schritt 3 prüfen.
 
+### Kurz-Test nach dem Einrichten
+- Anmelden auf Handy **und** Laptop mit derselben Mail → auf einem Gerät etwas lernen → auf dem anderen neu laden: gleicher Stand.
+- In der Börse einen Zettel teilen → als Admin freigeben → wieder löschen → der Bild-Link darf danach nicht mehr gehen.
+- Mit einem Test-Konto, das einen Zettel geteilt hat, „Konto löschen" ausprobieren.
+- Klappt etwas nicht: Screenshot von der Meldung an Claude schicken.
+
 ## 7. Dich selbst zum Admin machen
 Nachdem du dich einmal angemeldet hast: **SQL Editor** → neue Query (eigene Mail einsetzen):
 

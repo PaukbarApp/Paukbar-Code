@@ -25,50 +25,64 @@ const MESSAGES = {
   bad_code: 'Der Code stimmt nicht. Prüf die Mail oder lass dir einen neuen schicken.',
   rate_limited: 'Zu viele Versuche. Warte kurz und probier es dann nochmal.',
   offline: 'Keine Verbindung zum Server. Prüf dein Internet und versuch es gleich nochmal.',
+  server: 'Der Server hat einen Fehler gemeldet (z. B. beim Mail-Versand). Versuch es später nochmal.',
 };
-const message = e => MESSAGES[e?.code] || MESSAGES.offline;
+const message = e => MESSAGES[e?.code] || MESSAGES.server;
 
 export function Gate({ server, local, onReady }) {
   const [phase, setPhase] = useState('checking');
   const [ask, setAsk] = useState(null);
+  const [retryUser, setRetryUser] = useState(null);
+  const deadline = Date.now() + TIMEOUT; // one budget for the whole start, not 8 s per call
+  const left = () => Math.max(1500, deadline - Date.now());
 
-  const finish = async (user, prefer) => {
-    const before = get(local, ACCOUNT_KEY);
-    if (before && before !== user.userId) { try { STATE_KEYS.forEach(k => local.removeItem(k)); } catch { /* ignore */ } }
+  const finish = async (user, prefer, remote) => {
     const store = createStore({ server, local });
-    const state = await store.load(prefer ? { prefer } : {});
+    const state = await store.load({ prefer, remote, timeoutMs: left() }); // start budget only for the first load
+    store.flush(); // uploads the phone state right away when the account was empty or the phone was chosen
     try { local?.setItem(ACCOUNT_KEY, user.userId); } catch { /* ignore */ }
     let profile = null;
-    try { profile = await timeout(server.getProfile()); } catch { profile = null; }
+    if (store.syncStatus !== 'offline') { try { profile = await timeout(server.getProfile(), left()); } catch { profile = null; } }
     onReady({ store, state, account: { ...user, isAdmin: !!profile?.isAdmin, newsletter: !!profile?.newsletter, banned: !!profile?.banned } });
   };
   const afterLogin = async user => {
     const before = get(local, ACCOUNT_KEY);
     if (before === user.userId) return finish(user);
+    // First login with this account on this phone: we must see the account first, or we could
+    // replace real progress with an empty phone state.
     let remote;
-    try { remote = await timeout(server.getState()); } catch { return finish(user); }
+    try { remote = await timeout(server.getState(), left()); } catch { setRetryUser(user); setPhase('retry'); return; }
+    if (before && before !== user.userId) { try { STATE_KEYS.forEach(k => local.removeItem(k)); } catch { /* ignore */ } }
     const phone = before ? null : readLocal(local);
     const pick = chooseInitial(phone, remote);
-    if (pick === 'ask') { setAsk({ user, phone, remote: remote.state }); setPhase('ask'); return; }
-    return finish(user, pick);
+    if (pick === 'ask') { setAsk({ user, phone, remote }); setPhase('ask'); return; }
+    return finish(user, pick, remote);
   };
   useEffect(() => {
     (async () => {
       let user = null;
-      try { user = await timeout(server.currentUser()); } catch { user = null; }
+      try { user = await timeout(server.currentUser(), left()); } catch { user = null; }
       if (user) afterLogin(user); else setPhase('login');
     })();
   }, []);
 
   if (phase === 'checking') return html`<div class="loading"><${Mascot} mood="happy" /></div>`;
+  if (phase === 'retry') return html`<main class="onb" role="dialog" aria-label="Keine Verbindung">
+    <div class="onb-body">
+      <${Mascot} mood="encourage" class="onb-mascot" />
+      <h1>Keine Verbindung</h1>
+      <p class="lead">Beim ersten Anmelden auf diesem Gerät braucht Paukbar kurz Internet, um deinen Stand zu holen.</p>
+      <button class="btn primary block" onClick=${() => { setPhase('checking'); afterLogin(retryUser); }}>Nochmal versuchen</button>
+    </div>
+  </main>`;
   if (phase === 'ask') return html`<main class="onb" role="dialog" aria-label="Welchen Stand behalten?">
     <div class="onb-body">
       <${Mascot} mood="neutral" class="onb-mascot" />
       <h1>Welchen Stand behalten?</h1>
       <p class="lead">Auf diesem Handy und in deinem Konto ist schon Fortschritt gespeichert. Welcher soll bleiben? Der andere wird ersetzt.</p>
       <div class="choice-grid">
-        <button class="choice" onClick=${() => { setPhase('checking'); finish(ask.user, 'local'); }}><span>Diesen Handy-Stand<small>${summary(ask.phone)}</small></span></button>
-        <button class="choice" onClick=${() => { setPhase('checking'); finish(ask.user, 'remote'); }}><span>Stand vom Konto<small>${summary(ask.remote)}</small></span></button>
+        <button class="choice" onClick=${() => { setPhase('checking'); finish(ask.user, 'local', ask.remote); }}><span>Diesen Handy-Stand<small>${summary(ask.phone)}</small></span></button>
+        <button class="choice" onClick=${() => { setPhase('checking'); finish(ask.user, 'remote', ask.remote); }}><span>Stand vom Konto<small>${summary(ask.remote.state)}</small></span></button>
       </div>
     </div>
   </main>`;

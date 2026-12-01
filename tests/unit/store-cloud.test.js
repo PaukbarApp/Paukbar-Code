@@ -15,21 +15,59 @@ test('chooseInitial: nothing online → local; empty phone → account; both fil
   assert.equal(chooseInitial(withXp(10), { state: withXp(50) }), 'ask');
 });
 
-test('an older phone cache never overwrites a newer account state', async () => {
+test('start: account state wins over a phone copy without unsent changes', async () => {
   const server = await signedIn();
-  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': '2026-01-01T00:00:00.000Z' });
   await server.putState(withXp(99));
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)) });
   const store = createStore({ server, local, debounceMs: 1 });
-  const s = await store.load();
-  assert.equal(s.xp, 99);
+  assert.equal((await store.load()).xp, 99);
   assert.equal(JSON.parse(local.getItem('paukbar:v1')).xp, 99);
-  assert.equal((await server.getState()).state.xp, 99);
   assert.equal(store.syncStatus, 'ok');
+});
+
+test('offline start, then the laptop saves, then this phone comes back: no overwrite, the user is asked', async () => {
+  const server = await signedIn();
+  const base = (await server.putState(withXp(10))).updatedAt;
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:base': base });
+  server._offline = true;
+  const store = createStore({ server, local, debounceMs: 1, cloudTimeoutMs: 50 });
+  assert.equal((await store.load()).xp, 10);
+  server._offline = false;
+  await server.putState(withXp(50), { base, force: true }); // laptop
+  store.save(withXp(11)); await store.flush();
+  assert.equal(store.syncStatus, 'conflict');
+  assert.equal((await server.getState()).state.xp, 50);
+  const kept = await store.resolve('remote');
+  assert.equal(kept.xp, 50);
+  assert.equal(store.syncStatus, 'ok');
+});
+
+test('conflict resolved with this device: its state is forced up', async () => {
+  const server = await signedIn();
+  const base = (await server.putState(withXp(10))).updatedAt;
+  const store = createStore({ server, local: memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:base': base }), debounceMs: 1 });
+  await store.load();
+  await server.putState(withXp(50), { base, force: true });
+  store.save(withXp(12)); await store.flush();
+  assert.equal(store.syncStatus, 'conflict');
+  await store.resolve('local');
+  assert.equal((await server.getState()).state.xp, 12);
+  assert.equal(store.syncStatus, 'ok');
+});
+
+test('unsent phone changes based on the current account state are kept and uploaded at start', async () => {
+  const server = await signedIn();
+  const base = (await server.putState(withXp(10))).updatedAt;
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(15)), 'paukbar:v1:base': base, 'paukbar:v1:dirty': '1' });
+  const store = createStore({ server, local, debounceMs: 1 });
+  assert.equal((await store.load()).xp, 15);
+  await store.flush();
+  assert.equal((await server.getState()).state.xp, 15);
 });
 
 test('empty account: the phone state is uploaded', async () => {
   const server = await signedIn();
-  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': new Date().toISOString() });
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)) });
   const store = createStore({ server, local, debounceMs: 1 });
   assert.equal((await store.load()).xp, 10);
   await store.flush();
@@ -39,7 +77,7 @@ test('empty account: the phone state is uploaded', async () => {
 test('load({ prefer }) keeps the chosen side', async () => {
   const server = await signedIn();
   await server.putState(withXp(99));
-  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)), 'paukbar:v1:at': new Date(Date.now() + 1e6).toISOString() });
+  const local = memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)) });
   const store = createStore({ server, local, debounceMs: 1 });
   assert.equal((await store.load({ prefer: 'remote' })).xp, 99);
   const store2 = createStore({ server, local: memLocal({ 'paukbar:v1': JSON.stringify(withXp(10)) }), debounceMs: 1 });
@@ -115,4 +153,15 @@ test('forget(): after sign-out nothing is written any more, not even pending sav
   store.save(withXp(6)); await store.flush();
   assert.equal(local.getItem('paukbar:v1'), null);
   assert.notEqual((await server.getState())?.state?.xp, 6);
+});
+
+test('own note pictures that fail to upload are retried with the next successful save', async () => {
+  const server = await signedIn();
+  const store = createStore({ server, local: memLocal(), debounceMs: 1 });
+  await store.load();
+  server._offline = true;
+  await store.saveThumb('u-2', 'data:image/jpeg;base64,BBB');
+  server._offline = false;
+  store.save(withXp(1)); await store.flush();
+  assert.equal(await server.getThumb('u-2'), 'data:image/jpeg;base64,BBB');
 });

@@ -34,7 +34,7 @@ function UploadSheet({ share: shareFirst = false, onShared }) {
     setErr('');
     if (!f.type.startsWith('image/')) { setErr('Das ist kein Bild. Bitte wähle ein Foto oder einen Screenshot.'); return; }
     setBusy(true);
-    try { setImg({ dataUrl: await downscaleImage(f, 1024, 0.72), name: f.name }); setFile(f); } catch { setErr('Das Bild konnte nicht gelesen werden.'); }
+    try { setImg({ dataUrl: await downscaleImage(f, 1024, 0.72, 280 * 1024), name: f.name }); setFile(f); } catch { setErr('Das Bild konnte nicht gelesen werden.'); }
     setBusy(false);
   };
   const save = async () => {

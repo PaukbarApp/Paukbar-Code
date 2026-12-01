@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, loginFake } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake, until } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -23,7 +23,7 @@ test('Konto card: e-mail, newsletter switch, no file backup needed', async () =>
   const box = card.getByRole('checkbox', { name: /News per Mail/ });
   assert.equal(await box.isChecked(), false);
   await box.check();
-  await page.waitForFunction(async () => (await window.__PAUKBAR_TEST__.server.getProfile()).newsletter === true);
+  await until(page, async () => (await window.__PAUKBAR_TEST__.server.getProfile()).newsletter === true);
   await page.context().close();
 });
 

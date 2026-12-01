@@ -76,7 +76,7 @@ create trigger profiles_before_update before update on public.profiles
 
 create or replace function public.user_state_touch() returns trigger
 language plpgsql as $$
-begin new.updated_at := now(); return new; end $$;
+begin new.updated_at := clock_timestamp(); return new; end $$;
 drop trigger if exists user_state_touch on public.user_state;
 create trigger user_state_touch before insert or update on public.user_state
   for each row execute function public.user_state_touch();
@@ -89,6 +89,10 @@ begin
   select * into p from public.profiles where id = auth.uid();
   if p.id is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if p.banned then raise exception 'banned' using errcode = '42501'; end if;
+  -- The picture must be the caller's own upload: <own-user-id>/<random-uuid>.jpg
+  if new.image_path !~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$' or split_part(new.image_path, '/', 1) <> auth.uid()::text then
+    raise exception 'bad_image_path' using errcode = '42501';
+  end if;
   new.owner := auth.uid();
   new.reports := 0;
   new.created_at := now();
@@ -241,6 +245,25 @@ begin
   return query select u.email::text from auth.users u join public.profiles p on p.id = u.id
     where p.newsletter order by u.email;
 end $$;
+
+-- Saves the caller's state only if nobody saved a newer one in between (another device):
+-- base = the updated_at this device started from. force = the user chose this device's state.
+create or replace function public.put_state(new_state jsonb, base timestamptz, force boolean default false) returns jsonb
+language plpgsql set search_path = public as $$
+declare cur timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  select updated_at into cur from public.user_state where user_id = auth.uid() for update;
+  if cur is not null and not force and (base is null or cur <> base) then
+    return jsonb_build_object('conflict', true, 'updated_at', cur);
+  end if;
+  insert into public.user_state (user_id, state) values (auth.uid(), new_state)
+    on conflict (user_id) do update set state = excluded.state
+    returning updated_at into cur;
+  return jsonb_build_object('conflict', false, 'updated_at', cur);
+end $$;
+revoke all on function public.put_state(jsonb, timestamptz, boolean) from public, anon;
+grant execute on function public.put_state(jsonb, timestamptz, boolean) to authenticated;
 
 -- Deletes the caller's login and, through "on delete cascade", all their rows.
 create or replace function public.delete_my_account() returns void

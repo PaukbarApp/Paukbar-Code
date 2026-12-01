@@ -22,6 +22,8 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const zettel = new Map(); // id -> note
   let current = null; // email
   let n = 0;
+  let lastT = 0;
+  const nextTs = () => { lastT = Math.max(Date.now(), lastT + 1); return new Date(lastT).toISOString(); };
   const newUser = email => {
     if (!users.has(email)) users.set(email, { userId: `u${++n}`, email, isAdmin: false, banned: false, approvedCount: 0, newsletter: false, state: null, updatedAt: null, lastActive: Date.now(), thumbs: new Map() });
     return users.get(email);
@@ -38,7 +40,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       if (String(code).trim() !== '123456') fail('bad_code');
       const fresh = !users.has(email.trim().toLowerCase());
       const u = newUser(email.trim().toLowerCase());
-      if (fresh && seedXp) { const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name: 'Alex', subjects: ['mathe'], degree: 'fachabi', track: 'wirtschaft', grade: 12 }; st.xp = seedXp; st.tourDone = true; u.state = st; u.updatedAt = new Date().toISOString(); }
+      if (fresh && seedXp) { const st = defaultState(); st.profile = { ...st.profile, onboarded: true, name: 'Alex', subjects: ['mathe'], degree: 'fachabi', track: 'wirtschaft', grade: 12 }; st.xp = seedXp; st.tourDone = true; u.state = st; u.updatedAt = nextTs(); }
       current = u.email;
       return { userId: u.userId, email: u.email };
     },
@@ -53,10 +55,12 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async getProfile() { const u = need(); return { newsletter: u.newsletter, isAdmin: u.isAdmin, banned: u.banned, approvedCount: u.approvedCount }; },
     async setNewsletter(on) { need().newsletter = !!on; },
     async getState() { const u = need(); return u.state ? { state: structuredClone(u.state), updatedAt: u.updatedAt } : null; },
-    async putState(state) {
+    // Like the put_state RPC: refuse when someone saved since `base`, unless forced.
+    async putState(state, { base = null, force = false } = {}) {
       const u = need();
-      u.state = structuredClone(state); u.updatedAt = new Date().toISOString(); u.lastActive = Date.now();
-      return { updatedAt: u.updatedAt };
+      if (u.state && !force && (base == null || base !== u.updatedAt)) return { conflict: true, updatedAt: u.updatedAt };
+      u.state = structuredClone(state); u.updatedAt = nextTs(); u.lastActive = Date.now();
+      return { conflict: false, updatedAt: u.updatedAt };
     },
     async getThumb(id) { return need().thumbs.get(id) ?? null; },
     async putThumb(id, dataUrl) { need().thumbs.set(id, dataUrl); },

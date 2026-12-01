@@ -42,7 +42,12 @@ function AccountCard() {
   const { server, account, store } = app;
   const local = (() => { try { return window.localStorage; } catch { return null; } })();
   const leave = () => { store.forget(); forgetPhone(local); location.reload(); };
-  const signOut = async () => { await store.flush(); await server.signOut(); leave(); };
+  const reallySignOut = async () => { await server.signOut(); leave(); };
+  const signOut = async () => {
+    await store.flush();
+    if (store.syncStatus === 'ok') return reallySignOut();
+    app.openSheet(() => html`<${Confirm} title="Noch nicht gespeichert" text="Dein letzter Stand ist noch nicht in deinem Konto (keine Verbindung). Wenn du dich jetzt abmeldest, geht er verloren. Besser: kurz online gehen und warten, bis “Gespeichert ✓” dasteht." yes="Trotzdem abmelden" onYes=${reallySignOut} onClose=${app.closeSheet} />`);
+  };
   const remove = async () => {
     // No closeSheet() here: it steps back in the browser history, which races the reload.
     try { await server.deleteAccount(); leave(); }

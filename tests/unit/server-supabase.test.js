@@ -94,3 +94,19 @@ test('getServer: real config on the website gives a Supabase server', async () =
   const s = getServer({ url: 'https://example.supabase.co', key: 'sb_publishable_x' }, {});
   assert.equal(typeof s.sendCode, 'function');
 });
+
+test('putState uses the put_state RPC with base and force and reports conflicts', async () => {
+  const client = mockClient({ answers: { 'rpc:put_state': { data: { conflict: true, updated_at: '2026-12-01T10:00:00.123456+00:00' }, error: null } } });
+  const s = createSupabaseServer({ client });
+  assert.deepEqual(await s.putState({ xp: 1 }, { base: '2026-12-01T09:00:00+00:00', force: false }), { conflict: true, updatedAt: '2026-12-01T10:00:00.123456+00:00' });
+  assert.deepEqual(client.calls.find(c => c[0] === 'rpc')[2], { new_state: { xp: 1 }, base: '2026-12-01T09:00:00+00:00', force: false });
+});
+
+test('offline with an expired token: the saved login still counts, so the app can open', async () => {
+  const client = mockClient({ session: null });
+  client.auth.getSession = async () => ({ data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 } });
+  const s = createSupabaseServer({ client, readSaved: () => ({ user: { id: 'uid-1', email: 'a@x.de' } }) });
+  assert.deepEqual(await s.currentUser(), { userId: 'uid-1', email: 'a@x.de' });
+  const signedOut = createSupabaseServer({ client: mockClient({ session: null }), readSaved: () => ({ user: { id: 'uid-1', email: 'a@x.de' } }) });
+  assert.equal(await signedOut.currentUser(), null); // no network problem → really signed out
+});

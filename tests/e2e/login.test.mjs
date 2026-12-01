@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, until } from './helpers.mjs';
 import { defaultState } from '../../src/state/schema.js';
 
 let server, browser;
@@ -65,7 +65,7 @@ test('phone state is kept and uploaded when the account is empty', async () => {
   await page.goto(url());
   await login(page);
   await page.getByRole('heading', { name: 'Hallo Alex!' }).waitFor();
-  await page.waitForFunction(async () => (await window.__PAUKBAR_TEST__.server.getState())?.state?.xp === 30);
+  await until(page, async () => (await window.__PAUKBAR_TEST__.server.getState())?.state?.xp === 30);
   await page.context().close();
 });
 

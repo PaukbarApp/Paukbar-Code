@@ -54,3 +54,13 @@ export async function loginFake(page, email = 'alex@example.de') {
   await dlg.getByLabel('6-stelliger Code').fill('123456');
   await dlg.getByRole('button', { name: 'Anmelden', exact: true }).click();
 }
+// Polls an (async) check in the page until it is true. (page.waitForFunction treats a returned
+// Promise as truthy, so it must not be used with async checks.)
+export async function until(page, fn, arg, timeoutMs = 10000) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (await page.evaluate(fn, arg)) return;
+    if (Date.now() > end) throw new Error('until: condition not met in time');
+    await page.waitForTimeout(100);
+  }
+}

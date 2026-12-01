@@ -174,6 +174,14 @@ export function App({ store, initialState, caps, server = null, account: initial
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}
     ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
     ${server && syncStatus === 'offline' && html`<div class="sync-bar" role="status">Offline – wird später gespeichert</div>`}
+    ${server && syncStatus === 'conflict' && html`<div class="overlay" role="dialog" aria-label="Welchen Stand behalten?"><div class="overlay-inner">
+      <h1 style="margin-top:8px">Welchen Stand behalten?</h1>
+      <p>Auf einem anderen Gerät wurde inzwischen auch gelernt. Welcher Stand soll bleiben? Der andere wird ersetzt.</p>
+      <div class="choice-grid">
+        <button class="choice" onClick=${() => store.resolve('local')}><span>Diesen Stand<small>von diesem Gerät</small></span></button>
+        <button class="choice" onClick=${async () => { try { const s = await store.resolve('remote'); api.dispatch(A.replaceState, s); } catch { api.toast('Keine Verbindung. Versuch es gleich nochmal.'); } }}><span>Stand vom anderen Gerät<small>aus deinem Konto</small></span></button>
+      </div>
+    </div></div>`}
     ${update && html`<div class="update-bar" role="status"><span>Neue Version von Paukbar ist da.</span><button class="btn small marker" onClick=${() => location.reload()}>Aktualisieren</button></div>`}
   <//>`;
 }

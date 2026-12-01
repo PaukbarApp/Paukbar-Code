@@ -109,3 +109,16 @@ test('getServer: test pages without fake never talk to the real server', () => {
   assert.equal(getServer({ url: 'https://x.supabase.co', key: 'k' }, { test: true }), null);
   assert.equal(getServer({ url: '', key: '' }, { fake: { signedIn: 'a@x.de' } })._offline, false);
 });
+
+test('putState with base: a newer state from another device is not overwritten unless forced', async () => {
+  const s = createFakeServer();
+  await signIn(s, 'a@x.de');
+  const t1 = (await s.putState({ xp: 1 }, { base: null })).updatedAt;
+  const r2 = await s.putState({ xp: 2 }, { base: t1 });
+  assert.equal(r2.conflict, false);
+  const stale = await s.putState({ xp: 3 }, { base: t1 });
+  assert.equal(stale.conflict, true);
+  assert.equal((await s.getState()).state.xp, 2);
+  assert.equal((await s.putState({ xp: 4 }, { base: t1, force: true })).conflict, false);
+  assert.equal((await s.getState()).state.xp, 4);
+});
