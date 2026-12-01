@@ -23,5 +23,8 @@ test('feedback form for bugs and ideas, support card without link stays quiet', 
   const v = await out.inputValue();
   assert.match(v, /Idee/);
   assert.match(v, /Karteikarten <b>einbauen<\/b>/);
+  const mail = page.getByRole('link', { name: 'Per E-Mail senden' });
+  assert.match(await mail.getAttribute('href'), /^mailto:paukbar\.feedback@gmail\.com\?subject=/);
+  await page.getByText('paukbar.feedback@gmail.com').waitFor();
   await page.context().close();
 });
