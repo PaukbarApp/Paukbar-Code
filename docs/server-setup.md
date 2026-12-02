@@ -83,3 +83,6 @@ Danach in der App einmal abmelden und neu anmelden → im Profil erscheint **Adm
 3. In der App unten auf **Klasse** → **Klasse gründen** (z. B. „FOW12") → **Einladung kopieren** → in die WhatsApp-Gruppe.
 4. Mitschüler: App öffnen → **Klasse** → Code eingeben → **Beitreten**.
 5. Duelle: **Klasse** → **Neues Duell** (oder bei „Online jetzt" auf **Duell**) → Thema/Fach/nächste Arbeit, Länge, Schwierigkeit → **Duell erstellen** → jemanden **einladen** oder **Link teilen** → **Duell starten**. Live-Verbindung (Supabase Realtime) ist bei Supabase schon an, dafür musst du nichts einstellen.
+
+## 9. Kurzes Update vom 02.12. (Börse: Klasse + mehrere Seiten)
+Hast du `schema.sql` vor dem 02.12. ausgeführt? Dann reicht die kurze Datei `supabase/update-2026-12-02.sql` (57 Zeilen): **SQL Editor** → **+ New** → einfügen → **Run** → „Success". Danach `index.html` hochladen.
