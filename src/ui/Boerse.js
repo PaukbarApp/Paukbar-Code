@@ -4,12 +4,12 @@ import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
 import { IconX } from './icons.js';
-import { subjectsForProfile, plannerSubject } from '../content/catalog.js';
+import { subjectsForProfile, plannerSubject, getSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
 
 // A note with all its pages: swipe sideways (scroll snap) or use the arrows.
-export function ZettelViewer({ z }) {
+export function ZettelViewer({ z, onShare = null }) {
   const app = useApp();
   const pages = z.pages?.length ? z.pages : [z.imageUrl];
   const [i, setI] = useState(0);
@@ -25,6 +25,7 @@ export function ZettelViewer({ z }) {
       <div class="zv-dots" aria-hidden="true">${pages.map((_, n) => html`<i class=${n === i ? 'on' : ''}></i>`)}</div>
       <button class="btn small line" aria-label="Nächste Seite" disabled=${i === pages.length - 1} onClick=${() => go(i + 1)}>›</button>
     </div>`}
+    ${onShare && html`<button class="btn line block" style="margin-top:12px" onClick=${onShare}>Bilder teilen</button>`}
   </div></div>`;
 }
 
@@ -68,6 +69,13 @@ export function BoersePanel({ onShare, rev = 0 }) {
     <div class="field boerse-cohort"><label for="b-cohort">Klasse</label><select id="b-cohort" value=${cohort} onChange=${e => pickCohort(e.target.value)}>
       <option value="">Alle Klassen</option>${COHORTS.map(c => html`<option value=${c}>${cohortLabel(c)}${c === own ? ' (deine)' : ''}</option>`)}</select></div>
     <div class="subject-bar">${[{ id: '', short: 'Alle Fächer', color: 'var(--primary)' }, ...subjects].map(s => html`<button class="subject-chip" aria-pressed=${subj === s.id} style=${`--c:${s.color}`} onClick=${() => setSubj(s.id)}>${s.id && html`<span class="dot"></span>`}${s.short}</button>`)}</div>
+    ${!subj ? html`<p class="entry-meta boerse-tip">Tipp: Wähl ein Fach – dann siehst du hier auch die Paukbar-Lernzettel als Bilder zum Wischen.</p>`
+      : getSubject(subj)?.topics.length > 0 && html`<h3 class="duel-sub">Lernzettel von Paukbar</h3>
+      <div class="bgrid">${getSubject(subj).topics.map(t => html`<div class="bcard official" style=${`--c:${getSubject(subj).color}`} key=${`o-${t.id}`}>
+        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openSheetBundle(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">4 Seiten</span></button>
+        <div class="binfo"><b>${t.title.replace(/\*\*/g, '')}</b><span class="entry-meta">Paukbar-Lernzettel · ${getSubject(subj).short}</span></div>
+      </div>`)}</div>
+      <h3 class="duel-sub">Von euch geteilt</h3>`}
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
     ${list === null && html`<p class="entry-meta">Lädt …</p>`}
     ${list?.length === 0 && !err && html`<div class="empty"><${Mascot} mood="happy" /><h2>Noch keine geteilten Zettel</h2><p>Teile deine eigenen Lernzettel, damit andere auch davon lernen können.</p></div>`}

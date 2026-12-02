@@ -33,7 +33,9 @@ function tape(g, cx, cy, w, angle, color) {
   g.save(); g.translate(cx, cy); g.rotate(angle); g.fillStyle = color; g.fillRect(-w / 2, -16, w, 32); g.restore();
 }
 
-function layout(ctx, topic, subject, s) {
+// Parts drawn: all by default; a page of the swipe bundle draws only some of them.
+function layout(ctx, topic, subject, s, only = null) {
+  const has = part => !only || only.includes(part);
   const ops = [];
   const soft = mix(subject.color, 0.3), mid = mix(subject.color, 0.6), dark = subject.color;
   const fs = n => Math.round(n * s);
@@ -99,13 +101,18 @@ function layout(ctx, topic, subject, s) {
     y += fs(26);
   };
   const sh = topic.sheet;
+  if (has('overview')) {
   banner('Auf einen Blick');
   text(sh.overview.text, PAD, inner, fs(30));
   y += fs(14);
   box('rgba(255,255,255,.85)', mid, () => text(`💡 ${sh.overview.merksatz}`, PAD + fs(26), inner - fs(52), fs(31), { bold: true }), { padTop: fs(20) });
+  }
+  if (has('mustKnow')) {
   spaced('Das musst du können');
   sh.mustKnow.forEach(m => { const yy = y; ops.push(g => { g.font = `700 ${fs(30)}px ${HAND}`; g.fillStyle = dark; g.fillText('→', PAD, yy + fs(30)); }); text(m, PAD + fs(44), inner - fs(44), fs(29)); y += fs(6); });
   y += fs(16);
+  }
+  if (has('example')) {
   const tabY = y;
   box('rgba(255,255,255,.75)', mid, () => {
     ops.push(g => { g.font = `700 ${fs(28)}px ${HAND}`; const tw = g.measureText('Beispiel mit Lösung').width; g.fillStyle = soft; roundRect(g, PAD + 24, tabY - fs(20), tw + 36, fs(46), 12); g.fill(); g.fillStyle = PEN; g.fillText('Beispiel mit Lösung', PAD + 42, tabY + fs(12)); });
@@ -120,18 +127,52 @@ function layout(ctx, topic, subject, s) {
     const rh = y - ry;
     ops.splice(start, 0, g => { g.fillStyle = mix(subject.color, 0.14); g.fillRect(PAD + fs(26), ry - 6, inner - fs(52), rh + 12); g.fillStyle = dark; g.fillRect(PAD + fs(26), ry - 6, 8, rh + 12); });
   }, { padTop: fs(30) });
-  box(STICKY, null, () => {
+  }
+  if (has('traps')) box(STICKY, null, () => {
     const yy = y;
     ops.push(g => { g.font = `700 ${fs(34)}px ${HAND}`; g.fillStyle = PEN; g.fillText('⚠ Prüfungsfallen', PAD + fs(26), yy + fs(34)); });
     y += fs(56);
     sh.traps.forEach(t => { const ty = y; ops.push(g => { g.fillStyle = PEN; g.beginPath(); g.arc(PAD + fs(38), ty + fs(18), 5, 0, Math.PI * 2); g.fill(); }); text(t, PAD + fs(58), inner - fs(84), fs(28)); });
   }, { padTop: fs(34), sticky: true });
+  if (has('checklist')) {
   marker('Check vor der Prüfung');
   sh.checklist.forEach(c => { const cy = y; ops.push(g => { g.strokeStyle = PEN; g.lineWidth = 3.5; roundRect(g, PAD + 2, cy + fs(6), fs(28), fs(28), 6); g.stroke(); }); text(c, PAD + fs(46), inner - fs(46), fs(29)); y += fs(4); });
+  }
   y += fs(30);
   const footY = y;
   ops.push(g => { g.font = `500 ${fs(22)}px ${SANS}`; g.fillStyle = '#7a7590'; g.textAlign = 'center'; g.fillText('Paukbar · Prototyp – Inhalte ohne Gewähr', W / 2, footY + fs(22)); g.textAlign = 'left'; });
   return { ops, height: y + fs(60) };
+}
+
+// The swipe bundle: 4 short pages instead of one long Lernzettel.
+export const SHEET_PAGES = [
+  { parts: ['overview'], label: 'Auf einen Blick' },
+  { parts: ['mustKnow'], label: 'Das musst du können' },
+  { parts: ['example'], label: 'Beispiel' },
+  { parts: ['traps', 'checklist'], label: 'Fallen & Check' },
+];
+async function loadFonts() {
+  try { await Promise.all(['400 60px "Caveat Brush"', '400 28px Kalam', '700 28px Kalam', '700 24px Figtree'].map(f => document.fonts.load(f))); } catch { /* fallback fonts */ }
+}
+function paint(plan, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = height;
+  const g = canvas.getContext('2d');
+  g.fillStyle = PAPER; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = GRID; g.lineWidth = 1.5;
+  for (let x = 0; x <= W; x += 36) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, canvas.height); g.stroke(); }
+  for (let yy = 0; yy <= canvas.height; yy += 36) { g.beginPath(); g.moveTo(0, yy + 0.5); g.lineTo(W, yy + 0.5); g.stroke(); }
+  plan.ops.forEach(op => op(g));
+  return canvas;
+}
+// One image per page (JPEG, phone friendly: as tall as its content).
+export async function renderSheetPages(topic, subject) {
+  await loadFonts();
+  const probe = document.createElement('canvas').getContext('2d');
+  return Promise.all(SHEET_PAGES.map(pg => {
+    const plan = layout(probe, topic, subject, 1.5, pg.parts); // bigger writing: readable on a phone
+    return new Promise(res => paint(plan, Math.max(1000, Math.ceil(plan.height))).toBlob(res, 'image/jpeg', 0.86));
+  }));
 }
 
 export async function renderSheetPng(topic, subject) {
