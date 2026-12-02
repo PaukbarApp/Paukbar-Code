@@ -5,7 +5,7 @@ import { Mascot } from './Mascot.js';
 import { IconX, IconBack } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
-import { cardFaces, cardsForTopic, dueCards } from '../logic/cards.js';
+import { canReverse, cardFaces, cardsForTopic, dueCards } from '../logic/cards.js';
 import * as A from '../state/actions.js';
 
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -21,7 +21,7 @@ export function Flashcards({ topicId }) {
   const [started, setStarted] = useState(queue.length > 0);
   const card = byId[queue[0]];
   // About every third card is asked the other way round: explanation first, which term is it?
-  const [rev] = useState(() => Object.fromEntries(all.map(c => [c.id, Math.random() < 0.35])));
+  const [rev] = useState(() => Object.fromEntries(all.map(c => [c.id, canReverse(c) && Math.random() < 0.35])));
   const faces = card ? cardFaces(card, rev[card.id]) : null;
   useEffect(() => { if (!card) app.dispatch(A.markPhase, topicId, 'cards'); }, [!card]);
   const history = useRef([]);

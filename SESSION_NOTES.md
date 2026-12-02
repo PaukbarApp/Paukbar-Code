@@ -2,6 +2,11 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-02 (3) – Quiz-Abwechslung
+**Geändert:** Mischen (Fragen, MC-Antworten, Reihenfolge-Aufgaben) pro Versuch · Fragetyp `multi` · „Mehr üben“ im Thema · Zufallsprüfung mit ⅓ automatischen Fragen · Karteikarten nur Begriffe, teils rückwärts · kurzes SQL-Update `supabase/update-2026-12-02.sql` (Betreiber hat es ausgeführt, Server geprüft: `cohort` + `more_paths` da).
+**Review-Fixes:** Mehrfachauswahl-Ablenker nur aus anderen Fächern (vorher falsch-negativ), Überschriften raus, lange Erklärungen raus, Begriff nicht doppelt.
+**Als Nächstes:** Push-Erinnerungen (Design mit Betreiber) oder GuS-Inhalte (Betreiber liefert Material).
+
 ## 2026-12-02 (2) – Börse-Fix, Seiten-Bündel, „Eigene“ weg
 **Problem:** Börse lud nicht – Betreiber hatte neue `index.html` ohne neues `schema.sql` (Spalte `cohort` fehlte; per Server-Abfrage bestätigt, `klasse.sql` war schon drin). **Fix:** App fällt bei fehlender Spalte auf alte Abfrage zurück.
 **Neu:** mehrere Fotos = ein Börsen-Zettel mit Wischen (`more_paths`, Trigger prüft jede Seite, `admin_pending`/`admin_delete` neu – ältere DB: App lädt pro Seite einzeln hoch) · Website ohne „Eigene“ (Betreiber: „genauso wie die Börse“); alte private Zettel bleiben im Konto, auf der Website aber unsichtbar.

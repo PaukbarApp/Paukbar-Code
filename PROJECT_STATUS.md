@@ -1,9 +1,9 @@
 # Paukbar – Projektstatus
 
-Stand: 2026-12-02 (Börse: Zettel mit mehreren Seiten) · Tests: 218 Unit, 81 e2e, alle grün.
+Stand: 2026-12-02 (Quiz-Abwechslung) · Tests: 232 Unit, 83 e2e, alle grün.
 
 ## Fertig
-**Lernen:** Fach → Themen → Lernphasen (Lernzettel, Karteikarten, Quiz; bestanden ab 2/3 richtig) · Fehler-Training · Karteikarten (Leitner 0/1/2/4/7/14 Tage) · Lernzettel im Notizbuch-Look + Download als A4-PNG · Formeln pro Thema · Probeklausur (Fach/Klausur, Themen und Länge 10/15/20 wählbar, Note nach IHK-Schlüssel) · Zufallsprüfung (5/10/20, Leicht/Mittel/Schwer) · Klausur-Notfallmodus (≤ 2 Tage vor Klausur, 5 Schritte) · Mathe-Klausurtraining (3 Aufgabentypen, Generator) · Tagesziel und Lernplan · Lerntimer (läuft im Hintergrund) · App-Tour.
+**Abwechslung:** Fragen + Antworten jedes Mal gemischt, „Mehr üben“ (8 gemischte Fragen, `src/logic/practice.js`: automatisch aus `mustKnow` – Begriff↔Erklärung, Mehrfachauswahl mit Ablenkern aus anderen Fächern, Überschriften und lange Erklärungen ausgeschlossen), Zufallsprüfung ⅓ automatische Fragen (Leicht ohne Mehrfachauswahl), Karteikarten nur Begriffe, ~35 % rückwärts. **Lernen:** Fach → Themen → Lernphasen (Lernzettel, Karteikarten, Quiz; bestanden ab 2/3 richtig) · Fehler-Training · Karteikarten (Leitner 0/1/2/4/7/14 Tage) · Lernzettel im Notizbuch-Look + Download als A4-PNG · Formeln pro Thema · Probeklausur (Fach/Klausur, Themen und Länge 10/15/20 wählbar, Note nach IHK-Schlüssel) · Zufallsprüfung (5/10/20, Leicht/Mittel/Schwer) · Klausur-Notfallmodus (≤ 2 Tage vor Klausur, 5 Schritte) · Mathe-Klausurtraining (3 Aufgabentypen, Generator) · Tagesziel und Lernplan · Lerntimer (läuft im Hintergrund) · App-Tour.
 **Planer:** Hausaufgaben, Klausuren (mit Themen), Termine, eigene Fächer, Woche/Monat.
 **Profil (Unterreiter):** **Dashboard** (Kennzahlen, Pauk-Pass, Countdown, Noten-Schnitt + Notenrechner mit Verlauf, Diese Woche, Lernkalender, Fortschritt, Abzeichen) · **Profil** (Aussehen, bearbeiten, Tour, Konto, Als App, Sichern) · **Support** (Unterstützen-Text, Link erst mit `SUPPORT_URL`; Nachricht schreiben → Mail/kopieren) · **Admin** (nur Admin: Kacheln, beliebteste Fächer, Freigaben, Newsletter). **Blitzi-Avatare** (13), **Ränder** (10), **Titel** (11) über den **Pauk-Pass** (Stufen 1–30 aus XP, `src/logic/pass.js`) oder Abzeichen; Klasse sieht Avatar/Rand/Titel.
 **Börse:** mehrere Fotos = **ein** Zettel (`zettel.more_paths`, bis 6 Seiten, Wischen im Viewer `ZettelViewer`, auch im Admin); Website ohne „Eigene“-Bereich (Teilen aus der Börse ist immer öffentlich; Claude-Version behält „Eigene“); Zettel haben eine Klasse (Bildungsgang + Jahrgang, `zettel.cohort`, `src/logic/cohort.js`), Filter Klasse → Fach, alte Zettel überall sichtbar; Track „Gesundheit & Soziales“ (GuS). **Website/Server:** Anmeldung mit E-Mail-Code, Cloud-Sync mit Konfliktfrage, Offline-Start aus Handy-Kopie, Datenschutz-Hinweis, Konto (Newsletter-Haken, Abmelden, Konto löschen), Materialbörse (bis 6 Fotos auf einmal, Melden, Freigabe der ersten 3 Zettel), Admin-Bereich (Summen, Freigeben/Verstecken/Löschen/Sperren, Newsletter-Liste), Update-Hinweis, WhatsApp-Vorschaubild, installierbar (Home-Bildschirm).
@@ -26,7 +26,7 @@ Stand: 2026-12-02 (Börse: Zettel mit mehreren Seiten) · Tests: 218 Unit, 81 e2
 Summe: 56 Themen, 336 Quizfragen, 776 Karteikarten. Andere Tracks (Technik, Soziales, Allgemein): Fächer angelegt, ohne Inhalte. Aktuelle Zahlen: Befehl in `SESSION_NOTES.md`.
 
 ## Unfertig / geplant
-- **Betreiber-Wünsche (offen):** 1. Quiz-Abwechslung (Antworten mischen, mehr Fragen, neue Fragetypen, Karteikarten ≠ Quizfragen) · 2. Erinnerungen per Push (Hausaufgaben, Klausuren, „wieder lernen“; iPhone nur als Home-App; braucht Edge Function + Zeitplan) · GuS-Inhalte (Betreiber fügt bald hinzu).
+- **Betreiber-Wünsche (offen):** 1. Erinnerungen per Push (Hausaufgaben, Klausuren, „wieder lernen“; iPhone nur als Home-App; braucht Edge Function + Zeitplan) · GuS-Inhalte (Betreiber fügt bald hinzu).
 - **Inhalte:** siehe Tabelle; Brief: `docs/content-brief.md`.
 - Roadmap Phase 3 (Betreiber): automatische Tagesempfehlungen, personalisierte Klausurvorbereitung.
 - Unterstützen-Link (`SUPPORT_URL`) fehlt; Impressum-Frage offen (Betreiber).
@@ -43,6 +43,6 @@ Summe: 56 Themen, 336 Quizfragen, 776 Karteikarten. Andere Tracks (Technik, Sozi
 
 ## Nächste Schritte (priorisiert)
 1. Betreiber-Aufgaben abschließen (siehe SESSION_NOTES: `klasse.sql` mit Duellen, Admin-SQL, neue `index.html`).
-2. Quiz-Abwechslung, dann Erinnerungen.
+2. Erinnerungen per Push (Design nötig).
 3. Inhalte nach Klausurterminen: LG 5 (+3) und Politik (+3), dann Mathe II, Englisch, LG 1, Deutsch/Religion.
 4. Aufgeschobene Review-Punkte, vor allem Sicherheit (`search_path`, gesperrt melden).

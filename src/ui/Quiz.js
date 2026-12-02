@@ -95,7 +95,7 @@ export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) 
         <h1>${result.free ? (result.correct / list.length >= 0.67 ? 'Stark!' : 'Da geht noch was!') : result.mistakes ? (passed ? 'Alle Fehler ausgebügelt!' : 'Schon besser!') : passed ? (newlyPassed ? 'Thema geschafft!' : 'Stark wiederholt!') : 'Fast geschafft!'}</h1>
         <div class="big">${result.correct} von ${list.length}</div>
         <span class="xp-gain">+${xp} XP</span>
-        <p style="color:var(--ink-2);max-width:32ch">${result.free ? 'Falsche Antworten landen im Fehler-Training.' : result.mistakes ? 'Richtig beantwortete Fragen verschwinden aus deinem Fehler-Training.' : passed ? 'Die nächste Station ist frei. Weiter so!' : 'Ab 4 richtigen Antworten ist die Station geschafft. Falsche Fragen landen im Fehler-Training.'}</p>
+        <p style="color:var(--ink-2);max-width:32ch">${result.free ? 'Falsche Antworten aus den Lernzetteln landen im Fehler-Training, neu erzeugte Fragen nicht.' : result.mistakes ? 'Richtig beantwortete Fragen verschwinden aus deinem Fehler-Training.' : passed ? 'Die nächste Station ist frei. Weiter so!' : 'Ab 4 richtigen Antworten ist die Station geschafft. Falsche Fragen landen im Fehler-Training.'}</p>
       </div>
       <div class="q-spacer"></div>
       <div class="sheet-actions">

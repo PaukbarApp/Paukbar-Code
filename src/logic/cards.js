@@ -13,6 +13,9 @@ export function cardsForTopic(topic) {
   return cards;
 }
 
+// Turning a card round only makes sense if the explanation does not contain the term itself.
+export const canReverse = card => !String(card.back).toLowerCase().includes(String(card.front).toLowerCase());
+
 // A card shown forwards (term → explanation) or backwards (explanation → which term?).
 export const cardFaces = (card, reverse) => (reverse
   ? { label: 'Was ist gemeint?', front: card.back, back: `**${card.front}**` }

@@ -48,3 +48,9 @@ test('Karteikarten: only key terms (no quiz questions), each can be shown the ot
   assert.deepEqual(cardFaces(c, false), { label: 'Begriff', front: c.front, back: c.back });
   assert.deepEqual(cardFaces(c, true), { label: 'Was ist gemeint?', front: c.back, back: `**${c.front}**` });
 });
+
+test('a card is only turned round when the explanation does not give the term away', async () => {
+  const { canReverse } = await import('../../src/logic/cards.js');
+  assert.equal(canReverse({ front: 'Skimming', back: 'Beim **Skimming** liest du quer.' }), false);
+  assert.equal(canReverse({ front: 'Marktanteil', back: 'Absatz ÷ Marktvolumen' }), true);
+});

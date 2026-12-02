@@ -67,7 +67,7 @@ export function RandomExamSheet() {
   const [level, setLevel] = useState('mittel');
   const [picked, setPicked] = useState(subjects.map(s => s.id));
   const go = () => {
-    const items = mixGenerated(pickRandomQuestions(app.getState(), { count, level, subjectIds: picked }));
+    const items = mixGenerated(pickRandomQuestions(app.getState(), { count, level, subjectIds: picked }), Math.random, 1 / 3, level);
     app.closeSheet();
     app.openOverlay({ render: () => html`<${Quiz} items=${items} title="Zufallsprüfung" kind="random" />` });
   };

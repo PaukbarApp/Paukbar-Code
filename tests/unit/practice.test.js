@@ -76,3 +76,36 @@ test('multiple choice with several right answers: only the exact selection count
   assert.equal(isRight(q, null, [0]), false);
   assert.equal(isRight(q, null, [0, 1, 2]), false);
 });
+
+const HEADING = /^(definition|vorteile?|nachteile?|grenzen|eckdaten|inhalt in kürze|concept-map|formulierungshilfen)$|–|\?|\b(schritt|fall)\s*\d/i;
+const subjectTerms = id => new Set(getTopic(id).subject.topics.flatMap(t => termsOf(t)).map(x => x.term.toLowerCase()));
+
+test('review fixes: multi distractors never come from the same subject; no headings; short definitions; answer not given away', () => {
+  for (const s of SUBJECTS) for (const tp of s.topics) for (let seed = 1; seed <= 25; seed++) {
+    const qs = generatedQuestions(tp.id, mulberry32(seed));
+    const same = subjectTerms(tp.id);
+    const asked = [];
+    for (const q of qs) {
+      q.options.forEach(o => assert.ok(!HEADING.test(o) || q.kind === 'def', `${tp.id}: heading "${o}" as an option`));
+      if (q.kind === 'multi') q.options.forEach((o, i) => { if (!q.answers.includes(i)) assert.ok(!same.has(o.toLowerCase()), `${tp.id} seed ${seed}: "${o}" from the same subject`); });
+      if (q.kind === 'def') { q.options.forEach(o => assert.ok(o.length <= 160, `${tp.id}: option of ${o.length} chars`)); asked.push(q.term); }
+      if (q.kind === 'term') { assert.ok(!q.def.toLowerCase().includes(q.options[q.answer].toLowerCase()), `${tp.id}: answer inside the question`); asked.push(q.options[q.answer]); }
+    }
+    assert.equal(new Set(asked).size, asked.length, `${tp.id} seed ${seed}: a term asked twice`);
+  }
+});
+
+test('the regressions from the review are gone', () => {
+  for (const [id, seed, bad] of [['bv-nachfrage', 1, 'Bestimmungsfaktoren der Nachfrage'], ['bv-preis', 20, 'Lenkungsfunktion'], ['bi-zelle', 2, 'Chloroplast – Funktion'], ['de-sachtext', 2, 'Einleitung – formale Angaben']]) {
+    const multi = generatedQuestions(id, mulberry32(seed)).find(q => q.kind === 'multi');
+    if (multi) assert.ok(!multi.options.some((o, i) => o === bad && !multi.answers.includes(i)), `${id}: ${bad} marked wrong`);
+  }
+});
+
+test('2–3 terms: questions still sound, Leicht gets no several-right-answers questions', () => {
+  const g = getTopic('bv-nachfrage').topic;
+  const few = { ...g, sheet: { ...g.sheet, mustKnow: g.sheet.mustKnow.slice(0, 2) } };
+  assert.ok(termsOf(few).length <= 2);
+  const items = Array.from({ length: 30 }, (_, i) => ({ topicId: 'bv-nachfrage', qi: i % 6 }));
+  for (let seed = 1; seed < 10; seed++) assert.ok(mixGenerated(items, mulberry32(seed), 1 / 3, 'leicht').every(it => !it.q || it.q.type === 'mc'));
+});

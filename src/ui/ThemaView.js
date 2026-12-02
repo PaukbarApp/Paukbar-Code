@@ -13,7 +13,7 @@ export function ThemaView({ topicId }) {
   const best = app.state.progress[topicId]?.best;
   const phases = [
     { id: 'zettel', n: 1, title: 'Lernzettel lesen', sub: 'Alles Wichtige auf einer Seite, mit Beispiel und Prüfungsfallen.', btn: 'Lernzettel ansehen', done: p.zettel, go: () => app.openZettel(topicId) },
-    { id: 'cards', n: 2, title: 'Karteikarten', sub: 'Begriffe und Fragen wiederholen, bis sie sitzen.', btn: 'Karteikarten', done: p.cards, go: () => app.openCards(topicId) },
+    { id: 'cards', n: 2, title: 'Karteikarten', sub: 'Begriffe wiederholen, bis sie sitzen – manchmal andersrum.', btn: 'Karteikarten', done: p.cards, go: () => app.openCards(topicId) },
     { id: 'quiz', n: 3, title: 'Quiz', sub: best !== undefined ? `Bestes Ergebnis: ${best} von 6 · ab 4 geschafft` : '6 Fragen · ab 4 richtigen ist das Thema geschafft.', btn: 'Quiz starten', done: p.quiz, go: () => app.startQuiz(topicId) },
   ];
   if (p.mistakes) phases.push({ id: 'mistakes', n: 4, title: 'Fehler wiederholen', sub: `${p.mistakes} ${p.mistakes === 1 ? 'Frage' : 'Fragen'}, die du falsch hattest.`, btn: 'Fehler wiederholen', done: false, go: () => app.openMistakes(topicId) });
