@@ -36,7 +36,8 @@ export function ReportSheet({ entry, onDone }) {
 }
 
 // One Börse entry, full screen: pages to swipe (pictures or PDF pages drawn here), star, bookmark, download, report.
-export function EntryViewer({ entry, onChange }) {
+// moderation: opened by the admin (no star, bookmark or report – the entry may not be public).
+export function EntryViewer({ entry, onChange, moderation = false }) {
   const app = useApp();
   const [e, setE] = useState(entry);
   const [pages, setPages] = useState(null);
@@ -91,10 +92,10 @@ export function EntryViewer({ entry, onChange }) {
       : !pages?.length ? html`<p class="entry-meta">${e.kind === 'pdf' ? 'PDF wird geöffnet …' : 'Lädt …'}</p>`
       : html`<${PageSwiper} pages=${pages.filter(Boolean)} title=${e.title} />`}
     <div class="ev-acts">
-      ${!e.mine && html`<button class="bstar" aria-label="Hilfreich" aria-pressed=${e.iVoted} onClick=${star}><${IconStar} />${e.helpful}</button>`}
-      <button class="bsave" aria-label="Speichern" aria-pressed=${e.iSaved} onClick=${save}><${IconBookmark} fill=${e.iSaved ? 'currentColor' : 'none'} />${e.iSaved ? 'Gespeichert' : 'Speichern'}</button>
+      ${!e.mine && !moderation && html`<button class="bstar" aria-label="Hilfreich" aria-pressed=${e.iVoted} onClick=${star}><${IconStar} />${e.helpful}</button>`}
+      ${!moderation && html`<button class="bsave" aria-label="Speichern" aria-pressed=${e.iSaved} onClick=${save}><${IconBookmark} fill=${e.iSaved ? 'currentColor' : 'none'} />${e.iSaved ? 'Gespeichert' : 'Speichern'}</button>`}
       <button class="btn small line" disabled=${!files} onClick=${download}><${IconDownload} />Herunterladen</button>
-      ${!e.mine && (reported ? html`<button class="btn small ghost" disabled>Gemeldet</button>` : html`<button class="btn small ghost" onClick=${report}>Melden</button>`)}
+      ${!e.mine && !moderation && (reported ? html`<button class="btn small ghost" disabled>Gemeldet</button>` : html`<button class="btn small ghost" onClick=${report}>Melden</button>`)}
     </div>
   </div></div>`;
 }

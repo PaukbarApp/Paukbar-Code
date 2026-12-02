@@ -10,11 +10,12 @@ export const TABS = [
   { id: 'profile', label: 'Profil', Icon: IconUser },
 ];
 
-export function TabBar({ tab, onTab, hasKi }) {
+// dots: { tabId: true } shows a small dot (e.g. open admin tasks at Profil).
+export function TabBar({ tab, onTab, hasKi, dots = {} }) {
   return html`<nav class="tabbar" aria-label="Hauptnavigation">
     <div class="tabbar-inner" role="tablist">
       ${TABS.filter(t => hasKi || t.id !== 'ki').map(({ id, label, Icon }) => html`<button class="tab" role="tab" aria-selected=${tab === id ? 'true' : 'false'} onClick=${() => onTab(id)}>
-        <span class="tab-ico"><${Icon} /></span>${label}
+        <span class="tab-ico"><${Icon} />${dots[id] && html`<span class="tab-dot" aria-hidden="true"></span>`}</span>${label}
       </button>`)}
     </div>
   </nav>`;

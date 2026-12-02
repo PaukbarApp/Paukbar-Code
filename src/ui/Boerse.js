@@ -3,7 +3,7 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
-import { IconX, IconStar, IconBookmark } from './icons.js';
+import { IconStar, IconBookmark } from './icons.js';
 import { subjectsForProfile, plannerSubject, getSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import { SHEET_PAGES } from '../logic/sheetImage.js';
@@ -29,18 +29,8 @@ export function PageSwiper({ pages, title, labels = null }) {
   </div>`;
 }
 
-// A shared note with all its pages.
-export function ZettelViewer({ z }) {
-  const app = useApp();
-  const pages = z.pages?.length ? z.pages : [z.imageUrl];
-  return html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner zv">
-    <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1></div>
-    <${PageSwiper} pages=${pages} title=${z.title} />
-  </div></div>`;
-}
-
 // One entry as a card: preview, title, subject · category · date, classes; star and bookmark (not for gone entries).
-export function EntryCard({ e, onOpen, onChange, actions = true, children = null }) {
+export function EntryCard({ e, onOpen, onChange, actions = true, cls = '', children = null }) {
   const app = useApp();
   const [st, setSt] = useState({ helpful: e.helpful, iVoted: e.iVoted, iSaved: e.iSaved });
   useEffect(() => setSt({ helpful: e.helpful, iVoted: e.iVoted, iSaved: e.iSaved }), [e]);
@@ -55,7 +45,7 @@ export function EntryCard({ e, onOpen, onChange, actions = true, children = null
     catch { app.toast('Hat nicht geklappt. Bist du online?'); }
   };
   const badge = e.kind === 'pdf' ? `PDF · ${e.pageCount} S.` : e.pageCount > 1 ? `${e.pageCount} Seiten` : '';
-  return html`<div class=${`bcard ${gone ? 'gone' : ''}`} style=${`--c:${s.color}`}>
+  return html`<div class=${`bcard ${cls} ${gone ? 'gone' : ''}`} style=${`--c:${s.color}`}>
     <button class=${`bthumb ${e.thumbUrl ? '' : 'pdf'}`} disabled=${gone} onClick=${() => onOpen(e)} aria-label=${`Öffnen: ${e.title}`}>
       ${e.thumbUrl ? html`<img src=${e.thumbUrl} alt="" loading="lazy" />` : html`<span>${e.kind === 'pdf' ? 'PDF' : '…'}</span>`}${badge && html`<span class="bpages">${badge}</span>`}</button>
     <div class="binfo"><b>${e.title}</b><span class="entry-meta">${s.name} · ${CATEGORY_LABEL[e.category] || 'Lernzettel'}${e.createdAt ? ` · ${formatDE(e.createdAt.slice(0, 10))}` : ''}</span>

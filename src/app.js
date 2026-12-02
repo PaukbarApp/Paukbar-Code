@@ -142,6 +142,16 @@ export function App({ store, initialState, caps, server = null, account: initial
     return () => { off?.(); removeEventListener('online', retry); };
   }, []);
 
+  // Admin: number of Börse entries waiting for a decision (dot at the Profil tab); checked on every tab change.
+  const isAdmin = !!(server && account?.isAdmin);
+  const [adminOpen, setAdminOpen] = useState(0);
+  useEffect(() => {
+    if (!isAdmin) { setAdminOpen(0); return undefined; }
+    let alive = true;
+    server.adminOpenCount().then(n => alive && setAdminOpen(n)).catch(() => {});
+    return () => { alive = false; };
+  }, [isAdmin, tab]);
+
   // Website: who of my class is online, duel invites, and duel links (#duel=<id>).
   const classLive = useClassLive(server, account, state.profile.name, ownLook(state));
   // Keep only unlocked looks stored (after reset, restore or the other device's state).
@@ -185,7 +195,7 @@ export function App({ store, initialState, caps, server = null, account: initial
     return () => clearTimeout(t);
   }, [timer]);
 
-  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer, server, account, setAccount, syncStatus, classLive };
+  const ctx = { ...api, state, today, caps, store, tab, overlay, kiCtx, setKiCtx, chat, setChat, timer, setTimer, server, account, setAccount, syncStatus, classLive, adminOpen, setAdminOpen };
 
   if (!state.profile.onboarded) {
     return html`<${AppCtx.Provider} value=${ctx}><${Onboarding} onDone=${p => api.dispatch(A.completeOnboarding, p)} /><//>`;
@@ -203,7 +213,7 @@ export function App({ store, initialState, caps, server = null, account: initial
       <${Header} />
       <main>${page}</main>
     </div>
-    <${TabBar} tab=${tab} onTab=${api.goTab} hasKi=${!!caps.sample} />
+    <${TabBar} tab=${tab} onTab=${api.goTab} hasKi=${!!caps.sample} dots=${{ profile: adminOpen > 0 }} />
     ${overlays.map(o => html`<${Fragment} key=${o.oid}>${o.render()}<//>`)}
     ${sheet?.()}
     ${!state.tourDone && tab === 'learn' && !overlay && html`<${Tour} hasKi=${!!caps.sample} onDone=${() => api.dispatch(A.finishTour)} />`}

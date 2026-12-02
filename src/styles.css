@@ -888,3 +888,16 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .ev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ev-acts .btn svg { width: 18px; height: 18px; }
 .saved-boerse { margin-bottom: 16px; }
+.tab-ico { position: relative; }
+.tab-dot { position: absolute; top: 1px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: #e03131; border: 2px solid var(--bg); }
+.admin-tabs { margin: 0 0 6px; flex-wrap: wrap; }
+.admin-tabs button { flex: 1 1 auto; }
+.admin-tabs .pill { padding: 0 7px; font-size: 12px; background: var(--primary); color: #fff; }
+.acard .acts, .admin-store .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-boerse .bmine { display: grid; gap: 6px; }
+.admin-mod, .admin-store { margin-top: 14px; }
+.mod-pick { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
+.mod-pick legend { font: 700 18px/1.2 var(--display); margin-bottom: 6px; padding: 0; }
+.mod-pick label { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
+.mod-pick input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+.mod-n { max-width: 160px; margin: 4px 0 0; }
