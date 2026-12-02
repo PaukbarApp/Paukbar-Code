@@ -61,29 +61,6 @@ test('an expired or wrong code becomes bad_code; rate limits become rate_limited
   assert.equal(await code(s.sendCode('a@x.de')), 'rate_limited');
 });
 
-test('uploadZettel puts the JPEG into the own folder and creates the row', async () => {
-  const client = mockClient({ answers: {
-    'from:profiles': { data: { newsletter: false, is_admin: false, banned: false, approved_count: 0 }, error: null },
-    'from:zettel': { data: { id: 'z1', status: 'pending' }, error: null },
-  } });
-  const s = createSupabaseServer({ client });
-  const r = await s.uploadZettel({ title: 'Polynomdivision', subjectId: 'mathe', blob: new Blob(['x'], { type: 'image/jpeg' }) });
-  assert.deepEqual(r, { id: 'z1', status: 'pending' });
-  const up = client.calls.find(c => c[0] === 'upload');
-  assert.equal(up[1], 'zettel');
-  assert.match(up[2], /^uid-1\/[0-9a-f-]{36}\.jpg$/);
-  assert.equal(up[3].contentType, 'image/jpeg');
-  const ins = client.calls.find(c => c[0] === 'from:zettel.insert');
-  assert.deepEqual(ins[1], { title: 'Polynomdivision', subject_id: 'mathe', image_path: up[2], cohort: null, more_paths: [] });
-});
-
-test('a banned account cannot upload, nothing is stored', async () => {
-  const client = mockClient({ answers: { 'from:profiles': { data: { banned: true }, error: null } } });
-  const s = createSupabaseServer({ client });
-  assert.equal(await code(s.uploadZettel({ title: 'x', subjectId: 'mathe', blob: new Blob(['x']) })), 'banned');
-  assert.equal(client.calls.some(c => c[0] === 'upload'), false);
-});
-
 test('admin functions refused by the database become forbidden', async () => {
   const s = createSupabaseServer({ client: mockClient({ answers: { 'rpc:admin_stats': { data: null, error: { code: '42501', message: 'forbidden' } } } }) });
   assert.equal(await code(s.adminStats()), 'forbidden');

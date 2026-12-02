@@ -4,10 +4,27 @@ import { createClient } from '@supabase/supabase-js';
 import { getTopic } from '../content/catalog.js';
 import { peerLook } from '../logic/pass.js';
 
-const BUCKET = 'zettel';
-const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
-// The database has no zettel.cohort yet (schema.sql not run again): the Börse keeps working without classes.
-const noCohortColumn = e => ['42703', 'PGRST204'].includes(e?.cause?.code) && /cohort|more_paths/.test(String(e?.cause?.message));
+const BUCKET = 'zettel'; // old public pictures (before Börse phase 1)
+const MATERIALS = 'materials'; // private bucket for everything new
+const PAGE = 30;
+const FN_CODES = ['bad_pdf', 'pdf_encrypted', 'too_big', 'too_many_pages', 'bad_image', 'missing_file', 'bad_meta', 'bad_paths', 'not_found', 'reason_required', 'rate_limited', 'banned', 'forbidden', 'not_signed_in'];
+const fail = code => { throw Object.assign(new Error(code), { code }); };
+
+// Upload with progress straight into the signed quarantine link (Supabase Storage "upload/sign").
+function xhrPut(url, blob, type, onBytes, apikey) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url);
+    x.setRequestHeader('content-type', type);
+    x.setRequestHeader('x-upsert', 'false');
+    if (apikey) x.setRequestHeader('apikey', apikey);
+    x.upload.onprogress = e => { if (e.lengthComputable) onBytes?.(e.loaded); };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(Object.assign(new Error('upload'), { code: x.status === 413 ? 'too_big' : 'server' })));
+    x.onerror = () => reject(Object.assign(new Error('offline'), { code: 'offline' }));
+    x.send(blob);
+  });
+}
+const fetchBlobDefault = async url => { const r = await fetch(url); if (!r.ok) fail('not_found'); return r.blob(); };
 
 function toError(e) {
   const err = code => Object.assign(new Error(code), { code, cause: e });
@@ -16,7 +33,7 @@ function toError(e) {
   if (/\bbad_code\b/.test(msg)) return err('bad_code');
   if (/no_class/.test(msg)) return err('no_class');
   if (/too_many_attempts/.test(msg)) return err('too_many_attempts');
-  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest', 'bad_timetable', 'timetable_changed']) if (msg.includes(c)) return err(c);
+  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest', 'bad_timetable', 'timetable_changed', 'reason_required', 'bad_meta', 'bad_paths', 'not_found']) if (msg.includes(c)) return err(c);
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -43,7 +60,7 @@ const duelOut = d => ({
 
 const readSavedSession = () => { try { return JSON.parse(localStorage.getItem('paukbar:auth')); } catch { return null; } };
 
-export function createSupabaseServer({ url, key, client, readSaved = readSavedSession } = {}) {
+export function createSupabaseServer({ url, key, client, readSaved = readSavedSession, put = null, fetchBlob = fetchBlobDefault } = {}) {
   const leaving = new Map(); // topic -> removal still running
   const sb = client || createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'paukbar:auth' } });
   const files = sb.storage.from(BUCKET);
@@ -54,7 +71,40 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     if (!u) throw Object.assign(new Error('not_signed_in'), { code: 'not_signed_in' });
     return u.id;
   };
-  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, cohort: z.cohort || null, imageUrl: publicUrl(z.image_path), pages: [z.image_path, ...(z.more_paths || [])].map(publicUrl), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
+  const privateFiles = sb.storage.from(MATERIALS);
+  const putFile = put || ((u, blob, type, onBytes) => xhrPut(u, blob, type, onBytes, key));
+  // Calls the Edge Function "materials"; its { error } code survives (bad_pdf, too_big, …).
+  const fn = async body => {
+    let res;
+    try { res = await sb.functions.invoke('materials', { body }); } catch (e) { throw toError(e); }
+    if (!res.error) return res.data;
+    let c = null;
+    try { c = (await res.error.context?.json?.())?.error; } catch { /* no JSON body */ }
+    if (FN_CODES.includes(c)) fail(c);
+    if (res.error.name === 'FunctionsFetchError' || res.error.name === 'FunctionsRelayError') fail('offline');
+    throw toError(res.error);
+  };
+  const entryOut = r => ({
+    id: r.id, title: r.title, description: r.description || '', subjectId: r.subject_id, category: r.category, kind: r.kind, cohorts: r.cohorts || [],
+    status: r.status, mine: !!r.mine, createdAt: r.created_at, helpful: r.helpful || 0, iVoted: !!r.i_voted, iSaved: !!r.i_saved,
+    pageCount: r.page_count || 1, fileName: r.file_name || null, fileSize: r.file_size || null, legacy: r.bucket === 'zettel', thumbUrl: null,
+    rejectReason: r.reject_reason || null, deletedByAdmin: !!r.deleted_by_admin, available: r.available ?? true,
+    ...(r.owner ? { ownerId: r.owner, ownerName: r.owner_name, reports: Number(r.reports) || 0, reportReasons: r.report_reasons || [] } : {}),
+    files: { bucket: r.bucket, file: r.file_path || null, pages: [r.image_path, ...(r.more_paths || [])].filter(Boolean), thumb: r.thumb_path || null },
+  });
+  // Previews: old entries by their public link, new ones by one batch of 10-minute links.
+  const withThumbs = async rows => {
+    const list = (rows || []).map(entryOut);
+    const sign = list.filter(e => !e.legacy && e.files.thumb).map(e => e.files.thumb);
+    let urls = {};
+    if (sign.length) {
+      const signed = await run(() => privateFiles.createSignedUrls(sign, 600));
+      urls = Object.fromEntries((signed || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
+    }
+    for (const e of list) e.thumbUrl = e.legacy ? (e.files.thumb || e.files.pages[0] ? publicUrl(e.files.thumb || e.files.pages[0]) : null) : urls[e.files.thumb] || null;
+    return list;
+  };
+  const purgeQuietly = async () => { try { await fn({ action: 'purge' }); } catch { /* function not set up yet: the queue keeps the files */ } };
 
   const server = {
     async sendCode(email) { await run(() => sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })); },
@@ -107,56 +157,56 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     },
     async putThumb(id, dataUrl) { const me = await uid(); await run(() => sb.from('user_thumbs').upsert({ user_id: me, id, data_url: dataUrl })); },
 
-    async listZettel({ subjectId, cohort } = {}) {
-      const me = (await user())?.id || null;
-      const query = withCohort => run(() => {
-        let q = sb.from('zettel').select(`id, title, subject_id, ${withCohort ? 'cohort, more_paths, ' : ''}image_path, status, owner, created_at`).order('created_at', { ascending: false }).limit(200);
-        if (subjectId) q = q.eq('subject_id', subjectId);
-        if (withCohort && cohort && COHORT.test(cohort)) q = q.or(`cohort.eq.${cohort},cohort.is.null`); // checked format only
-        return q;
-      });
-      let rows;
-      try { rows = await query(true); } catch (e) { if (!noCohortColumn(e)) throw e; rows = await query(false); }
-      return (rows || []).filter(z => z.status === 'visible' || z.owner === me).map(note(me));
+    // Börse (supabase/schema.sql + Edge Function "materials").
+    async listBoerse({ subjectId = null, category = null, cohort = null, sort = 'new', offset = 0 } = {}) {
+      const rows = await run(() => sb.rpc('list_boerse', { p_subject: subjectId, p_category: category, p_cohort: cohort, p_sort: sort, p_offset: offset }));
+      return { items: await withThumbs((rows || []).slice(0, PAGE)), more: (rows || []).length > PAGE };
     },
-    // Several pages (blobs) become ONE note: cover = image_path, the rest = more_paths.
-    async uploadZettel({ title, subjectId, blob, blobs = null, cohort = null }) {
-      const me = await uid();
-      if ((await server.getProfile()).banned) throw Object.assign(new Error('banned'), { code: 'banned' });
-      const list = blobs?.length ? blobs.slice(0, 6) : [blob];
-      const paths = [];
-      try {
-        for (const b of list) { const path = `${me}/${crypto.randomUUID()}.jpg`; await run(() => files.upload(path, b, { contentType: 'image/jpeg', upsert: false })); paths.push(path); }
-        const insert = values => run(() => sb.from('zettel').insert(values).select('id, status').single());
-        try {
-          const row = await insert({ title, subject_id: subjectId, image_path: paths[0], cohort: COHORT.test(cohort || '') ? cohort : null, more_paths: paths.slice(1) });
-          return { id: row.id, status: row.status };
-        } catch (e) {
-          if (!noCohortColumn(e)) throw e;
-          // Older database (schema.sql not run again): one note per page, like before.
-          const rows = [];
-          for (let i = 0; i < paths.length; i++) rows.push(await insert({ title: paths.length > 1 ? `${title} (Seite ${i + 1}/${paths.length})` : title, subject_id: subjectId, image_path: paths[i] }));
-          return { id: rows[0].id, status: rows.some(r => r.status === 'pending') ? 'pending' : rows[0].status };
-        }
-      } catch (e) {
-        if (paths.length) { try { await files.remove(paths); } catch { /* best effort */ } }
-        throw e;
-      }
+    async myEntries() { await uid(); return withThumbs(await run(() => sb.rpc('my_zettel'))); },
+    async savedEntries() { await uid(); return withThumbs(await run(() => sb.rpc('my_saved_zettel'))); },
+    // The files of one entry: old pictures stay public links; new files come with 60-second links and are
+    // loaded into memory right away (so an expired link never breaks the viewer).
+    async entryFiles(e) {
+      if (e.legacy) return { pages: e.files.pages.map(publicUrl) };
+      const paths = e.kind === 'pdf' ? [e.files.file] : e.files.pages;
+      const signed = await run(() => privateFiles.createSignedUrls(paths, 60));
+      const blobs = [];
+      for (const x of signed || []) { if (!x.signedUrl) fail('not_found'); try { blobs.push(await fetchBlob(x.signedUrl)); } catch (err) { throw toError(err); } }
+      return e.kind === 'pdf' ? { pdf: blobs[0] } : { images: blobs };
     },
-    async reportZettel(id) {
+    async uploadEntry({ title, description = '', subjectId, category, cohorts = [], pdf = null, fileName = null, images = [], thumb, pageCount = 0, onProgress } = {}) {
       await uid();
-      try { await run(() => sb.from('zettel_reports').insert({ zettel_id: id })); }
-      catch (e) { if (e.code !== 'duplicate') throw e; }
+      const kind = pdf ? 'pdf' : 'images';
+      const meta = { title, description, subject_id: subjectId, category, kind, cohorts, pages: pdf ? pageCount : images.length, file_name: pdf ? fileName : null, file_size: pdf ? pdf.size : null };
+      const started = await fn({ action: 'start', meta });
+      const byKey = { thumb, ...(pdf ? { file: pdf } : Object.fromEntries(images.map((b, i) => [`p${i + 1}`, b]))) };
+      const total = Object.values(byKey).reduce((x, b) => x + (b?.size || 0), 0) || 1;
+      let done = 0;
+      for (const u of started.uploads || []) {
+        const blob = byKey[u.key];
+        if (!blob) fail('missing_file');
+        await putFile(u.url, blob, u.key === 'file' ? 'application/pdf' : 'image/jpeg', b => onProgress?.(Math.min(0.99, (done + b) / total)));
+        done += blob.size;
+      }
+      const r = await fn({ action: 'finish', id: started.id });
+      onProgress?.(1);
+      return { id: started.id, status: r.status };
     },
-    async deleteZettel(id) {
-      const me = await uid();
-      const own = cols => run(() => sb.from('zettel').select(cols).eq('id', id).eq('owner', me).maybeSingle());
-      let row;
-      try { row = await own('image_path, more_paths'); } catch (e) { if (!noCohortColumn(e)) throw e; row = await own('image_path'); }
-      if (!row) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
-      await run(() => sb.from('zettel').delete().eq('id', id));
-      try { await files.remove([row.image_path, ...(row.more_paths || [])]); } catch { /* row is gone, files are orphaned at worst */ }
+    async toggleHelpful(id) { await uid(); return run(() => sb.rpc('toggle_helpful', { p_id: id })); },
+    async toggleSaved(id) { await uid(); return run(() => sb.rpc('toggle_saved', { p_id: id })); },
+    async reportEntry(id, reason = '') { await uid(); await run(() => sb.rpc('report_zettel', { p_id: id, p_reason: reason })); },
+    async updateEntry(id, { title, description = '', subjectId, category, cohorts = [] }) {
+      await uid();
+      await run(() => sb.rpc('update_zettel_meta', { p_id: id, p_title: title, p_description: description, p_subject: subjectId, p_category: category, p_cohorts: cohorts }));
     },
+    // Old public entries are deleted for good (and their public pictures right away); new ones go to the trash.
+    async deleteEntry(id) {
+      await uid();
+      const r = await run(() => sb.rpc('delete_zettel', { p_id: id }));
+      if (r?.final && r.paths?.length) { try { await run(() => files.remove(r.paths)); } catch { /* the clean-up queue has them */ } }
+      return { final: !!r?.final };
+    },
+    async restoreEntry(id) { await uid(); await run(() => sb.rpc('restore_zettel', { p_id: id })); },
 
     // Classes (supabase/klasse.sql).
     async createClass(name) { await uid(); return run(() => sb.rpc('create_class', { class_name: name })); },
@@ -267,15 +317,18 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       const topSubjects = Object.entries(bySubject).map(([subjectId, n]) => ({ subjectId, n })).sort((a, b) => b.n - a.n).slice(0, 5);
       return { users: s.users, active7: s.active7, xpTotal: Number(s.xp_total) || 0, quizTotal: s.quiz_total, topSubjects };
     },
-    async adminPending() {
-      const rows = await run(() => sb.rpc('admin_pending'));
-      return (rows || []).map(z => ({ ...note(null)(z), ownerId: z.owner, reports: z.reports }));
+    async adminQueue(tab) { return withThumbs(await run(() => sb.rpc('admin_queue', { p_tab: tab }))); },
+    async adminModerate(id, action, reason = '') {
+      await run(() => sb.rpc('admin_moderate', { p_id: id, p_action: action, p_reason: reason }));
+      if (action === 'remove' || action === 'purge') await purgeQuietly(); // removed files go right away
     },
-    async adminSetStatus(id, status) { await run(() => sb.rpc('admin_set_status', { zettel_id: id, new_status: status })); },
-    async adminDelete(id) {
-      const paths = [].concat((await run(() => sb.rpc('admin_delete', { zettel_id: id }))) || []).filter(Boolean); // older database: one path
-      if (paths.length) { try { await files.remove(paths); } catch { /* best effort */ } }
-    },
+    async adminSetCohorts(id, cohorts) { await run(() => sb.rpc('admin_set_cohorts', { p_id: id, p_cohorts: cohorts })); },
+    async adminModeration() { const m = await run(() => sb.rpc('admin_get_moderation')); return { mode: m?.mode || 'erste', firstN: m?.first_n || 2 }; },
+    async adminSetModeration(mode, firstN) { await run(() => sb.rpc('admin_set_moderation', { p_mode: mode, p_first_n: firstN })); },
+    async adminOpenCount() { return Number(await run(() => sb.rpc('admin_open_count'))) || 0; },
+    async adminStorage() { const u = await run(() => sb.rpc('admin_storage_usage')); return { totalBytes: Number(u?.total_bytes) || 0, trashBytes: Number(u?.trash_bytes) || 0 }; },
+    async adminEmptyTrash() { const n = await run(() => sb.rpc('admin_empty_trash')); await purgeQuietly(); return Number(n) || 0; },
+    async adminCleanup() { const r = await fn({ action: 'purge' }); return { deleted: Number(r?.deleted) || 0 }; },
     async adminBan(userId, banned) { await run(() => sb.rpc('admin_ban', { target: userId, is_banned: !!banned })); },
     async adminNewsletterList() { return ((await run(() => sb.rpc('admin_newsletter'))) || []).map(r => r.email); },
   };

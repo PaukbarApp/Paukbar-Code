@@ -1,15 +1,16 @@
-// In-memory stand-in for the Paukbar server. Mirrors the rules of supabase/schema.sql
-// (first 3 notes need approval, 3 reports hide a note, banned users cannot post) so unit
-// and e2e tests can run without a network. The login code is always 123456.
+// In-memory stand-in for the Paukbar server. Mirrors the rules of supabase/schema.sql (Börse: one central
+// exchange, classes only sort; first 2 approvals checked; 3 reports hide an entry; trash; banned users cannot
+// upload) so unit and e2e tests can run without a network. The login code is always 123456.
 import { getTopic } from '../content/catalog.js';
 import { defaultState } from '../state/schema.js';
 import { todayKey, weekOf } from '../logic/dates.js';
 import { duelPoints } from '../logic/duel.js';
 import { createDuelGame } from '../logic/duelGame.js';
 import { peerLook } from '../logic/pass.js';
+import { uploadError, LIMITS, PAGE_SIZE } from '../logic/boerse.js';
 
-const APPROVALS_NEEDED = 3;
 const REPORTS_TO_HIDE = 3;
+const COHORT_RE = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
 
 const fail = code => { const e = new Error(code); e.code = code; throw e; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -23,13 +24,13 @@ async function toDataUrl(blob) {
 // Test switches: signedIn (email with a saved session), seedXp (new accounts start with progress).
 export function createFakeServer({ latencyMs = 0, offline = false, signedIn = null, seedXp = 0 } = {}) {
   const users = new Map(); // email -> user
-  const zettel = new Map(); // id -> note
+  const zettel = new Map(); // id -> Börse entry (like table zettel)
+  const moderation = { mode: 'erste', firstN: 2 };
   const classes = new Map(); // id -> { id, code, name }
   let classEntries = []; // { classId, author, ref, ... }
   const duels = new Map(); // id -> duel (like supabase/klasse.sql)
   const topics = new Map(); // realtime channel name -> Set of subscribers
   const timetables = new Map(); // classId -> timetable (like class_timetable)
-  const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
   let current = null; // email
   let n = 0;
   let lastT = 0;
@@ -42,7 +43,19 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const need = () => me() || fail('not_signed_in');
   const admin = () => { const u = need(); if (!u.isAdmin) fail('forbidden'); return u; };
   const byId = id => [...users.values()].find(u => u.userId === id);
-  const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, cohort: z.cohort || null, imageUrl: z.imageUrl, pages: z.pages || [z.imageUrl], status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
+  // Börse: same read rule as can_read_zettel (no class condition; old entries readable without login).
+  const canRead = (z, u) => !!u?.isAdmin || (!!u && z.owner === u.userId && z.status !== 'uploading') || (z.status === 'visible' && (!!u || z.legacy));
+  const boerseOut = (z, u) => ({
+    id: z.id, title: z.title, description: z.description || '', subjectId: z.subjectId, category: z.category, kind: z.kind, cohorts: [...z.cohorts],
+    status: z.status, mine: !!u && z.owner === u.userId, createdAt: z.createdAt, helpful: z.votes.size, iVoted: !!u && z.votes.has(u.userId), iSaved: !!u && z.saves.has(u.userId),
+    pageCount: z.pageCount, fileName: z.fileName || null, fileSize: z.fileSize || null, legacy: !!z.legacy, thumbUrl: z.thumb || z.pages?.[0] || null,
+    rejectReason: u && (z.owner === u.userId || u.isAdmin) ? z.rejectReason || null : null, deletedByAdmin: !!z.deletedByAdmin, available: true,
+  });
+  const entry = id => zettel.get(id) || fail('not_found');
+  const startStatus = u => (moderation.mode === 'aus' ? 'visible' : moderation.mode === 'alle' ? 'pending' : u.approvedCount >= moderation.firstN ? 'visible' : 'pending');
+  const trash = (z, by, admin) => { if (z.status !== 'deleted') Object.assign(z, { prevStatus: z.status, status: 'deleted', deletedBy: by, deletedByAdmin: admin }); };
+  const restore = z => Object.assign(z, { status: z.prevStatus === 'visible' ? 'visible' : 'pending', prevStatus: null, deletedBy: null, deletedByAdmin: false });
+  const startsWith = async (blob, bytes) => { const b = new Uint8Array(await blob.slice(0, 8).arrayBuffer()); return bytes.every((x, i) => b[i] === x); };
 
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const myClass = () => { const u = me(); return u?.classId ? classes.get(u.classId) : null; };
@@ -109,35 +122,88 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     async getThumb(id) { return need().thumbs.get(id) ?? null; },
     async putThumb(id, dataUrl) { need().thumbs.set(id, dataUrl); },
 
-    async listZettel({ subjectId, cohort } = {}) {
+    // Börse (like supabase/schema.sql: list_boerse, svc_* upload, stars, saving, trash).
+    async listBoerse({ subjectId = null, category = null, cohort = null, sort = 'new', offset = 0 } = {}) {
       const u = me();
-      return [...zettel.values()]
-        .filter(z => z.status === 'visible' || (u && z.owner === u.userId))
-        .filter(z => !subjectId || z.subjectId === subjectId)
-        .filter(z => !cohort || !z.cohort || z.cohort === cohort)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map(z => note(z, u));
+      const all = [...zettel.values()]
+        .filter(z => z.status === 'visible' && canRead(z, u))
+        .filter(z => (!subjectId || z.subjectId === subjectId) && (!category || z.category === category) && (!cohort || !z.cohorts.length || z.cohorts.includes(cohort)))
+        .sort((a, b) => (sort === 'helpful' ? b.votes.size - a.votes.size : 0) || b.createdAt.localeCompare(a.createdAt));
+      return { items: all.slice(offset, offset + PAGE_SIZE).map(z => boerseOut(z, u)), more: all.length > offset + PAGE_SIZE };
     },
-    async uploadZettel({ title, subjectId, blob, blobs = null, cohort = null }) {
+    async myEntries() {
+      const u = need();
+      return [...zettel.values()].filter(z => z.owner === u.userId && z.status !== 'uploading').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(z => boerseOut(z, u));
+    },
+    async savedEntries() {
+      const u = need();
+      return [...zettel.values()].filter(z => z.saves.has(u.userId)).map(z => (z.status === 'visible' && canRead(z, u)
+        ? boerseOut(z, u)
+        : { ...boerseOut(z, u), available: false, thumbUrl: null }));
+    },
+    async entryFiles(e) {
+      const z = entry(e.id);
+      if (!canRead(z, me())) fail('forbidden');
+      return z.kind === 'pdf' ? { pdf: z.pdf } : { pages: [...z.pages] };
+    },
+    async uploadEntry({ title, description = '', subjectId, category, cohorts = [], pdf = null, fileName = null, images = [], thumb, pageCount = 0, onProgress } = {}) {
       const u = need();
       if (u.banned) fail('banned');
+      const problem = uploadError({ title, subjectId, category, cohorts, description, images: pdf ? 0 : images.length, pdfBytes: pdf ? Math.max(1, pdf.size) : 0, pdfPages: pageCount });
+      if (problem === 'too_big' || problem === 'too_many_pages') fail(problem);
+      if (problem || cohorts.some(c => !COHORT_RE.test(c)) || new Set(cohorts).size !== cohorts.length) fail('bad_meta');
+      if (pdf && !(await startsWith(pdf, [0x25, 0x50, 0x44, 0x46, 0x2d]))) fail('bad_pdf'); // %PDF-
+      for (const b of [...(pdf ? [] : images), thumb]) if (!b || !(await startsWith(b, [0xff, 0xd8, 0xff]))) fail('bad_image');
+      onProgress?.(1);
       const id = `z${++n}`;
-      const status = u.approvedCount >= APPROVALS_NEEDED ? 'visible' : 'pending';
-      const pages = await Promise.all((blobs?.length ? blobs.slice(0, 6) : [blob]).map(toDataUrl)); // several pages = one note
-      zettel.set(id, { id, owner: u.userId, title: String(title).slice(0, 80), subjectId, cohort: COHORT.test(cohort || '') ? cohort : null, imageUrl: pages[0], pages, status, reporters: new Set(), createdAt: new Date(Date.now() + n).toISOString() });
-      return { id, status };
+      zettel.set(id, {
+        id, owner: u.userId, title: String(title).trim().slice(0, LIMITS.title), description: String(description || '').trim(), subjectId, category, cohorts: [...cohorts],
+        kind: pdf ? 'pdf' : 'images', pdf, fileName: pdf ? fileName : null, fileSize: pdf ? pdf.size : images.reduce((x, b) => x + b.size, 0),
+        pages: pdf ? null : await Promise.all(images.map(toDataUrl)), thumb: await toDataUrl(thumb), pageCount: pdf ? pageCount : images.length,
+        status: startStatus(u), votes: new Set(), saves: new Set(), reporters: new Map(), createdAt: nextTs(),
+      });
+      return { id, status: zettel.get(id).status };
     },
-    async reportZettel(id) {
-      const u = need();
-      const z = zettel.get(id) || fail('not_found');
-      z.reporters.add(u.userId);
-      if (z.reporters.size >= REPORTS_TO_HIDE && z.status === 'visible') z.status = 'hidden';
+    async toggleHelpful(id) {
+      const u = need(), z = entry(id);
+      if (z.owner === u.userId) fail('forbidden');
+      if (z.status !== 'visible' || !canRead(z, u)) fail('not_found');
+      const on = !z.votes.delete(u.userId);
+      if (on) z.votes.add(u.userId);
+      return { on, count: z.votes.size };
     },
-    async deleteZettel(id) {
-      const u = need();
-      const z = zettel.get(id) || fail('not_found');
+    async toggleSaved(id) {
+      const u = need(), z = entry(id);
+      if (z.saves.delete(u.userId)) return { on: false };
+      if (z.status !== 'visible' || !canRead(z, u)) fail('not_found');
+      z.saves.add(u.userId);
+      return { on: true };
+    },
+    async reportEntry(id, reason = '') {
+      const u = need(), z = entry(id);
+      if (z.owner === u.userId) fail('forbidden');
+      if (z.status !== 'visible' || !canRead(z, u)) fail('not_found');
+      if (!z.reporters.has(u.userId)) z.reporters.set(u.userId, String(reason || '').trim().slice(0, LIMITS.report) || null);
+      if (z.reporters.size >= REPORTS_TO_HIDE) z.status = 'hidden';
+    },
+    async updateEntry(id, { title, description = '', subjectId, category, cohorts = [] }) {
+      const u = need(), z = entry(id);
       if (z.owner !== u.userId) fail('forbidden');
-      zettel.delete(id);
+      if (uploadError({ title, subjectId, category, cohorts, description, images: 1 }) || cohorts.some(c => !COHORT_RE.test(c))) fail('bad_meta');
+      Object.assign(z, { title: String(title).trim(), description: String(description || '').trim(), subjectId, category, cohorts: [...cohorts] });
+    },
+    async deleteEntry(id) {
+      const u = need(), z = entry(id);
+      if (z.owner !== u.userId) fail('forbidden');
+      if (z.legacy) { zettel.delete(id); return { final: true }; }
+      trash(z, u.userId, false);
+      return { final: false };
+    },
+    async restoreEntry(id) {
+      const u = need(), z = entry(id);
+      if (z.status !== 'deleted') fail('not_found');
+      if (z.owner !== u.userId || z.deletedByAdmin) fail('forbidden');
+      restore(z);
     },
 
     // Classes (like supabase/klasse.sql): one per person, code PREFIX-XXX, last one out closes it.
@@ -321,18 +387,39 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
         topSubjects: Object.entries(bySubject).map(([subjectId, count]) => ({ subjectId, n: count })).sort((a, b) => b.n - a.n).slice(0, 5),
       };
     },
-    async adminPending() {
+    async adminQueue(tab) {
       admin();
-      return [...zettel.values()].filter(z => z.status !== 'visible').map(z => ({ ...note(z, null), ownerId: z.owner, reports: z.reporters.size }));
+      const st = { pending: 'pending', recheck: 'hidden', rejected: 'rejected', trash: 'deleted' }[tab] || fail('bad_meta');
+      return [...zettel.values()].filter(z => z.status === st).map(z => ({
+        ...boerseOut(z, me()), ownerId: z.owner, ownerName: nameOf(z.owner), reports: z.reporters.size, reportReasons: [...z.reporters.values()].filter(Boolean),
+      }));
     },
-    async adminSetStatus(id, status) {
+    async adminModerate(id, action, reason = '') {
       admin();
-      const z = zettel.get(id) || fail('not_found');
-      if (z.status === 'pending' && status === 'visible') { const o = byId(z.owner); if (o) o.approvedCount++; }
-      if (status === 'visible') z.reporters.clear();
-      z.status = status;
+      const why = String(reason || '').trim();
+      if ((action === 'reject' || action === 'remove') && !why) fail('reason_required');
+      const z = entry(id);
+      if (action === 'approve') {
+        if (z.status === 'pending') { const o = byId(z.owner); if (o) o.approvedCount++; }
+        z.reporters.clear(); Object.assign(z, { status: 'visible', rejectReason: null });
+      } else if (action === 'reject') Object.assign(z, { status: 'rejected', rejectReason: why });
+      else if (action === 'recheck') z.status = 'hidden';
+      else if (action === 'remove') { if (z.legacy) zettel.delete(id); else trash(z, me().userId, true); }
+      else if (action === 'restore') { if (z.status !== 'deleted') fail('not_found'); restore(z); }
+      else if (action === 'purge') zettel.delete(id);
+      else fail('bad_meta');
     },
-    async adminDelete(id) { admin(); zettel.delete(id); },
+    async adminSetCohorts(id, cohorts) { admin(); const z = entry(id); if (cohorts.length > 3 || cohorts.some(c => !COHORT_RE.test(c))) fail('bad_meta'); z.cohorts = [...cohorts]; },
+    async adminModeration() { admin(); return { ...moderation }; },
+    async adminSetModeration(mode, firstN) { admin(); if (!['aus', 'erste', 'alle'].includes(mode) || !(firstN >= 1 && firstN <= 20)) fail('bad_meta'); Object.assign(moderation, { mode, firstN }); },
+    async adminOpenCount() { admin(); return [...zettel.values()].filter(z => z.status === 'pending' || z.status === 'hidden').length; },
+    async adminStorage() {
+      admin();
+      const all = [...zettel.values()];
+      return { totalBytes: all.reduce((x, z) => x + (z.fileSize || 0), 0), trashBytes: all.filter(z => z.status === 'deleted').reduce((x, z) => x + (z.fileSize || 0), 0) };
+    },
+    async adminEmptyTrash() { admin(); let k = 0; for (const [id, z] of zettel) if (z.status === 'deleted') { zettel.delete(id); k++; } return k; },
+    async adminCleanup() { admin(); return { deleted: 0 }; },
     async adminBan(userId, banned) { admin(); const u = byId(userId) || fail('not_found'); u.banned = !!banned; },
     async adminNewsletterList() { admin(); return [...users.values()].filter(u => u.newsletter).map(u => u.email); },
   };
@@ -411,6 +498,14 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
     };
   };
   server._makeAdmin = email => { newUser(email).isAdmin = true; };
+  // An entry from before the update (public bucket, readable without login, deleted for good).
+  server._seedLegacy = ({ owner, title, subjectId, cohort = null, status = 'visible', pages = 1 }) => {
+    const id = `z${++n}`;
+    const pic = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#fffdf6"/><text x="20" y="60" font-size="28">Alt</text></svg>');
+    zettel.set(id, { id, owner: newUser(owner).userId, title, description: '', subjectId, category: 'lernzettel', cohorts: cohort ? [cohort] : [], kind: 'images', pdf: null, fileName: null, fileSize: null,
+      pages: Array.from({ length: pages }, () => pic), thumb: null, pageCount: pages, status, legacy: true, votes: new Set(), saves: new Set(), reporters: new Map(), createdAt: nextTs() });
+    return id;
+  };
   server._as = async email => { newUser(email); current = email; };
   if (signedIn) { newUser(signedIn); current = signedIn; }
   return server;
