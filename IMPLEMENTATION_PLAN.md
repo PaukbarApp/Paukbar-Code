@@ -1,6 +1,6 @@
 # Paukbar – Großes Update: Klassen-Materialien (PDF), Bewerten & Speichern, Benachrichtigungen, Push, Admin-Moderation
 
-**Version 2 (überarbeitet)** · Stand 2026-12-02 · **Status: Plan zur Freigabe – bis zum ausdrücklichen GO wird kein Code geändert.**
+**Version 3 (Betreiber-Antworten eingearbeitet)** · Stand 2026-12-02 · **Status: Plan zur Freigabe – bis zum ausdrücklichen GO wird kein Code geändert.**
 **Grundlage:**
 - Code-Stand `c3f688f`: `supabase/schema.sql`, `storage.sql`, `klasse.sql`, `src/server/*`, `src/ui/*`, `build.mjs`.
 - Projektdateien `CLAUDE.md`, `PROJECT_STATUS.md`, `SESSION_NOTES.md`.
@@ -29,6 +29,18 @@
 
 ---
 
+## 0a. Betreiber-Entscheidungen (Version 3)
+
+| # | Entscheidung | Auswirkung im Plan |
+|---|---|---|
+| B1 | **Materialien sind für alle angemeldeten Paukbar-Nutzer sichtbar** (nicht nur die eigene Klasse), aber **nicht öffentlich im Internet**. | Material lebt in der **Börse** (Zettel-Reiter), nicht im Klasse-Reiter. Lesen: jede angemeldete Person, wenn freigegeben. Dateien bleiben im privaten Bucket mit 60-s-Links. |
+| B2 | Die **Klasse ordnet nur ein**: Wer in **derselben Klassengruppe** (z. B. FOW12) ist **und das Fach hat**, bekommt eine Benachrichtigung. | `materials.class_id` = Klasse des Uploaders (nur für Filter und Empfänger); `notify` geht an Mitglieder dieser Klasse mit dem Fach in ihrem Profil. |
+| B3 | Grenzen **10 MB / 40 Seiten** | wie geplant |
+| B4 | Der Betreiber prüft selbst: **„erste 2“** Uploads pro neuer Person | wie geplant |
+| B5 | **Papierkorb leert sich nie automatisch**; nur der Admin leert ihn. Wird es knapp, rüstet der Betreiber den Tarif auf. | Kein 30-Tage-Purge; „Papierkorb leeren“ im Admin; Speicheranzeige im Admin. |
+| B6 | Kurz gültige Download-Links (60 s) sind erklärt und in Ordnung. | wie geplant |
+| B7 | Börse und neue Materialien werden **ein System**. | Bestehende Börsen-Zettel werden in Phase 1 in `materials` übernommen (siehe 3.3). |
+
 ## 0. Änderungen gegenüber Version 1
 
 | # | Änderung | Grund |
@@ -39,7 +51,7 @@
 | 4 | **PDF-Zugriff:** Storage-RLS mit einer gemeinsamen Funktion `can_read_material()` plus sehr kurz gültige signierte URLs (60 s). Der Viewer lädt die Datei sofort in den Speicher. Vergleich mit Auth-Endpunkt in 4.4. | Entzug von Rechten soll fast sofort wirken. |
 | 5 | **Kosten:** keine erfundenen Preise. Einteilung in 4 Klassen, mit Zahlen nur als „Stand meines Wissens, prüfen“. | Kritische Prüfung gefordert. |
 | 6 | **Push-Zustellung:** In-App-Nachricht und Push-Versand sind getrennt. Es gibt eine Outbox-Tabelle `push_deliveries` mit Status, Sperre, Wiederholungen, Backoff, Behandlung toter Abos und Absicherung gegen Doppel-Push. | Zuverlässigkeit. |
-| 7 | **Löschkonzept:** vorläufig (30 Tage Papierkorb), endgültig, Lösch-Warteschlange gegen verwaiste Dateien, Kaskaden auch beim Konto- oder Klassenlöschen. | War in V1 nicht definiert. |
+| 7 | **Löschkonzept:** vorläufig (Papierkorb; V3: leert sich nie automatisch), endgültig, Lösch-Warteschlange gegen verwaiste Dateien, Kaskaden auch beim Konto- oder Klassenlöschen. | War in V1 nicht definiert. |
 | 8 | **Upload-Ablauf:** Upload in einen **Quarantäne-Pfad** per signierter Upload-URL (mit Fortschritt). Danach serverseitige Prüfung (Magic Bytes, PDF parsen, Seitenzahl) und Verschieben in den Endpfad. | Keine großen Dateien durch die Function schleusen; Prüfung vor Sichtbarkeit. |
 | 9 | **Phasen neu:** Phase 1 enthält alle Sicherheitsmechanismen der Materialien. Admin-Ereignisse und die volle Benutzerverwaltung bleiben in Phase 3. | Keine sicherheitskritische Funktion wird nachgezogen, wenn Frühere davon abhängen. |
 | 10 | **Weniger Einrichtungsaufwand:** eine Edge Function `materials` mit mehreren Aktionen statt drei. | Der Betreiber richtet sie im Dashboard selbst ein. |
@@ -97,7 +109,7 @@
 |---|---|---|
 | `anon` | nicht angemeldet | Supabase-Rolle |
 | Schüler | jede angemeldete Person | Supabase-Rolle `authenticated` |
-| Klassenmitglied | Schüler mit Zeile in `class_members` | `my_class_id()` (serverseitig aus `auth.uid()`) |
+| Klassenmitglied | Schüler mit Zeile in `class_members` (nur relevant für Benachrichtigungen und Filter, **nicht** für Leserechte) | `my_class_id()` (serverseitig aus `auth.uid()`) |
 | Eigentümer | Uploader eines Materials | `materials.owner = auth.uid()` |
 | Admin | Betreiber | `profiles.is_admin = true`, **nur per SQL-Editor** setzbar |
 | Server | Edge Functions | `service_role`, nur in Functions verfügbar, nie im Frontend |
@@ -148,7 +160,9 @@ Das **Audit-Log und die Moderations-Einstellungen** stehen schon in `material.sq
 ```sql
 materials (
   id uuid pk default gen_random_uuid(),
-  class_id uuid not null references classes(id) on delete cascade,      -- Dateien: siehe Purge-Queue (5.4)
+  class_id uuid references classes(id) on delete set null,   -- Klasse des Uploaders (Filter + Empfänger), darf leer sein
+  cohort text check (cohort ~ '^(fachabi|abi)-[a-z]{2,20}-1[0-3]$'),  -- Bildungsgang + Jahrgang (Filter wie heute in der Börse)
+  legacy_public boolean not null default false,              -- übernommene alte Börsen-Bilder (öffentlicher Bucket, siehe 3.3)
   owner uuid references auth.users(id) on delete cascade,
   category text not null check (category in ('mitschrift','lernzettel')),
   title text not null check (char_length(title) between 1 and 80),
@@ -156,9 +170,9 @@ materials (
   subject_id text check (char_length(subject_id) <= 40),
   subject_name text check (char_length(subject_name) <= 60),
   kind text not null check (kind in ('pdf','images')),
-  file_path text,                                   -- '<class_id>/<id>.pdf' (nach Prüfung)
+  file_path text,                                   -- '<owner>/<id>.pdf' im privaten Bucket (nach Prüfung)
   image_paths text[] not null default '{}' check (cardinality(image_paths) <= 6),
-  thumb_path text,                                  -- '<class_id>/<id>.thumb.jpg'
+  thumb_path text,                                  -- '<owner>/<id>.thumb.jpg'
   file_name text check (char_length(file_name) <= 120),
   file_size int check (file_size between 1 and 10485760),
   page_count int check (page_count between 1 and 40),
@@ -170,7 +184,8 @@ materials (
   created_at timestamptz default now(), updated_at timestamptz default now(),
   unique (file_path)
 );
-create index on materials (class_id, status, created_at desc);
+create index on materials (status, created_at desc);
+create index on materials (class_id, subject_id);
 
 material_votes  (material_id uuid references materials on delete cascade, user_id uuid references auth.users on delete cascade, created_at, primary key (material_id, user_id));
 material_saves  (material_id uuid references materials on delete cascade, user_id uuid references auth.users on delete cascade, created_at, primary key (material_id, user_id));
@@ -190,7 +205,7 @@ upload_attempts (user_id uuid references auth.users on delete cascade, at timest
 can_read_material(m materials) returns boolean  -- security definer, stable
   = is_admin()
     or m.owner = auth.uid() and m.status <> 'uploading'
-    or m.class_id = my_class_id() and m.status = 'approved'
+    or auth.uid() is not null and m.status = 'approved'      -- B1: alle angemeldeten Nutzer, nicht anonym
 ```
 
 **Policies und Grants:**
@@ -209,11 +224,11 @@ can_read_material(m materials) returns boolean  -- security definer, stable
 
 | RPC | Wer | Zweck |
 |---|---|---|
-| `begin_material_upload(meta)` | Schüler | prüft Klasse, Sperre, Ratenlimit (z. B. 20/10 min), Metadaten; legt `materials`-Zeile mit `status='uploading'` an; gibt `id` + Quarantänepfad zurück |
-| `list_materials(filter)` | Klassenmitglied | Liste mit Filter Fach/Kategorie, Sortierung neu/hilfreich, `i_voted`, `i_saved` |
-| `my_saved_materials()` | Schüler | gespeicherte, mit `available` (false bei gelöscht/abgelehnt/fremde Klasse) **ohne** Pfade bei `available=false` |
+| `begin_material_upload(meta)` | Schüler | prüft Sperre, Ratenlimit (z. B. 20/10 min), Metadaten; setzt `class_id = my_class_id()` und `cohort` aus dem Profil; legt `materials`-Zeile mit `status='uploading'` an; gibt `id` + Quarantänepfad zurück |
+| `list_materials(filter)` | angemeldet | Liste mit Filtern Klasse (meine Klasse / Bildungsgang / alle), Fach, Kategorie; Sortierung neu/hilfreich; `i_voted`, `i_saved` |
+| `my_saved_materials()` | Schüler | gespeicherte, mit `available` (false bei gelöscht/abgelehnt/gemeldet) **ohne** Pfade bei `available=false` |
 | `toggle_helpful(id)`, `toggle_saved(id)` | Schüler | idempotent, eine Stimme pro Person (Primärschlüssel) |
-| `report_material(id, reason)` | Klassenmitglied | 3 Meldungen → `status='recheck'` (unsichtbar für andere), Admin sieht es |
+| `report_material(id, reason)` | angemeldet | 3 Meldungen → `status='recheck'` (unsichtbar für andere), Admin sieht es |
 | `update_material_meta(id, title, description, subject)` | Eigentümer | nur Metadaten; keine Datei-Ersetzung (siehe 5.5) |
 | `delete_material(id)` / `restore_material(id)` | Eigentümer, Admin | siehe Abschnitt 5 |
 | `admin_material_queue(tab)` | Admin | pending / recheck / rejected / gemeldet |
@@ -222,6 +237,16 @@ can_read_material(m materials) returns boolean  -- security definer, stable
 
 Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_material_upload(id, file_path, thumb_path, size, pages, file_name)`, `fail_material_upload(id, reason)` und `purge_due()`.
 
+### 3.3 Übernahme der bestehenden Börse (B7)
+- `material.sql` übernimmt einmalig und idempotent alle Zeilen aus `zettel` nach `materials`:
+  - `kind='images'`, `category='lernzettel'`;
+  - `image_paths = image_path + more_paths`, `cohort`;
+  - Status `visible → approved`, `pending → pending`, `hidden → recheck`;
+  - Meldungen werden übernommen, `legacy_public=true`.
+- **Dateien:** Die alten Bilder bleiben zunächst im öffentlichen Bucket `zettel`; die App zeigt sie wie bisher.
+- **Später:** eine Admin-Aktion „Alte Börsen-Bilder sichern“ verschiebt sie in den privaten Bucket und setzt `legacy_public=false`. Bis dahin gilt für diese alten Bilder weiter: öffentlich per Link (wie heute).
+- Neue Uploads gehen nur noch in den privaten Bucket. Die alte Tabelle `zettel` bleibt bis zur Bestätigung schreibgeschützt erhalten (Rückweg) und wird in Phase 3 entfernt.
+
 ---
 
 ## 4. Dateien: Upload, Prüfung, Speicherung, Zugriff
@@ -229,7 +254,7 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 ### 4.1 Bucket
 - Ein neuer **privater** Bucket `materials` (`public = false`, Größenlimit 10 MB, MIME `application/pdf` und `image/jpeg`).
 - **Storage-Policies auf `storage.objects`:**
-  - **select:** Pfad unter `<class_id>/…`, die passende `materials`-Zeile existiert, und `can_read_material(row)`.
+  - **select:** Die passende `materials`-Zeile (über `file_path`/`thumb_path`/`image_paths`) existiert, und `can_read_material(row)`, also jede angemeldete Person bei freigegebenen Inhalten.
   - **insert/update/delete:** **keine** für Clients. Uploads laufen nur über signierte Upload-URLs, die die Edge Function erzeugt. Verschieben und Löschen macht nur der Server (service_role).
 
 ### 4.2 Upload-Ablauf (Quarantäne, Prüfung, Freigabe)
@@ -247,7 +272,7 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
      - Größe;
      - PDF mit `pdf-lib` öffnen: nicht verschlüsselt, Seitenzahl ≤ 40;
      - das Vorschau-JPEG.
-   - Wenn alles stimmt: verschiebt nach `<class_id>/<id>.pdf` und ruft `finish_material_upload`. Der Status wird nach `moderation_settings` gesetzt: `pending` oder `approved`.
+   - Wenn alles stimmt: verschiebt nach `<owner>/<id>.pdf` und ruft `finish_material_upload`. Der Status wird nach `moderation_settings` gesetzt: `pending` oder `approved`.
    - Wenn etwas nicht stimmt: löscht die Quarantänedatei, ruft `fail_material_upload` (Zeile wird gelöscht) und gibt eine klare Fehlermeldung zurück.
 6. **Aufräumen:** Quarantänedateien, die älter als 24 h sind, und Zeilen, die länger als 24 h `uploading` bleiben, räumt der Purge-Job weg (5.4).
 
@@ -295,7 +320,8 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 - **Ausnahme:** Sollte die Prüfung zeigen, dass `createSignedUrl` die RLS **nicht** mit Nutzerrechten auswertet, wird auf **B** gewechselt (Aktion `download` in derselben Function).
 
 **Entzug im Detail:**
-- **Klasse verlassen / Mitglied entfernt:** `my_class_id()` ändert sich sofort, neue URLs werden abgelehnt, Listen leer, Gespeichertes zeigt „nicht verfügbar“.
+- **Klasse verlassen:** ändert keine Leserechte (B1), nur Filter und Benachrichtigungen.
+- **Abmelden:** ohne Anmeldung keine neuen Links.
 - **Material gelöscht (vorläufig):** Der Status `deleted` lässt `can_read_material` für andere scheitern (nur Eigentümer und Admin dürfen noch lesen). Endgültig: Die Datei wird gelöscht.
 - **Abgelehnt / gemeldet (`rejected`, `recheck`):** sofort unsichtbar für andere.
 - **Konto gesperrt:** neue Uploads werden abgelehnt; die bestehenden Inhalte bleiben bis zur Admin-Entscheidung sichtbar (der Admin kann „alle Inhalte der Person verstecken“).
@@ -315,7 +341,7 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
   - **In-App-Benachrichtigungen** bleiben; ein Klick zeigt „Material nicht mehr verfügbar“.
 
 ### 5.2 Wiederherstellen
-- **Frist:** **30 Tage** ab `deleted_at`.
+- **Frist:** keine (B5). Gelöschtes bleibt im Papierkorb, bis der Admin es endgültig löscht.
 - **Wer:**
   - Eigentümer (nur, wenn er selbst gelöscht hat, `deleted_by_admin=false`);
   - Admin (immer; Eintrag im Audit-Log).
@@ -323,10 +349,9 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 
 ### 5.3 Endgültig löschen
 - **Wann:**
-  - automatisch nach 30 Tagen (Purge-Job);
-  - sofort durch den Admin („endgültig löschen“, mit Bestätigung);
-  - sofort beim Kontolöschen (Kaskade);
-  - sofort, wenn die Klasse gelöscht wird (letztes Mitglied).
+  - nur durch den Admin: „endgültig löschen“ für einzelne Einträge oder „Papierkorb leeren“, jeweils mit Bestätigung;
+  - beim Kontolöschen der Person (Kaskade, Datenschutz).
+  - Löschen einer Klasse (letztes Mitglied) löscht **kein** Material: `class_id` wird leer, das Material bleibt für alle sichtbar.
 - **Was passiert:**
   - Die `materials`-Zeile wird gelöscht. Stimmen, Speicherungen und Meldungen gehen per `on delete cascade` mit.
   - Ein `AFTER DELETE`-Trigger auf `materials` legt **alle** Pfade (`file_path`, `image_paths`, `thumb_path`) in `storage_purge_queue`. Das gilt auch beim Kaskaden-Löschen über Konto oder Klasse, dadurch entstehen keine verwaisten Dateien.
@@ -336,11 +361,12 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 ### 5.4 Purge-Job und Schutz vor verwaisten Dateien
 - Ein **pg_cron**-Job läuft täglich nachts **[PRÜFEN: pg_cron im Free-Projekt aktivierbar]** und ruft per `pg_net` die Function `materials` mit der Aktion `purge` auf (mit einem geheimen Job-Token, siehe 8.1).
 - Die Function arbeitet in dieser Reihenfolge:
-  1. `purge_due()` liefert Materialien, die länger als 30 Tage gelöscht sind, und solche, die länger als 24 h `uploading` stehen, und löscht deren Zeilen (Trigger füllt die Queue).
+  1. `purge_due()` löscht nur Zeilen, die länger als 24 h `uploading` stehen (abgebrochene Uploads). Gelöschtes im Papierkorb bleibt (B5). Der Trigger füllt die Queue.
   2. Dateien aus `storage_purge_queue` löschen (service_role). Bei Erfolg wird die Queue-Zeile entfernt, bei Fehler `attempts+1`; ab 5 Versuchen entsteht ein Admin-Ereignis.
   3. Quarantäne-Ordner: Objekte, die älter als 24 h sind, löschen.
   4. **Wöchentlicher Abgleich:** Objekte im Bucket ohne passende Zeile, älter als 24 h, kommen in die Queue.
 - **Ohne pg_cron:** Im Admin gibt es den Knopf „Aufräumen jetzt“, der dieselbe Aktion auslöst.
+- **Speicheranzeige im Admin:** belegter Speicher gesamt und davon Papierkorb, damit der Betreiber rechtzeitig leert oder aufrüstet.
 
 ### 5.5 Versionshistorie
 - **Phase 1: keine Datei-Ersetzung.** Änderbar sind nur Titel, Beschreibung und Fach (`update_material_meta`, `updated_at`).
@@ -355,7 +381,7 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 ### 6.1 Einstellungen und Statuswerte
 - **Einstellung `moderation_settings`:**
   - Standard für `material`: `erste` mit `first_n = 2`: Die ersten 2 **freigegebenen** Materialien einer Person müssen geprüft werden, danach geht alles sofort live.
-  - Die Börse (`zettel`) bleibt wie bisher (erste 3), wird aber auf dieselbe Tabelle umgestellt.
+  - Börse und Material sind ein System (B7); es gibt eine Einstellung `material` für alles.
   - Umstellbar im Admin.
 - **Status und Übergänge:**
 
@@ -368,10 +394,10 @@ Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_m
 | `deleted` | gelöscht (siehe 5) | nein |
 
 ### 6.2 Admin-Oberfläche in Phase 1
-- Die bestehende Admin-Ansicht (Profil → Admin) wird um den Abschnitt **„Material (Klassen)“** erweitert:
+- Die bestehende Freigabe-Liste der Börse (Profil → Admin) wird zur **Material-Moderation** (Börse = Material, B7):
   - Tabs Ausstehend, Gemeldet/Erneut prüfen, Abgelehnt.
-  - Pro Eintrag: Klasse, Fach, Kategorie, Titel, Uploader-Name, Datum, Meldegründe.
-  - **Ansehen:** PDF-Viewer oder Bilder; der Admin darf per `can_read_material` jede Klasse lesen.
+  - Pro Eintrag: Bildungsgang/Klasse, Fach, Kategorie, Titel, Uploader-Name, Datum, Meldegründe.
+  - **Ansehen:** PDF-Viewer oder Bilder; der Admin darf per `can_read_material` auch nicht freigegebene Inhalte lesen.
   - **Aktionen:** Freigeben, Ablehnen (Grund **Pflicht**, Auswahl oder Freitext), Erneut prüfen, Entfernen, Wiederherstellen.
   - Jede Aktion schreibt das Audit-Log.
 - Der Eigentümer sieht seinen Status mit Grund am Material („Abgelehnt: …“).
@@ -418,10 +444,13 @@ notification_settings (
   - Prüft die Kategorie-Einstellung.
   - `insert … on conflict (user_id, dedupe_key) do update set group_count = group_count + 1, title = …, read_at = null, updated_at = now()`. Das ist gleichzeitig **Dedupe und Bündelung**.
 - **Neues Material** (Trigger beim Übergang zu `approved`, auch nach Moderation):
-  - Empfänger: alle `class_members` derselben `class_id` **außer** `owner`, mit Einstellung für die Kategorie.
+  - Empfänger (B2): alle `class_members` der Klasse des Uploaders (`materials.class_id`) **außer** `owner`,
+    **die das Fach haben** (`subject_id` ∈ `user_state.state.profile.subjects`; ist die Fächerliste leer, zählt es als „hat das Fach“),
+    und die die Kategorie in den Einstellungen eingeschaltet haben.
+  - Hat der Uploader keine Klasse, wird niemand benachrichtigt (nur sichtbar in der Börse).
   - Dedupe/Bündel-Schlüssel `bundle:<class_id>:<category>:<subject_id>:<YYYY-MM-DD>`.
   - Text: Eine Nachricht nennt Titel, Fach und Kategorie; bei mehreren: „3 neue Lernzettel in Mathe“, Link auf die gefilterte Material-Liste.
-  - Fremde Klassen sind ausgeschlossen, weil die Empfänger nur aus `class_members where class_id = materials.class_id` kommen (pglite-Test).
+  - Fremde Klassen bekommen keine Nachricht, weil die Empfänger nur aus `class_members where class_id = materials.class_id` kommen (pglite-Test). **Sehen** können alle das Material trotzdem in der Börse (B1).
 - **Gespeichertes geändert** (`update_material_meta`): Nachricht an Speichernde mit Einstellung `gespeichert`, Schlüssel `saved-update:<id>:<datum>`.
 - **Erinnerungen** (`run_reminders()`, pg_cron **stündlich**, security definer):
   - **Prüfung:** Klausuren aus `user_state.state.planner.entries` (`kind='exam'`, Datum) **und** übernommene Klassentermine. 3 Tage, 1 Tag und am Tag selbst, jeweils zur `remind_at`-Stunde in `Europe/Berlin`. Schlüssel `exam:<entry_id>:d3|d1|d0`.
@@ -577,12 +606,12 @@ admin_events (id uuid pk, kind text not null, severity text not null check (seve
 | **Schreibwege** | `materials`: nur RPCs/Function. Stimmen/Speichern: eigene Zeilen + Lesbarkeit. `notifications`: nur `notify()`. `push_deliveries`: nur Trigger + Dispatcher. `audit_log`/`admin_events`: nur Funktionen. Kein Client-Grant auf diese Tabellen. |
 | **Fremdschlüssel / Kaskaden** | `materials.class_id → classes` (cascade) und `owner → auth.users` (cascade) mit Purge-Queue-Trigger. Votes/Saves/Reports → `materials` (cascade). `notifications`/`settings`/`subscriptions` → `auth.users` (cascade). `push_deliveries.subscription_id` → cascade. Benachrichtigungen zu Material: Aufräumen per `data->>'material_id'` beim endgültigen Löschen (kein FK, weil es mehrere Quellentypen gibt). |
 | **Eindeutigkeit** | votes/saves/reports per Primärschlüssel (eine pro Person). `notifications (user_id, dedupe_key)`. `push_deliveries (source, source_id, subscription_id)`. `push_subscriptions.endpoint`. `materials.file_path`. `admin_events.dedupe_key`. |
-| **Klassenwechsel** | `class_members.user_id` ist unique → `my_class_id()` liefert immer genau eine Klasse; beim Wechsel greifen alle Policies sofort neu. Eigene Materialien bleiben in der alten Klasse (gehören der Klasse); der Eigentümer sieht sie weiter in „Meine Uploads“ (Eigentümer-Regel) und kann sie löschen. |
-| **Admin** | überall `is_admin()`/`require_admin()`; Admin-Lesen fremder Klassen nur in Moderations-RPCs und über `can_read_material` (Admin-Zweig). Es gibt keine Admin-RPC, die `user_state` einzeln liefert. |
+| **Klassenwechsel** | Leserechte hängen nicht an der Klasse (B1). Die Klasse steuert nur Filter und Benachrichtigungen; ein Material behält die Klasse vom Zeitpunkt des Uploads (`on delete set null`, wenn die Klasse verschwindet). |
+| **Admin** | überall `is_admin()`/`require_admin()`; Admin liest nicht freigegebene Inhalte nur in Moderations-RPCs und über `can_read_material` (Admin-Zweig). Es gibt keine Admin-RPC, die `user_state` einzeln liefert; die Fächerliste für Benachrichtigungen liest nur die security-definer-Funktion `notify`. |
 | **Service-Rolle** | nur in Edge Functions; Service-RPCs (`finish_*`, `purge_due`, `push_*_service`) sind `revoke all from public, anon, authenticated` + `grant to service_role`. |
 | **Cron-Aufrufe** | Die Functions prüfen das Job-Token aus Vault; Nutzer-Aktionen brauchen ein gültiges Nutzer-JWT; `setup`/`rotate` brauchen Admin. |
 | **Zeitzonen** | Server rechnet mit `Europe/Berlin` und speichert `timestamptz`; das Gerät zeigt deutsch an. |
-| **Börse vs. Material** | getrennte Tabellen und Buckets (öffentlich vs. privat); gemeinsame `moderation_settings` und gemeinsames `audit_log`; die vorhandenen Börsen-RPCs bekommen das Audit-Log nachgerüstet (Phase 1). |
+| **Börse = Material** | eine Tabelle `materials` (B7); alte Börsen-Zeilen übernommen (3.3); alte Bilder bis zur Sicherung im öffentlichen Bucket (`legacy_public`), alles Neue privat; `zettel` bleibt bis Phase 3 schreibgeschützt als Rückweg. |
 | **Claude-Version** | Kein Server, alle neuen Funktionen sind dort aus (wie bei Duellen), der Build-Stub für `supabase.js` bleibt. |
 
 ---
@@ -616,7 +645,7 @@ Hinweis: **Keine festen Preise.** Kontingente und Preise legt Supabase fest und 
 
 | Risiko | Maßnahme | Rest-Risiko |
 |---|---|---|
-| Fremde sehen Klassen-PDFs | privater Bucket, Storage-RLS mit `can_read_material`, kurze signierte URLs, keine öffentlichen Links | ≤ 60 s nach Entzug für bereits erzeugte Links; heruntergeladene Dateien nicht rückholbar |
+| Nicht angemeldete Personen sehen PDFs | privater Bucket, Storage-RLS mit `can_read_material` (nur angemeldet), kurze signierte URLs, keine öffentlichen Links | ≤ 60 s Gültigkeit erzeugter Links; heruntergeladene Dateien nicht rückholbar; alte Börsen-Bilder bis zur Sicherung öffentlich (3.3) |
 | Manipulierte Dateien | Quarantäne, Magic Bytes, PDF-Parsen, Grenzen, Anzeige nur über pdf.js (kein Skript), kein `<embed>` | Unbekannte Schwachstellen in pdf.js; Gegenmittel: gepinnte, aktuelle Version |
 | Selbst-Admin | Spalten-Grant nur `newsletter`, Trigger `profiles_guard`, Audit + kritisches Ereignis | Wer Zugang zum Supabase-Dashboard hat, ist faktisch Admin (Betreiber-Konto schützen: starkes Passwort, 2FA) |
 | Admin-Daten-Leck | nur RPCs mit `require_admin()`, `revoke all` auf Admin-Tabellen, pglite-Tests „Nicht-Admin bekommt nichts“ | – |
@@ -626,7 +655,7 @@ Hinweis: **Keine festen Preise.** Kontingente und Preise legt Supabase fest und 
 | Geheimnisse | Service-Key nur in Functions; VAPID privat in Vault; Job-Token in Vault; nichts in Code/Chat/Commits | Betreiber-Dashboard-Zugang |
 | Verwaiste Dateien | Purge-Queue per Trigger, täglicher Job, wöchentlicher Abgleich | Bis zu 1 Tag Verzögerung |
 | Doppelte Push | Outbox mit Unique, Sperre, Topic + Tag + SW-Dedupe | Sehr selten doppelte Anzeige nach Absturz (meist ersetzt) |
-| Urheberrecht / Personen in Mitschriften | Pflicht-Bestätigung, nur klassenintern, Melden, Moderation; Datenschutz-Text ergänzt | Verantwortung des Uploaders bleibt |
+| Urheberrecht / Personen in Mitschriften | Pflicht-Bestätigung, nur für angemeldete Nutzer sichtbar, Melden, Moderation „erste 2“; Datenschutz-Text ergänzt | Verantwortung des Uploaders bleibt |
 
 ---
 
@@ -638,13 +667,14 @@ Hinweis: **Keine festen Preise.** Kontingente und Preise legt Supabase fest und 
 - Edge Function `materials` (`start`, `finish`, `purge`).
 - Fake und Supabase-Anbindung.
 - UI:
-  - Klasse → **Material** (Filter, Sortierung, Karten, Papierkorb);
+  - **Börse** (Zettel → Börse) wird zur Material-Ansicht: Filter Klasse/Bildungsgang, Fach, Kategorie (Mitschrift/Lernzettel); Sortierung neu/hilfreich; Karten mit Stern und Lesezeichen; Papierkorb;
   - Upload mit PDF-Vorschau, Fortschritt und Fehlertexten;
   - PDF-Viewer + Download;
   - Gespeichert-Abschnitt;
   - **Admin-Moderation für Material** (6.2);
   - Börsen-Moderation bekommt Audit-Log.
-- Täglicher Purge (pg_cron) oder Admin-Knopf.
+- Täglicher Aufräum-Job (nur abgebrochene Uploads und Queue) oder Admin-Knopf; Papierkorb leert nur der Admin.
+- Übernahme der alten Börse (3.3).
 
 **Zuerst prüfen:** die [PRÜFEN]-Punkte zu signierten Upload-URLs, `createSignedUrl` + RLS, Function-Limits, pg_cron, Vault und Dashboard-Deploy.
 
@@ -682,17 +712,18 @@ Wochenrückblick, „Beliebt in deiner Klasse“, geteilte Karteikarten/Quizze d
 
 | # | Frage | Vorschlag |
 |---|---|---|
-| E1 | Börse öffentlich lassen, Material neu und privat pro Klasse? | ja |
-| E2 | Grenzen pro Datei | 10 MB, 40 Seiten, Fotos: 6 pro Material |
-| E3 | Moderation Material | „erste 2“ (einstellbar) |
-| E4 | Papierkorb-Frist | 30 Tage |
-| E5 | Signierte PDF-Links | 60 s (Vorschau 10 min) |
+| E1 | Sichtbarkeit | **entschieden (B1):** alle angemeldeten Nutzer; Klasse nur für Benachrichtigungen/Filter |
+| E2 | Grenzen pro Datei | **entschieden:** 10 MB, 40 Seiten; Fotos 6 pro Material |
+| E3 | Moderation Material | **entschieden:** „erste 2“ (einstellbar) |
+| E4 | Papierkorb | **entschieden (B5):** leert sich nie automatisch, nur durch den Admin |
+| E5 | Signierte PDF-Links | **entschieden:** 60 s (Vorschau 10 min) |
 | E6 | Push-Schlüssel | serverseitig + Vault (Ausweichweg: Secrets im Dashboard mit Schlüssel vom PC) |
 | E7 | Admin sieht | Kontodaten + Moderationsinhalte, keine Lernstände (2.3) |
 | E8 | Karteikarten/Quizze der Klasse | Phase 5 |
 | E9 | Profilfotos | weiterhin keine (nur Avatare) |
 | E10 | Speichern gelesener Nachrichten | 90 Tage, dann automatisch löschen |
 | E11 | Website-Upload | ab Phase 1 mehrere Dateien statt einer (Liste kommt bei jeder Auslieferung) |
+| E12 | Alte Börsen-Bilder | übernehmen und später per Admin-Aktion in den privaten Bucket sichern (3.3) |
 
 ---
 
@@ -701,7 +732,7 @@ Wochenrückblick, „Beliebt in deiner Klasse“, geteilte Karteikarten/Quizze d
 ### Tests
 - **SQL (pglite)** mit Stubs für `storage`, `realtime`, `vault`, `cron`/`net` (Aufrufe werden protokolliert statt ausgeführt).
 - **Was die Tests abdecken:**
-  - Fremde Klasse: nichts lesbar (Tabelle + Storage-Policy).
+  - Nicht angemeldet: nichts lesbar (Tabelle + Storage-Policy); angemeldet: nur Freigegebenes; fremde Klasse bekommt keine Benachrichtigung.
   - Eine Stimme pro Person.
   - Gelöscht oder verlassen: „nicht verfügbar“.
   - Kaskade füllt die Purge-Queue.
@@ -730,4 +761,4 @@ Reihenfolge immer:
 
 ---
 
-**Empfehlung:** Mit **Phase 1** beginnen, nach Bestätigung der Entscheidungen E1–E5 und E7. Davor als erster Arbeitsschritt die [PRÜFEN]-Punkte von Phase 1 gegen die echte Instanz klären; nur lesend, keine Änderungen ohne GO.
+**Empfehlung:** Mit **Phase 1** beginnen (E1–E5 sind entschieden; offen: E6–E12, Vorschläge siehe Tabelle). Davor als erster Arbeitsschritt die [PRÜFEN]-Punkte von Phase 1 gegen die echte Instanz klären; nur lesend, keine Änderungen ohne GO.
