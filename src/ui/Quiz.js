@@ -15,7 +15,9 @@ export function shuffled(n, seed) {
   if (idx.every((v, k) => v === k)) idx.reverse();
   return idx;
 }
-export const isRight = (q, sel, picked) => (q.type === 'order' ? picked.length === q.items.length && picked.every((v, k) => v === k) : sel === q.answer);
+const sameSet = (a, b) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
+export const isRight = (q, sel, picked) => (q.type === 'order' ? picked.length === q.items.length && picked.every((v, k) => v === k)
+  : q.type === 'multi' ? sameSet(picked, q.answers) : sel === q.answer);
 export const TYPE_LABEL = { mc: 'Wähle die richtige Antwort', tf: 'Richtig oder falsch?', order: 'Bring es in die richtige Reihenfolge' };
 
 // Renders one question's input; `checked` (null | {ok}) switches to the solved view.
