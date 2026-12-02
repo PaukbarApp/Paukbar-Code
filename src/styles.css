@@ -842,3 +842,8 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .bcard.official .otile { display: grid; place-items: center; padding: 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, #fffef9), #fffef9); color: #2a2440; font: 700 12px/1.2 var(--display); text-align: center; overflow: hidden; }
 .boerse-tip { background: var(--surface); border-radius: 12px; padding: 8px 12px; margin: 4px 0 10px; }
 .sheet-swipe { margin-bottom: 12px; }
+.sheet-kicker { margin: -4px 0 10px; color: var(--ink-2); font-size: 14px; }
+.sheet-kicker b { color: var(--ink); }
+.zv-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.zv-label { font: 700 16px/1.2 var(--display); margin: 0; }
+.zv .zv-track { height: calc(100dvh - 300px); }

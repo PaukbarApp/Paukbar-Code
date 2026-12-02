@@ -9,24 +9,30 @@ import { formatDE } from '../logic/dates.js';
 import { SHEET_PAGES } from '../logic/sheetImage.js';
 import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
 
-// A note with all its pages: swipe sideways (scroll snap) or use the arrows.
-export function ZettelViewer({ z, onShare = null }) {
-  const app = useApp();
-  const pages = z.pages?.length ? z.pages : [z.imageUrl];
+// Pages to swipe sideways (scroll snap) or step through with the arrows; optional page labels as heading.
+export function PageSwiper({ pages, title, labels = null }) {
   const [i, setI] = useState(0);
   const track = useRef(null);
   const go = n => { const el = track.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setI(n); };
   const onScroll = e => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
-  return html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner zv">
-    <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1>
-      ${pages.length > 1 && html`<span class="q-count" aria-live="polite">${i + 1}/${pages.length}</span>`}</div>
-    <div class="zv-track" ref=${track} onScroll=${onScroll}>${pages.map((src, n) => html`<div class="zv-page"><img src=${src} alt=${`${z.title} – Seite ${n + 1} von ${pages.length}`} /></div>`)}</div>
+  return html`<div class="zv-swiper">
+    ${(labels || pages.length > 1) && html`<div class="zv-top">${labels ? html`<h2 class="zv-label">${labels[i]}</h2>` : html`<span></span>`}${pages.length > 1 && html`<span class="q-count" aria-live="polite">${i + 1}/${pages.length}</span>`}</div>`}
+    <div class="zv-track" ref=${track} onScroll=${onScroll}>${pages.map((src, n) => html`<div class="zv-page"><img src=${src} alt=${`${title} – ${labels ? labels[n] : `Seite ${n + 1}`} (${n + 1} von ${pages.length})`} /></div>`)}</div>
     ${pages.length > 1 && html`<div class="zv-nav">
       <button class="btn small line" aria-label="Vorherige Seite" disabled=${i === 0} onClick=${() => go(i - 1)}>‹</button>
       <div class="zv-dots" aria-hidden="true">${pages.map((_, n) => html`<i class=${n === i ? 'on' : ''}></i>`)}</div>
       <button class="btn small line" aria-label="Nächste Seite" disabled=${i === pages.length - 1} onClick=${() => go(i + 1)}>›</button>
     </div>`}
-    ${onShare && html`<button class="btn line block" style="margin-top:12px" onClick=${onShare}>Bilder teilen</button>`}
+  </div>`;
+}
+
+// A shared note with all its pages.
+export function ZettelViewer({ z }) {
+  const app = useApp();
+  const pages = z.pages?.length ? z.pages : [z.imageUrl];
+  return html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner zv">
+    <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1></div>
+    <${PageSwiper} pages=${pages} title=${z.title} />
   </div></div>`;
 }
 
@@ -73,7 +79,7 @@ export function BoersePanel({ onShare, rev = 0 }) {
     ${!subj ? html`<p class="entry-meta boerse-tip">Tipp: Wähl ein Fach – dann siehst du hier auch die Paukbar-Lernzettel als Bilder zum Wischen.</p>`
       : getSubject(subj)?.topics.length > 0 && html`<h3 class="duel-sub">Lernzettel von Paukbar</h3>
       <div class="bgrid">${getSubject(subj).topics.map(t => html`<div class="bcard official" style=${`--c:${getSubject(subj).color}`} key=${`o-${t.id}`}>
-        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openSheetBundle(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">${SHEET_PAGES.length} Seiten</span></button>
+        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openZettel(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">${SHEET_PAGES.length} Seiten</span></button>
         <div class="binfo"><b>${t.title.replace(/\*\*/g, '')}</b><span class="entry-meta">Paukbar-Lernzettel · ${getSubject(subj).short}</span></div>
       </div>`)}</div>
       <h3 class="duel-sub">Von euch geteilt</h3>`}

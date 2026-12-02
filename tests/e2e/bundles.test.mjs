@@ -30,13 +30,13 @@ test('Börse: every topic of the chosen subject as a Paukbar bundle to swipe thr
   await page.context().close();
 });
 
-test('Lernzettel: "Als Bilder wischen" opens the same bundle', async () => {
+test('Lernzettel: opening it shows the bundle right away (no long page any more)', async () => {
   const page = await newPhone(browser);
   await page.goto(server.url);
   await finishOnboarding(page);
   await openTopic(page, 'Mathe', 0);
   await page.getByRole('button', { name: 'Lernzettel ansehen' }).click();
-  await page.getByRole('button', { name: /^Als Bilder wischen/ }).click();
+  assert.equal(await page.locator('.paper').count(), 0);
   await page.locator('.zv-track img').nth(3).waitFor({ state: 'attached' });
   await page.getByText('1/4').waitFor();
   await page.context().close();

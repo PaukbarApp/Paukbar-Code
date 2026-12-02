@@ -175,22 +175,6 @@ export async function renderSheetPages(topic, subject) {
   }));
 }
 
-export async function renderSheetPng(topic, subject) {
-  try { await Promise.all(['400 60px "Caveat Brush"', '400 28px Kalam', '700 28px Kalam', '700 24px Figtree'].map(f => document.fonts.load(f))); } catch { /* fallback fonts */ }
-  const probe = document.createElement('canvas').getContext('2d');
-  let scale = 1, plan = layout(probe, topic, subject, scale);
-  while (plan.height > A4H && scale > 0.74) { scale -= 0.04; plan = layout(probe, topic, subject, scale); }
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = Math.max(A4H, Math.ceil(plan.height));
-  const g = canvas.getContext('2d');
-  g.fillStyle = PAPER; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = GRID; g.lineWidth = 1.5;
-  for (let x = 0; x <= W; x += 36) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, canvas.height); g.stroke(); }
-  for (let yy = 0; yy <= canvas.height; yy += 36) { g.beginPath(); g.moveTo(0, yy + 0.5); g.lineTo(W, yy + 0.5); g.stroke(); }
-  plan.ops.forEach(op => op(g));
-  return new Promise(res => canvas.toBlob(res, 'image/png'));
-}
-
 export async function saveBlob(blob, filename, downloads) {
   if (downloads) return downloads.save({ filename, data: blob });
   const url = URL.createObjectURL(blob);

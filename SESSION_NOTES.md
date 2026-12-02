@@ -2,6 +2,9 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-02 (5) – Lernzettel nur noch als Bilder-Bündel
+Betreiber: „Pflicht, nur als Bündel“. `SheetView` zeigt direkt 4 Bilder zum Wischen (`PageSwiper` aus `Boerse.js`, Seitentitel als Überschrift), darunter Quiz / Karteikarten / Bilder teilen; lange Zettel-Seite und A4-PNG-Download entfernt (`renderSheetPng` weg). Börse-Bundles öffnen denselben Lernzettel.
+
 ## 2026-12-02 (4) – Mathe-Probeklausuren + Lernzettel-Bilder
 **Anlass:** Betreiber schickte Probeklausur Nr. 2 + Lösungen (Mathe, FOW 12; Arbeit laut Notizen 7.12.) – „verschiedene Probeklausuren“ + „für jedes Thema ein Bundle in der Börse“ + in der App wischen. Vorlage nachgerechnet: fehlerfrei (Teil c nutzt bewusst ein anderes G).
 **Gebaut:** Generator (keine Textkopie der Vorlage) mit Lösungsweg; Prüfer hat 20 000 Seeds nachgerechnet – keine Fehler; Review-Fixes: Firma macht immer irgendwo Gewinn, Gewinnmaximum mit G″ und Gmax, Note live + exakte Grenze, kein „+ 0x“, keine Steigungsfrage am Extrempunkt. Lernzettel-Bilder werden im Gerät gezeichnet (kein Upload, kein Speicher).
