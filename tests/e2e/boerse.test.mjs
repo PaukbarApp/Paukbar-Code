@@ -59,7 +59,7 @@ test('sharing needs the confirmation; a big photo is shrunk; first notes wait fo
   await sh.getByLabel('Fach').selectOption({ label: 'Mathe' });
   await sh.locator('input[type=file]').setInputFiles({ name: 'gross.png', mimeType: 'image/png', buffer: await bigPhoto(page) });
   await sh.locator('img.preview').waitFor({ timeout: 20000 });
-  assert.equal(await sh.getByRole('checkbox', { name: /In der Börse teilen/ }).isChecked(), true);
+  assert.equal(await sh.getByRole('checkbox', { name: /In der Börse teilen/ }).count(), 0); // from the Börse it is always shared
   assert.equal(await sh.getByRole('button', { name: 'Speichern' }).isDisabled(), true);
   await sh.getByRole('checkbox', { name: /Selbst erstellt/ }).check();
   await sh.getByRole('button', { name: 'Speichern' }).click();
@@ -127,7 +127,7 @@ test('a banned account cannot share', async () => {
   await page.context().close();
 });
 
-test('several photos at once: each page becomes a numbered note, shared in one go', async () => {
+test('several photos at once: ONE note in the Börse with all pages to swipe through', async () => {
   const page = await signedIn();
   await openBoerse(page);
   await page.getByRole('button', { name: 'Zettel teilen' }).click();
@@ -140,9 +140,18 @@ test('several photos at once: each page becomes a numbered note, shared in one g
   assert.equal(await sh.locator('img.preview').count(), 4);
   await sh.getByRole('checkbox', { name: /Selbst erstellt/ }).check();
   await sh.getByRole('button', { name: 'Speichern' }).click();
-  for (let i = 1; i <= 4; i++) await page.locator('.bcard', { hasText: `Markt komplett (Seite ${i}/4)` }).waitFor();
-  await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Eigene' }).click();
-  assert.equal(await page.locator('.own-card', { hasText: 'Markt komplett (Seite' }).count(), 4);
+  const card = page.locator('.bcard', { hasText: 'Markt komplett' });
+  await card.getByText('4 Seiten').waitFor();
+  assert.equal(await card.count(), 1);
+  await card.getByRole('button', { name: 'Öffnen: Markt komplett' }).click();
+  const view = page.getByRole('dialog', { name: 'Markt komplett' });
+  await view.getByText('1/4').waitFor();
+  assert.equal(await view.locator('.zv-track img').count(), 4);
+  await view.getByRole('button', { name: 'Nächste Seite' }).click();
+  await view.getByText('2/4').waitFor();
+  await view.getByRole('button', { name: 'Schließen' }).click();
+  // website: no separate "Eigene" area any more – the Börse is the place for own notes
+  assert.deepEqual(await page.getByRole('group', { name: 'Ansicht' }).getByRole('button').allInnerTexts(), ['Alle', 'Gespeichert', 'Börse']);
   await page.context().close();
 });
 

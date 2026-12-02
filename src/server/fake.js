@@ -42,7 +42,7 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
   const need = () => me() || fail('not_signed_in');
   const admin = () => { const u = need(); if (!u.isAdmin) fail('forbidden'); return u; };
   const byId = id => [...users.values()].find(u => u.userId === id);
-  const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, cohort: z.cohort || null, imageUrl: z.imageUrl, status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
+  const note = (z, viewer) => ({ id: z.id, title: z.title, subjectId: z.subjectId, cohort: z.cohort || null, imageUrl: z.imageUrl, pages: z.pages || [z.imageUrl], status: z.status, mine: !!viewer && z.owner === viewer.userId, createdAt: z.createdAt });
 
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const myClass = () => { const u = me(); return u?.classId ? classes.get(u.classId) : null; };
@@ -118,12 +118,13 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(z => note(z, u));
     },
-    async uploadZettel({ title, subjectId, blob, cohort = null }) {
+    async uploadZettel({ title, subjectId, blob, blobs = null, cohort = null }) {
       const u = need();
       if (u.banned) fail('banned');
       const id = `z${++n}`;
       const status = u.approvedCount >= APPROVALS_NEEDED ? 'visible' : 'pending';
-      zettel.set(id, { id, owner: u.userId, title: String(title).slice(0, 80), subjectId, cohort: COHORT.test(cohort || '') ? cohort : null, imageUrl: await toDataUrl(blob), status, reporters: new Set(), createdAt: new Date(Date.now() + n).toISOString() });
+      const pages = await Promise.all((blobs?.length ? blobs.slice(0, 6) : [blob]).map(toDataUrl)); // several pages = one note
+      zettel.set(id, { id, owner: u.userId, title: String(title).slice(0, 80), subjectId, cohort: COHORT.test(cohort || '') ? cohort : null, imageUrl: pages[0], pages, status, reporters: new Set(), createdAt: new Date(Date.now() + n).toISOString() });
       return { id, status };
     },
     async reportZettel(id) {

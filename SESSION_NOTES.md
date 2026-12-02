@@ -2,6 +2,12 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-02 (2) – Börse-Fix, Seiten-Bündel, „Eigene“ weg
+**Problem:** Börse lud nicht – Betreiber hatte neue `index.html` ohne neues `schema.sql` (Spalte `cohort` fehlte; per Server-Abfrage bestätigt, `klasse.sql` war schon drin). **Fix:** App fällt bei fehlender Spalte auf alte Abfrage zurück.
+**Neu:** mehrere Fotos = ein Börsen-Zettel mit Wischen (`more_paths`, Trigger prüft jede Seite, `admin_pending`/`admin_delete` neu – ältere DB: App lädt pro Seite einzeln hoch) · Website ohne „Eigene“ (Betreiber: „genauso wie die Börse“); alte private Zettel bleiben im Konto, auf der Website aber unsichtbar.
+**Umgebung:** Cloud-Umgebung „Paukbar-Code“ angelegt (darf `phxotatzywstsgokadou.supabase.co`), damit Claude den Server direkt prüfen kann.
+**Beim Betreiber offen:** `schema.sql` ausführen (Spalten `cohort`, `more_paths`), DANN `index.html`.
+
 ## 2026-12-02 – Klasse-Unterreiter, Stundenplan, Börse nach Klasse
 **Geändert:** Klasse-Reiter mit Kopf + Unterreitern (Duelle/Rangliste/Stundenplan/Kalender), Börsen-Link raus · Klassen-Stundenplan (`src/logic/timetable.js`, `src/ui/Timetable.js`, `class_timetable` + RPCs in `klasse.sql`) · Monatskalender der geteilten Termine · Börse: `zettel.cohort` (schema.sql), Filter Klasse → Fach, Klasse beim Teilen wählbar · Track „Soziales“ heißt jetzt „Gesundheit & Soziales“ · Planer-Test-Datumsfehler behoben.
 **Entscheidungen (Betreiber):** alle dürfen den Stundenplan ändern · vor dem Eintragen „normal“ oder A/B wählen (Freundin aus dem BG hat A/B) · Börse-Klasse = Bildungsgang + Jahrgang. **Claude:** Kalender-Liste zeigt alle kommenden Termine · Daten laden beim Unterreiter-Wechsel neu · Wochenende = kommende Woche · Konfliktschutz wie `put_state`.

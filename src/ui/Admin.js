@@ -2,6 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
+import { ZettelViewer } from './Boerse.js';
 import { getSubject, plannerSubject } from '../content/catalog.js';
 
 // Admin area (owner only, Profil → Admin): aggregate numbers, moderation of the Materialbörse, newsletter list.
@@ -29,7 +30,7 @@ export function AdminPanel() {
   };
   const group = status => (notes || []).filter(z => z.status === status);
   const card = z => html`<div class="acard bcard" style=${`--c:${plannerSubject(app.state, z.subjectId).color}`} key=${z.id}>
-    <a class="bthumb" href=${z.imageUrl} target="_blank" rel="noopener" aria-label=${`Bild öffnen: ${z.title}`}><img src=${z.imageUrl} alt="" loading="lazy" /></a>
+    <button class="bthumb" aria-label=${`Öffnen: ${z.title}`} onClick=${() => app.openOverlay({ render: () => html`<${ZettelViewer} z=${z} key=${`azv-${z.id}`} />` })}><img src=${z.imageUrl} alt="" loading="lazy" />${z.pages?.length > 1 && html`<span class="bpages">${z.pages.length} Seiten</span>`}</button>
     <div class="binfo"><b>${z.title}</b><span class="entry-meta">${plannerSubject(app.state, z.subjectId).name}${z.reports ? ` · ${z.reports} ${z.reports === 1 ? 'Meldung' : 'Meldungen'}` : ''}</span>
       <div class="acts">
         ${z.status === 'pending'

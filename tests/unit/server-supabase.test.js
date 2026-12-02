@@ -74,7 +74,7 @@ test('uploadZettel puts the JPEG into the own folder and creates the row', async
   assert.match(up[2], /^uid-1\/[0-9a-f-]{36}\.jpg$/);
   assert.equal(up[3].contentType, 'image/jpeg');
   const ins = client.calls.find(c => c[0] === 'from:zettel.insert');
-  assert.deepEqual(ins[1], { title: 'Polynomdivision', subject_id: 'mathe', image_path: up[2], cohort: null });
+  assert.deepEqual(ins[1], { title: 'Polynomdivision', subject_id: 'mathe', image_path: up[2], cohort: null, more_paths: [] });
 });
 
 test('a banned account cannot upload, nothing is stored', async () => {

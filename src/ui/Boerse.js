@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
@@ -7,6 +7,26 @@ import { IconX } from './icons.js';
 import { subjectsForProfile, plannerSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
+
+// A note with all its pages: swipe sideways (scroll snap) or use the arrows.
+export function ZettelViewer({ z }) {
+  const app = useApp();
+  const pages = z.pages?.length ? z.pages : [z.imageUrl];
+  const [i, setI] = useState(0);
+  const track = useRef(null);
+  const go = n => { const el = track.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setI(n); };
+  const onScroll = e => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
+  return html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner zv">
+    <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1>
+      ${pages.length > 1 && html`<span class="q-count" aria-live="polite">${i + 1}/${pages.length}</span>`}</div>
+    <div class="zv-track" ref=${track} onScroll=${onScroll}>${pages.map((src, n) => html`<div class="zv-page"><img src=${src} alt=${`${z.title} – Seite ${n + 1} von ${pages.length}`} /></div>`)}</div>
+    ${pages.length > 1 && html`<div class="zv-nav">
+      <button class="btn small line" aria-label="Vorherige Seite" disabled=${i === 0} onClick=${() => go(i - 1)}>‹</button>
+      <div class="zv-dots" aria-hidden="true">${pages.map((_, n) => html`<i class=${n === i ? 'on' : ''}></i>`)}</div>
+      <button class="btn small line" aria-label="Nächste Seite" disabled=${i === pages.length - 1} onClick=${() => go(i + 1)}>›</button>
+    </div>`}
+  </div></div>`;
+}
 
 // Materialbörse: notes shared by everyone (website with accounts). onShare opens the upload sheet.
 export function BoersePanel({ onShare, rev = 0 }) {
@@ -31,7 +51,7 @@ export function BoersePanel({ onShare, rev = 0 }) {
     return () => { alive = false; };
   }, [subj, cohort, rev, tick]);
 
-  const open = z => app.openOverlay({ render: () => html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner"><div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1></div><img class="own-full" src=${z.imageUrl} alt=${z.title} /></div></div>` });
+  const open = z => app.openOverlay({ render: () => html`<${ZettelViewer} z=${z} key=${`zv-${z.id}`} />` });
   const report = z => app.openSheet(() => html`<${Confirm} title="Zettel melden?" text="Melde Zettel mit Arbeitsblättern oder Klausuren von Lehrkräften, mit Namen oder Gesichtern, oder mit Unsinn. Nach 3 Meldungen wird ein Zettel versteckt." yes="Melden" onYes=${async () => {
     app.closeSheet();
     try { await app.server.reportZettel(z.id); setReported(r => new Set([...r, z.id])); app.toast('Danke! Wir schauen ihn uns an.'); }
@@ -54,7 +74,7 @@ export function BoersePanel({ onShare, rev = 0 }) {
     <div class="bgrid">${(list || []).map(z => {
       const s = plannerSubject(app.state, z.subjectId);
       return html`<div class="bcard" style=${`--c:${s.color}`} key=${z.id}>
-        <button class="bthumb" onClick=${() => open(z)} aria-label=${`Öffnen: ${z.title}`}><img src=${z.imageUrl} alt="" loading="lazy" /></button>
+        <button class="bthumb" onClick=${() => open(z)} aria-label=${`Öffnen: ${z.title}`}><img src=${z.imageUrl} alt="" loading="lazy" />${z.pages?.length > 1 && html`<span class="bpages">${z.pages.length} Seiten</span>`}</button>
         <div class="binfo"><b>${z.title}</b><span class="entry-meta">${s.name}${!cohort && z.cohort ? ` · ${cohortLabel(z.cohort)}` : ''}${z.createdAt ? ` · ${formatDE(z.createdAt.slice(0, 10))}` : ''}</span>
           ${z.mine && z.status === 'pending' && html`<span class="pill bpending">Wartet auf Freigabe</span>`}
           ${z.mine && z.status === 'hidden' && html`<span class="pill bpending">Versteckt (gemeldet)</span>`}</div>

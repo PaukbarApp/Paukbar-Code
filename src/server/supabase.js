@@ -7,7 +7,7 @@ import { peerLook } from '../logic/pass.js';
 const BUCKET = 'zettel';
 const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
 // The database has no zettel.cohort yet (schema.sql not run again): the Börse keeps working without classes.
-const noCohortColumn = e => ['42703', 'PGRST204'].includes(e?.cause?.code) && /cohort/.test(String(e?.cause?.message));
+const noCohortColumn = e => ['42703', 'PGRST204'].includes(e?.cause?.code) && /cohort|more_paths/.test(String(e?.cause?.message));
 
 function toError(e) {
   const err = code => Object.assign(new Error(code), { code, cause: e });
@@ -54,7 +54,7 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     if (!u) throw Object.assign(new Error('not_signed_in'), { code: 'not_signed_in' });
     return u.id;
   };
-  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, cohort: z.cohort || null, imageUrl: publicUrl(z.image_path), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
+  const note = me => z => ({ id: z.id, title: z.title, subjectId: z.subject_id, cohort: z.cohort || null, imageUrl: publicUrl(z.image_path), pages: [z.image_path, ...(z.more_paths || [])].map(publicUrl), status: z.status, mine: !!me && z.owner === me, createdAt: z.created_at });
 
   const server = {
     async sendCode(email) { await run(() => sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })); },
@@ -110,7 +110,7 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     async listZettel({ subjectId, cohort } = {}) {
       const me = (await user())?.id || null;
       const query = withCohort => run(() => {
-        let q = sb.from('zettel').select(`id, title, subject_id, ${withCohort ? 'cohort, ' : ''}image_path, status, owner, created_at`).order('created_at', { ascending: false }).limit(200);
+        let q = sb.from('zettel').select(`id, title, subject_id, ${withCohort ? 'cohort, more_paths, ' : ''}image_path, status, owner, created_at`).order('created_at', { ascending: false }).limit(200);
         if (subjectId) q = q.eq('subject_id', subjectId);
         if (withCohort && cohort && COHORT.test(cohort)) q = q.or(`cohort.eq.${cohort},cohort.is.null`); // checked format only
         return q;
@@ -119,20 +119,27 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       try { rows = await query(true); } catch (e) { if (!noCohortColumn(e)) throw e; rows = await query(false); }
       return (rows || []).filter(z => z.status === 'visible' || z.owner === me).map(note(me));
     },
-    async uploadZettel({ title, subjectId, blob, cohort = null }) {
+    // Several pages (blobs) become ONE note: cover = image_path, the rest = more_paths.
+    async uploadZettel({ title, subjectId, blob, blobs = null, cohort = null }) {
       const me = await uid();
       if ((await server.getProfile()).banned) throw Object.assign(new Error('banned'), { code: 'banned' });
-      const path = `${me}/${crypto.randomUUID()}.jpg`;
-      await run(() => files.upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      const list = blobs?.length ? blobs.slice(0, 6) : [blob];
+      const paths = [];
       try {
+        for (const b of list) { const path = `${me}/${crypto.randomUUID()}.jpg`; await run(() => files.upload(path, b, { contentType: 'image/jpeg', upsert: false })); paths.push(path); }
         const insert = values => run(() => sb.from('zettel').insert(values).select('id, status').single());
-        const values = { title, subject_id: subjectId, image_path: path };
-        let row;
-        try { row = await insert({ ...values, cohort: COHORT.test(cohort || '') ? cohort : null }); }
-        catch (e) { if (!noCohortColumn(e)) throw e; row = await insert(values); }
-        return { id: row.id, status: row.status };
+        try {
+          const row = await insert({ title, subject_id: subjectId, image_path: paths[0], cohort: COHORT.test(cohort || '') ? cohort : null, more_paths: paths.slice(1) });
+          return { id: row.id, status: row.status };
+        } catch (e) {
+          if (!noCohortColumn(e)) throw e;
+          // Older database (schema.sql not run again): one note per page, like before.
+          const rows = [];
+          for (let i = 0; i < paths.length; i++) rows.push(await insert({ title: paths.length > 1 ? `${title} (Seite ${i + 1}/${paths.length})` : title, subject_id: subjectId, image_path: paths[i] }));
+          return { id: rows[0].id, status: rows.some(r => r.status === 'pending') ? 'pending' : rows[0].status };
+        }
       } catch (e) {
-        try { await files.remove([path]); } catch { /* best effort */ }
+        if (paths.length) { try { await files.remove(paths); } catch { /* best effort */ } }
         throw e;
       }
     },
@@ -143,10 +150,12 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     },
     async deleteZettel(id) {
       const me = await uid();
-      const row = await run(() => sb.from('zettel').select('image_path').eq('id', id).eq('owner', me).maybeSingle());
+      const own = cols => run(() => sb.from('zettel').select(cols).eq('id', id).eq('owner', me).maybeSingle());
+      let row;
+      try { row = await own('image_path, more_paths'); } catch (e) { if (!noCohortColumn(e)) throw e; row = await own('image_path'); }
       if (!row) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
       await run(() => sb.from('zettel').delete().eq('id', id));
-      try { await files.remove([row.image_path]); } catch { /* row is gone, file is orphaned at worst */ }
+      try { await files.remove([row.image_path, ...(row.more_paths || [])]); } catch { /* row is gone, files are orphaned at worst */ }
     },
 
     // Classes (supabase/klasse.sql).
@@ -264,8 +273,8 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
     },
     async adminSetStatus(id, status) { await run(() => sb.rpc('admin_set_status', { zettel_id: id, new_status: status })); },
     async adminDelete(id) {
-      const path = await run(() => sb.rpc('admin_delete', { zettel_id: id }));
-      if (path) { try { await files.remove([path]); } catch { /* best effort */ } }
+      const paths = [].concat((await run(() => sb.rpc('admin_delete', { zettel_id: id }))) || []).filter(Boolean); // older database: one path
+      if (paths.length) { try { await files.remove(paths); } catch { /* best effort */ } }
     },
     async adminBan(userId, banned) { await run(() => sb.rpc('admin_ban', { target: userId, is_banned: !!banned })); },
     async adminNewsletterList() { return ((await run(() => sb.rpc('admin_newsletter'))) || []).map(r => r.email); },

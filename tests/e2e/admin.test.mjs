@@ -47,6 +47,8 @@ test('admin: numbers only, approve, show again, delete, ban, newsletter list', a
   assert.equal(await ad.locator('.admin-tiles').getByText(/@/).count(), 0);
 
   const waiting = ad.locator('.acard', { hasText: 'Neuer Zettel' });
+  await waiting.getByRole('button', { name: 'Öffnen: Neuer Zettel' }).click(); // the admin sees all pages before approving
+  await page.getByRole('dialog', { name: 'Neuer Zettel' }).getByRole('button', { name: 'Schließen' }).click();
   await waiting.getByRole('button', { name: 'Freigeben' }).click();
   await waiting.waitFor({ state: 'detached' });
   assert.ok(await page.evaluate(async () => (await window.__PAUKBAR_TEST__.server.listZettel()).some(z => z.title === 'Neuer Zettel' && z.status === 'visible')));
