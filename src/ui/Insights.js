@@ -10,6 +10,7 @@ import { heatmapWeeks, gradeSeries, pickRandomQuestions, examSoon, quickQuizItem
 import { formatDE } from '../logic/dates.js';
 import { hasFormeln } from './Tools.js';
 import { Quiz } from './Quiz.js';
+import { mixGenerated } from '../logic/practice.js';
 
 // ---------- Notenverlauf: one subject, grade 1 at the top ----------
 export function GradeChart({ list, color }) {
@@ -66,7 +67,7 @@ export function RandomExamSheet() {
   const [level, setLevel] = useState('mittel');
   const [picked, setPicked] = useState(subjects.map(s => s.id));
   const go = () => {
-    const items = pickRandomQuestions(app.getState(), { count, level, subjectIds: picked });
+    const items = mixGenerated(pickRandomQuestions(app.getState(), { count, level, subjectIds: picked }));
     app.closeSheet();
     app.openOverlay({ render: () => html`<${Quiz} items=${items} title="Zufallsprüfung" kind="random" />` });
   };

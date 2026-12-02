@@ -6,8 +6,11 @@ let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); server?.close(); });
 
-async function answer(page, q, right) {
-  if (q.type === 'mc') await page.locator('.options .option').nth(right ? q.answer : (q.answer + 1) % 4).click();
+// Questions and answers are shuffled: answer the question on screen (test hook), not a fixed one.
+async function answer(page, _q, right) {
+  await page.locator('.q-type').first().waitFor();
+  const { q, order } = await page.evaluate(() => window.__PAUKBAR_TEST__.quizQ);
+  if (q.type === 'mc') await page.locator('.options .option').nth(order.indexOf(right ? q.answer : (q.answer + 1) % q.options.length)).click();
   if (q.type === 'tf') await page.getByRole('button', { name: (q.answer === right) ? 'Richtig' : 'Falsch', exact: true }).click();
   if (q.type === 'order') { const idx = q.items.map((_, i) => i); if (!right) idx.reverse(); for (const i of idx) await page.locator(`.pool [data-i="${i}"]`).click(); }
 }

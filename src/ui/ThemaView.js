@@ -30,6 +30,8 @@ export function ThemaView({ topicId }) {
     </li>`)}</ol>
     ${next && html`<button class="btn primary block" style="margin-top:8px" onClick=${next.go}>Weiter: ${next.title}</button>`}
     ${!next && html`<p class="thema-done">Stark! Dieses Thema hast du durch. Wiederhole ab und zu die Karteikarten.</p>`}
+    <div class="card practice-card"><div><b>Mehr üben</b><span>8 gemischte Fragen, jedes Mal andere – auch mit mehreren richtigen Antworten.</span></div>
+      <button class="btn small primary" onClick=${() => app.openPractice(topicId)}>Mehr üben</button></div>
     <div class="thema-extras">
       ${app.caps.sample && html`<button class="btn small ghost" onClick=${() => app.openKi({ topicId })}><${IconSpark} />KI zu diesem Thema fragen</button>`}
       ${hasFormeln(topicId) && html`<button class="btn small line" onClick=${() => app.openFormeln(topicId)}>Formeln</button>`}

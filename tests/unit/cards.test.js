@@ -14,16 +14,13 @@ const topic = {
   ],
 };
 
-test('cards come from bold terms and quiz questions', () => {
+test('cards come from the bold terms only (quiz questions stay in the quiz)', () => {
   const cards = cardsForTopic(topic);
-  assert.deepEqual(cards.map(c => c.id), ['t1#k0', 't1#k1', 't1#q0', 't1#q1', 't1#q2']);
+  assert.deepEqual(cards.map(c => c.id), ['t1#k0', 't1#k1']);
   assert.equal(cards[0].front, 'Marktanteil');
   assert.equal(cards[0].back, 'Absatzvolumen ÷ Marktvolumen · 100 %');
   assert.equal(cards[1].front, 'Cash Cows');
   assert.equal(cards[1].back, 'hoher Marktanteil, geringes Wachstum');
-  assert.match(cards[2].back, /^\*\*4\*\*/);
-  assert.match(cards[3].back, /Falsch/);
-  assert.match(cards[4].back, /1\. eins/);
 });
 test('Leitner boxes: known moves up, unknown resets, due dates follow intervals', () => {
   const T = '2026-12-01';
@@ -39,5 +36,15 @@ test('Leitner boxes: known moves up, unknown resets, due dates follow intervals'
 test('dueCards: new cards and cards due today or earlier', () => {
   const cards = cardsForTopic(topic);
   const progress = { 't1#k0': { box: 2, due: '2026-12-05' }, 't1#k1': { box: 2, due: '2026-12-01' } };
-  assert.deepEqual(dueCards(cards, progress, '2026-12-01').map(c => c.id), ['t1#k1', 't1#q0', 't1#q1', 't1#q2']);
+  assert.deepEqual(dueCards(cards, progress, '2026-12-01').map(c => c.id), ['t1#k1']);
+});
+
+test('Karteikarten: only key terms (no quiz questions), each can be shown the other way round', async () => {
+  const { cardsForTopic, cardFaces } = await import('../../src/logic/cards.js');
+  const { getTopic } = await import('../../src/content/catalog.js');
+  const cards = cardsForTopic(getTopic('bv-nachfrage').topic);
+  assert.ok(cards.length >= 4 && cards.every(c => c.kind === 'term'));
+  const c = cards[0];
+  assert.deepEqual(cardFaces(c, false), { label: 'Begriff', front: c.front, back: c.back });
+  assert.deepEqual(cardFaces(c, true), { label: 'Was ist gemeint?', front: c.back, back: `**${c.front}**` });
 });

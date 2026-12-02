@@ -6,9 +6,12 @@ let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); server?.close(); });
 
+// Questions and answers are shuffled every attempt: read the question on screen from the test hook.
 async function answerAll(page, topic, right = true) {
-  for (const q of topic.quiz) {
-    if (q.type === 'mc') await page.locator('.options .option').nth(right ? q.answer : (q.answer + 1) % 4).click();
+  for (let n = 1; n <= topic.quiz.length; n++) {
+    await page.waitForFunction(k => document.querySelector('.q-count')?.textContent === `${k}/${document.querySelector('.q-count')?.textContent.split('/')[1]}`, n);
+    const { q, order } = await page.evaluate(() => window.__PAUKBAR_TEST__.quizQ);
+    if (q.type === 'mc') await page.locator('.options .option').nth(order.indexOf(right ? q.answer : (q.answer + 1) % q.options.length)).click();
     if (q.type === 'tf') await page.getByRole('button', { name: (q.answer === right) ? 'Richtig' : 'Falsch', exact: true }).click();
     if (q.type === 'order') { const idx = q.items.map((_, i) => i); if (!right) idx.reverse(); for (const i of idx) await page.locator(`.pool [data-i="${i}"]`).click(); }
     await page.getByRole('button', { name: 'Prüfen', exact: true }).click();

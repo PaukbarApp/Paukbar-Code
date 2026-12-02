@@ -29,6 +29,7 @@ import { ownLook, cleanLook } from './logic/pass.js';
 import * as A from './state/actions.js';
 import { todayKey } from './logic/dates.js';
 import { checkForUpdate } from './logic/update.js';
+import { practiceSet } from './logic/practice.js';
 import { Privacy } from './ui/Privacy.js';
 
 export function App({ store, initialState, caps, server = null, account: initialAccount = null }) {
@@ -109,6 +110,7 @@ export function App({ store, initialState, caps, server = null, account: initial
       const key = `mi-${Date.now()}`;
       a.openOverlay({ render: () => html`<${Quiz} items=${items} key=${key} />` });
     };
+    a.openPractice = topicId => { const key = `pr-${topicId}-${Date.now()}`; const items = practiceSet(topicId, 8); a.openOverlay({ render: () => html`<${Quiz} items=${items} title="Mehr üben" kind="random" key=${key} />` }); };
     a.openExam = (preset, max) => { const key = `pk-${Date.now()}`; a.openOverlay({ render: () => html`<${Probeklausur} preset=${preset} max=${max} key=${key} />` }); };
     a.openRandom = () => a.openSheet(() => html`<${RandomExamSheet} />`);
     a.openNotfall = (entry, subjectId) => a.openOverlay({ render: () => html`<${NotfallView} entry=${entry} subjectId=${subjectId} key=${`nf-${entry?.id || subjectId || ''}`} />` });

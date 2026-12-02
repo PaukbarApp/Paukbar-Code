@@ -5,7 +5,7 @@ import { Mascot } from './Mascot.js';
 import { IconX, IconBack } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
-import { cardsForTopic, dueCards } from '../logic/cards.js';
+import { cardFaces, cardsForTopic, dueCards } from '../logic/cards.js';
 import * as A from '../state/actions.js';
 
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -20,6 +20,9 @@ export function Flashcards({ topicId }) {
   const [known, setKnown] = useState(0);
   const [started, setStarted] = useState(queue.length > 0);
   const card = byId[queue[0]];
+  // About every third card is asked the other way round: explanation first, which term is it?
+  const [rev] = useState(() => Object.fromEntries(all.map(c => [c.id, Math.random() < 0.35])));
+  const faces = card ? cardFaces(card, rev[card.id]) : null;
   useEffect(() => { if (!card) app.dispatch(A.markPhase, topicId, 'cards'); }, [!card]);
   const history = useRef([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -55,13 +58,13 @@ export function Flashcards({ topicId }) {
         <div class="fc-inner">
           <div class="fc-face fc-front" aria-hidden=${flipped}>
             <span class="tape"></span>
-            <span class="fc-label">${card.kind === 'term' ? 'Begriff' : 'Frage'}</span>
-            <div class=${card.kind === 'term' ? 'fc-term' : 'fc-q'}><${Rich} text=${card.front} /></div>
+            <span class="fc-label">${faces.label}</span>
+            <div class=${rev[card.id] ? 'fc-q' : 'fc-term'}><${Rich} text=${faces.front} /></div>
             <span class="fc-hint">Tippen zum Umdrehen</span>
           </div>
           <div class="fc-face fc-back" aria-hidden=${!flipped}>
             <span class="fc-label">Antwort</span>
-            <div class="fc-a"><${Rich} text=${card.back} /></div>
+            <div class="fc-a"><${Rich} text=${faces.back} /></div>
           </div>
         </div>
       </div>

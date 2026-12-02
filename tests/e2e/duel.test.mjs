@@ -26,7 +26,8 @@ async function answerRight(page, i) {
   await until(page, n => window.__PAUKBAR_TEST__.duelQ?.idx === n && window.__PAUKBAR_TEST__.duelQ.phase === 'question', i);
   const q = await page.evaluate(() => window.__PAUKBAR_TEST__.duelQ.q);
   const dlg = page.getByRole('dialog', { name: 'Quiz-Duell' });
-  if (q.type === 'mc') await dlg.locator('.options .option').nth(q.answer).click();
+  const order = await page.evaluate(() => window.__PAUKBAR_TEST__.quizQ?.order);
+  if (q.type === 'mc') await dlg.locator('.options .option').nth(order ? order.indexOf(q.answer) : q.answer).click(); // answers are shuffled
   else if (q.type === 'tf') await dlg.getByRole('button', { name: q.answer ? 'Richtig' : 'Falsch', exact: true }).click();
   else for (let k = 0; k < q.items.length; k++) await dlg.locator(`.pool .option[data-i="${k}"]`).click();
 }

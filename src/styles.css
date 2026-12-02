@@ -805,3 +805,11 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .zv-dots { display: flex; gap: 6px; }
 .zv-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .zv-dots i.on { background: var(--primary); }
+
+/* ---------- Quiz-Abwechslung ---------- */
+.options.multi .option { display: flex; align-items: center; gap: 10px; text-align: left; }
+.mbox { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--primary-ink); }
+.option[aria-pressed="true"] .mbox { background: var(--primary); border-color: var(--primary); }
+.practice-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
+.practice-card > div { display: grid; gap: 2px; }
+.practice-card span { font-size: 13px; color: var(--ink-2); }

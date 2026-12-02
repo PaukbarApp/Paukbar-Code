@@ -6,6 +6,7 @@ import { IconX } from './icons.js';
 import { Rich, plain } from './Rich.js';
 import { getTopic } from '../content/catalog.js';
 import * as A from '../state/actions.js';
+import { optionOrder, shuffle } from '../logic/practice.js';
 
 export function shuffled(n, seed) {
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -18,16 +19,21 @@ export function shuffled(n, seed) {
 const sameSet = (a, b) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
 export const isRight = (q, sel, picked) => (q.type === 'order' ? picked.length === q.items.length && picked.every((v, k) => v === k)
   : q.type === 'multi' ? sameSet(picked, q.answers) : sel === q.answer);
-export const TYPE_LABEL = { mc: 'Wähle die richtige Antwort', tf: 'Richtig oder falsch?', order: 'Bring es in die richtige Reihenfolge' };
+export const TYPE_LABEL = { mc: 'Wähle die richtige Antwort', tf: 'Richtig oder falsch?', order: 'Bring es in die richtige Reihenfolge', multi: 'Mehrere Antworten sind richtig' };
 
 // Renders one question's input; `checked` (null | {ok}) switches to the solved view.
 export function QuestionView({ q, sel, setSel, picked, setPicked, checked, seed }) {
   const pool = useMemo(() => (q.type === 'order' ? shuffled(q.items.length, seed) : []), [q, seed]);
+  // Answer options in a new order for every attempt (seed); sel/picked keep the original indices.
+  const order = useMemo(() => (q.type === 'mc' || q.type === 'multi' ? optionOrder(q.options.length, seed) : null), [q, seed]);
+  if (typeof window !== 'undefined' && window.__PAUKBAR_TEST__) window.__PAUKBAR_TEST__.quizQ = { q, order };
   const optClass = k => (!checked ? '' : k === q.answer ? 'right' : k === sel ? 'wrong' : '');
+  const multiClass = k => (!checked ? '' : q.answers.includes(k) ? 'right' : picked.includes(k) ? 'wrong' : '');
   return html`
     <div class="q-type">${TYPE_LABEL[q.type]}</div>
     <${Rich} class="q-text" text=${q.q} />
-    ${q.type === 'mc' && html`<div class="options">${q.options.map((o, k) => html`<button class=${`option ${optClass(k)}`} aria-pressed=${sel === k} disabled=${!!checked} onClick=${() => setSel(k)}><${Rich} inline text=${o} /></button>`)}</div>`}
+    ${q.type === 'mc' && html`<div class="options">${order.map(k => html`<button class=${`option ${optClass(k)}`} aria-pressed=${sel === k} disabled=${!!checked} onClick=${() => setSel(k)}><${Rich} inline text=${q.options[k]} /></button>`)}</div>`}
+    ${q.type === 'multi' && html`<div class="options multi">${order.map(k => html`<button class=${`option ${multiClass(k)}`} aria-pressed=${picked.includes(k)} disabled=${!!checked} onClick=${() => setPicked(picked.includes(k) ? picked.filter(x => x !== k) : [...picked, k])}><span class="mbox" aria-hidden="true">${picked.includes(k) ? '✓' : ''}</span><${Rich} inline text=${q.options[k]} /></button>`)}</div>`}
     ${q.type === 'tf' && html`<div class="options tf">${[[true, 'Richtig'], [false, 'Falsch']].map(([v, label]) => html`<button class=${`option ${checked ? (v === q.answer ? 'right' : v === sel ? 'wrong' : '') : ''}`} aria-pressed=${sel === v} disabled=${!!checked} onClick=${() => setSel(v)}>${label}</button>`)}</div>`}
     ${q.type === 'order' && html`
       <div class="order-answer">${picked.map((k, pos) => html`<button class=${`option order-item ${checked ? (k === pos ? 'right' : 'wrong') : ''}`} disabled=${!!checked} onClick=${() => setPicked(picked.filter(x => x !== k))}><b>${pos + 1}</b><${Rich} inline text=${q.items[k]} /></button>`)}</div>
@@ -42,7 +48,10 @@ function Confetti() {
 // Station quiz (topicId) or Fehler-Training (items = [{topicId, qi}]).
 export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) {
   const app = useApp();
-  const list = useMemo(() => (items || getTopic(topicId).topic.quiz.map((_, qi) => ({ topicId, qi }))).map(it => ({ ...it, q: getTopic(it.topicId).topic.quiz[it.qi] })), [topicId]);
+  // Every attempt: station questions in a new order and a new seed for the answer order.
+  const [attempt, setAttempt] = useState(0);
+  const seedBase = useMemo(() => Math.floor(Math.random() * 1e6), [attempt]);
+  const list = useMemo(() => (items || shuffle(getTopic(topicId).topic.quiz.map((_, qi) => ({ topicId, qi })))).map(it => ({ ...it, q: it.q || getTopic(it.topicId).topic.quiz[it.qi] })), [topicId, attempt]);
   const title = customTitle || (items ? 'Fehler-Training' : plain(getTopic(topicId).topic.title));
   const [i, setI] = useState(0);
   const [sel, setSel] = useState(null);
@@ -56,12 +65,13 @@ export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) 
   useEffect(() => { top.current?.closest('.overlay')?.scrollTo(0, 0); }, [i, result]);
   useEffect(() => { if (checked) fb.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [checked]);
 
-  const ready = cur && (cur.q.type === 'order' ? picked.length === cur.q.items.length : sel !== null);
+  const ready = cur && (cur.q.type === 'order' ? picked.length === cur.q.items.length : cur.q.type === 'multi' ? picked.length > 0 : sel !== null);
   const check = () => {
     const ok = isRight(cur.q, sel, picked);
     setChecked({ ok });
-    if (ok) { setCorrect(c => c + 1); if (app.getState().mistakes[`${cur.topicId}#${cur.qi}`]) app.dispatch(A.resolveMistake, cur.topicId, cur.qi); }
-    else app.dispatch(A.recordMistake, cur.topicId, cur.qi, app.today);
+    const known = Number.isInteger(cur.qi); // generated questions have no fixed id: not in the Fehler-Training
+    if (ok) { setCorrect(c => c + 1); if (known && app.getState().mistakes[`${cur.topicId}#${cur.qi}`]) app.dispatch(A.resolveMistake, cur.topicId, cur.qi); }
+    else if (known) app.dispatch(A.recordMistake, cur.topicId, cur.qi, app.today);
   };
   const next = () => {
     if (i + 1 < list.length) { setI(i + 1); setSel(null); setPicked([]); setChecked(null); return; }
@@ -74,7 +84,7 @@ export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) 
     app.dispatch(A.replaceState, r.state);
     setResult({ ...r, correct });
   };
-  const restart = () => { setI(0); setSel(null); setPicked([]); setChecked(null); setCorrect(0); setResult(null); };
+  const restart = () => { setAttempt(a => a + 1); setI(0); setSel(null); setPicked([]); setChecked(null); setCorrect(0); setResult(null); };
 
   if (result) {
     const { passed, xp, newlyPassed } = result;
@@ -102,7 +112,7 @@ export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) 
       <span class="q-count">${i + 1}/${list.length}</span>
     </div>
     ${items && html`<p class="kicker" style="text-align:left">${plain(getTopic(cur.topicId).topic.title)}</p>`}
-    <${QuestionView} q=${cur.q} sel=${sel} setSel=${setSel} picked=${picked} setPicked=${setPicked} checked=${checked} seed=${i + 7 + cur.topicId.length} />
+    <${QuestionView} q=${cur.q} sel=${sel} setSel=${setSel} picked=${picked} setPicked=${setPicked} checked=${checked} seed=${seedBase + i} />
     ${checked && html`<div class=${`feedback ${checked.ok ? 'ok' : 'bad'}`} role="status" ref=${fb}>
       <${Mascot} mood=${checked.ok ? 'happy' : 'encourage'} />
       <div>
@@ -110,6 +120,7 @@ export function Quiz({ topicId, items, title: customTitle, kind = 'mistakes' }) 
         ${!checked.ok && cur.q.type === 'mc' && html`<p><b>Richtig ist:</b> <${Rich} inline text=${cur.q.options[cur.q.answer]} /></p>`}
         ${!checked.ok && cur.q.type === 'tf' && html`<p><b>Die Aussage ist ${cur.q.answer ? 'richtig' : 'falsch'}.</b></p>`}
         ${!checked.ok && cur.q.type === 'order' && html`<ol>${cur.q.items.map(it => html`<li><${Rich} inline text=${it} /></li>`)}</ol>`}
+        ${!checked.ok && cur.q.type === 'multi' && html`<p><b>Richtig sind:</b> ${cur.q.answers.map((a, n) => html`${n ? ', ' : ''}<${Rich} inline text=${cur.q.options[a]} />`)}</p>`}
         <${Rich} text=${cur.q.explain} />
       </div>
     </div>`}
