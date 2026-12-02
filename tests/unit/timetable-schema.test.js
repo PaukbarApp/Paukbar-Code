@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-// Class timetable (klasse.sql) and the class of a Börse note (schema.sql).
+// Class timetable (klasse.sql). The classes of a Börse entry: boerse-schema.test.js.
 let db;
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', C = '00000000-0000-4000-8000-00000000000c', D = '00000000-0000-4000-8000-00000000000d';
 const as = id => db.exec(`reset role; set request.jwt.claim.sub = '${id}'; set role authenticated;`);
@@ -61,15 +61,6 @@ test('timetable: broken or huge data is refused', async () => {
   assert.match(await err(`select save_timetable('normal', null, $1::jsonb, '{}'::jsonb, null)`, [many]), /bad_timetable/);
   const huge = { A: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`${i % 5}-${i % 12}`, { s: 'x'.repeat(400) }])) };
   assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, $1::jsonb, null)`, [JSON.stringify(huge)]), /bad_timetable/);
-});
-
-test('Börse: a note can carry its class (Bildungsgang + Jahrgang), old notes have none', async () => {
-  await as(A);
-  await q(`insert into zettel (title, subject_id, image_path, cohort) values ('Zinsen', 'lg4', '${A}/00000000-0000-4000-8000-0000000000a1.jpg', 'fachabi-wirtschaft-12')`);
-  await q(`insert into zettel (title, subject_id, image_path) values ('Alt', 'lg4', '${A}/00000000-0000-4000-8000-0000000000b1.jpg')`);
-  assert.match(await err(`insert into zettel (title, subject_id, image_path, cohort) values ('x', 'lg4', '${A}/00000000-0000-4000-8000-0000000000c1.jpg', 'Klasse 12!')`), /check constraint|violates/);
-  const rows = await q(`select title, cohort from zettel order by title`);
-  assert.deepEqual(rows.map(r => [r.title, r.cohort]), [['Alt', null], ['Zinsen', 'fachabi-wirtschaft-12']]);
 });
 
 test('timetable: a screen that loaded an older plan cannot overwrite a newer one', async () => {

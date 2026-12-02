@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-// A Börse note with several pages is ONE row: cover in image_path, further pages in more_paths.
+// Before Börse phase 1 (the server may still run it until schema.sql is run again): a note with several
+// pages is ONE row (cover in image_path, further pages in more_paths), made by the old client insert.
 let db;
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b';
 const pic = (owner, n) => `${owner}/00000000-0000-4000-8000-${String(n).padStart(12, '0')}.jpg`;
@@ -16,7 +17,7 @@ const one = async (sql, p) => Object.values((await q(sql, p))[0])[0];
 before(async () => {
   db = new PGlite();
   await db.exec(readFileSync('tests/unit/support/supabase-stub.sql', 'utf8'));
-  for (let i = 0; i < 2; i++) await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
+  for (let i = 0; i < 2; i++) await db.exec(readFileSync('tests/unit/support/schema-before-boerse.sql', 'utf8'));
   for (const [id, email] of [[A, 'a@x.de'], [B, 'b@x.de']]) await q(`insert into auth.users (id, email) values ($1, $2)`, [id, email]);
   await root(); await q(`update profiles set is_admin = true where id = $1`, [B]);
 });

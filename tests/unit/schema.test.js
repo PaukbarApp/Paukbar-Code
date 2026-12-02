@@ -14,8 +14,14 @@ const as = id => db.exec(`reset role; set request.jwt.claim.sub = '${id}'; set r
 const anon = () => db.exec(`reset role; set request.jwt.claim.sub = ''; set role anon;`);
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 const err = async (sql, p) => { try { await db.query(sql, p); } catch (e) { return e.message; } return 'no error'; };
-const img = uid => `${uid}/${crypto.randomUUID()}.jpg`;
-const post = (title = 'Zettel', uid) => q(`insert into zettel (title, subject_id, image_path) values ($1, 'mathe', $2) returning id, status`, [title, img(uid)]);
+const svc = () => db.exec(`reset role; set request.jwt.claim.sub = ''; set role service_role;`);
+// Uploads go through the server functions (Edge Function "materials"); see boerse-schema.test.js.
+const post = async (title = 'Zettel', uid) => {
+  await svc();
+  const { id } = (await q(`select svc_begin_upload($1, $2::jsonb) as r`, [uid, JSON.stringify({ title, subject_id: 'mathe', category: 'lernzettel', kind: 'images', pages: 1, cohorts: [] })]))[0].r;
+  const { status } = (await q(`select svc_finish_upload($1, $2, $3::jsonb) as r`, [uid, id, JSON.stringify({ image_path: `${uid}/${id}-p1.jpg`, thumb_path: `${uid}/${id}.thumb.jpg`, file_size: 100, page_count: 1 })]))[0].r;
+  return [{ id, status }];
+};
 
 before(async () => {
   db = new PGlite();
@@ -50,18 +56,18 @@ test('anon sees only visible notes and cannot post', async () => {
   assert.match(await err(`insert into zettel (title, subject_id, image_path) values ('x', 'mathe', 'a.jpg')`), /permission denied|not_signed_in|row-level security/);
 });
 
-test('first 3 notes are pending, then notes go live; anon sees only visible', async () => {
-  await as(B);
+test('first 2 uploads wait for approval, then uploads go live; signed-in users see live ones, anon never new ones', async () => {
   const ids = [];
-  for (let i = 0; i < 3; i++) { const [r] = await post(`B${i}`, B); assert.equal(r.status, 'pending'); ids.push(r.id); }
-  await anon();
+  for (let i = 0; i < 2; i++) { const [r] = await post(`B${i}`, B); assert.equal(r.status, 'pending'); ids.push(r.id); }
+  await as(A);
   assert.equal((await q(`select * from zettel where owner = $1`, [B])).length, 0);
   await as(ADMIN);
   for (const id of ids) await q(`select admin_set_status($1, 'visible')`, [id]);
-  await as(B);
   assert.equal((await post('B4', B))[0].status, 'visible');
+  await as(A);
+  assert.equal((await q(`select * from zettel where owner = $1`, [B])).length, 3);
   await anon();
-  assert.equal((await q(`select * from zettel where owner = $1`, [B])).length, 4);
+  assert.equal((await q(`select * from zettel where owner = $1`, [B])).length, 0);
 });
 
 test('three different reporters hide a note; reporting twice is refused', async () => {
@@ -88,25 +94,18 @@ test('admin functions are forbidden for normal users; stats are aggregates', asy
 
 test('a banned user cannot post', async () => {
   await as(ADMIN); await q(`select admin_ban($1, true)`, [C]);
-  await as(C);
-  assert.match(await err(`insert into zettel (title, subject_id, image_path) values ('x', 'mathe', $1)`, [img(C)]), /banned/);
+  await svc();
+  assert.match(await err(`select svc_begin_upload($1, $2::jsonb)`, [C, JSON.stringify({ title: 'x', subject_id: 'mathe', category: 'lernzettel', kind: 'images', pages: 1, cohorts: [] })]), /banned/);
 });
 
 test('delete_my_account removes everything of the caller only', async () => {
   await as(D); await q(`insert into user_state (user_id, state) values ($1, '{}')`, [D]); await post('D1', D);
-  await q(`select delete_my_account()`);
+  await as(D); await q(`select delete_my_account()`);
   await root();
   assert.equal((await q(`select * from profiles where id = $1`, [D])).length, 0);
   assert.equal((await q(`select * from user_state where user_id = $1`, [D])).length, 0);
   assert.equal((await q(`select * from zettel where owner = $1`, [D])).length, 0);
   assert.equal((await q(`select * from profiles where id = $1`, [A])).length, 1);
-});
-
-test('a note may only point at a picture in the caller\'s own folder', async () => {
-  await as(A);
-  assert.match(await err(`insert into zettel (title, subject_id, image_path) values ('x', 'mathe', $1)`, [img(B)]), /bad_image_path/);
-  assert.match(await err(`insert into zettel (title, subject_id, image_path) values ('x', 'mathe', $1)`, [`${A}/../x.jpg`]), /bad_image_path/);
-  assert.equal((await post('A-ok', A)).length, 1);
 });
 
 test('storage: own files are visible and deletable, others\' are not; admin may delete', async () => {

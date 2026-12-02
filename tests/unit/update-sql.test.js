@@ -32,10 +32,11 @@ test('update: old notes stay, new notes get a class and several pages, admin see
   assert.deepEqual(await one(`select admin_delete($1)`, [neu.id]), [pic(A, 2), pic(A, 3)]);
 });
 
-test('update: the result is the same as the full schema.sql (same columns and checks)', async () => {
+// The 2026-12-02 update matched schema.sql as it was then (before Börse phase 1, which needs the full schema.sql).
+test('update: the result is the same as the full schema.sql of that day (same columns and checks)', async () => {
   const full = new PGlite();
   await full.exec(readFileSync('tests/unit/support/supabase-stub.sql', 'utf8'));
-  await full.exec(readFileSync('supabase/schema.sql', 'utf8'));
+  await full.exec(readFileSync('tests/unit/support/schema-before-boerse.sql', 'utf8'));
   const cols = async d => (await d.query(`select column_name, data_type from information_schema.columns where table_name = 'zettel' order by column_name`)).rows.map(r => `${r.column_name}:${r.data_type}`);
   const checks = async d => (await d.query(`select conname from pg_constraint where conrelid = 'public.zettel'::regclass and contype = 'c' order by conname`)).rows.map(r => r.conname);
   await db.exec('reset role');
