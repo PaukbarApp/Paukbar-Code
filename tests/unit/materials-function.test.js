@@ -137,3 +137,9 @@ test('bundle for the Supabase editor: one file, only npm: imports, starts with D
   const imports = [...code.matchAll(/from\s+["']([^"']+)["']/g)].map(m => m[1]);
   assert.deepEqual([...new Set(imports)].sort(), ['npm:@supabase/supabase-js@2.119.0', 'npm:pdf-lib@1.17.1']);
 });
+
+test('preflight allows the headers the browser asks for (supabase-js may add new ones)', async () => {
+  const res = await createHandler(fakeDeps())(new Request('https://fn.test/materials', { method: 'OPTIONS', headers: { 'access-control-request-headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version' } }));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('access-control-allow-headers'), /x-supabase-api-version/);
+});

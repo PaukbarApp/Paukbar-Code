@@ -866,7 +866,8 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .bthumb.pdf { display: grid; place-items: center; font: 900 18px/1 var(--display); color: var(--c, var(--primary)); }
 .bcard.gone { opacity: .65; }
 .bmine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.bstatus { white-space: normal; }
+.bstatus { white-space: normal; background: var(--surface-2); color: var(--ink); }
+.bstatus.st-pending { background: color-mix(in srgb, #ffd43b 40%, var(--surface-2)); }
 .bstatus.st-visible { background: color-mix(in srgb, #2f9e44 18%, var(--surface)); }
 .bstatus.st-rejected, .bstatus.st-hidden { background: color-mix(in srgb, #e03131 16%, var(--surface)); }
 .bstatus.st-deleted { background: var(--surface-2); }
@@ -901,3 +902,5 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .mod-pick label { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
 .mod-pick input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
 .mod-n { max-width: 160px; margin: 4px 0 0; }
+.ev .zv-track { height: calc(100dvh - 340px); min-height: 240px; }
+.ev .ev-acts { margin-top: 8px; }

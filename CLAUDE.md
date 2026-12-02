@@ -30,7 +30,7 @@ Preact 10 + htm (kein JSX, kein Framework-Router), esbuild-Bundle inline in eine
 
 **Speichern (`store.js`):** Modi `cloud` (Website), `db` (Claude), `local`, `memory`. Cloud: lokale Kopie + `paukbar:v1:base`/`:dirty`; Hochladen nur über RPC `put_state(base, force)` – ein neuerer Stand eines anderen Geräts wird nie still überschrieben, sondern Status `conflict` → Dialog „Welchen Stand behalten?“. `store.forget()` vor Abmelden/Löschen.
 
-**Datenbank (Supabase, Frankfurt):** `supabase/schema.sql` (Profile, Stand, Thumbs, Börse, Meldungen, Admin-RPCs, `put_state`), `supabase/storage.sql` (Bucket `zettel`), `supabase/klasse.sql` (Klassen, Mitglieder, geteilte Termine). Alle idempotent; der Betreiber führt sie im SQL-Editor aus (Anleitung: `docs/server-setup.md`). Regeln stehen in RLS/Triggern; SQL-Änderungen immer mit pglite-Test (`tests/unit/*schema*.test.js`, Stub: `tests/unit/support/supabase-stub.sql`).
+**Datenbank (Supabase, Frankfurt):** `supabase/schema.sql` (Profile, Stand, Thumbs, Börse mit Stern/Speichern/Meldungen/Papierkorb/Moderation/Audit-Log, Admin-RPCs, `put_state`, `svc_*` nur für die Function), `supabase/storage.sql` (Bucket `zettel` = alte öffentliche Bilder, Bucket `materials` = privat, alles Neue), `supabase/klasse.sql` (Klassen, Mitglieder, geteilte Termine). Edge Function `supabase/functions/materials/*.js` (Upload prüfen, Aufräumen) → `npm run build` bündelt nach `dist/functions/materials/index.ts` (Betreiber fügt sie im Supabase-Editor ein). Alle idempotent; der Betreiber führt sie im SQL-Editor aus (Anleitung: `docs/server-setup.md`). Regeln stehen in RLS/Triggern; SQL-Änderungen immer mit pglite-Test (`tests/unit/*schema*.test.js`, Stub: `tests/unit/support/supabase-stub.sql`).
 
 ## Inhalte
 - Jedes Thema: `{id, title, short, formeln?, sheet:{overview{text,merksatz}, mustKnow[], example{task,steps[],result}, traps[], checklist[]}, quiz[6]}`; Quiz-Typen `mc` (4 Optionen), `tf`, `order` (je mind. 1).
@@ -48,7 +48,7 @@ Preact 10 + htm (kein JSX, kein Framework-Router), esbuild-Bundle inline in eine
 ## Auslieferung
 1. `npm run build`, Tests grün.
 2. Claude-Artifact: `dist/index.html` veröffentlichen → https://claude.ai/artifact/4XKACWmfBwuWpaVoLXFgUe (gleicher Pfad = gleiche URL).
-3. Website: `cp dist/site/* website/` und dem Betreiber `website/index.html` schicken (+ geänderte Bilder). Er lädt sie selbst bei GitHub `PaukbarApp/PaukbarApp.github.io` hoch – Dateiname muss exakt `index.html` sein. Nutzer bekommen „Neue Version – Aktualisieren“.
+3. Website: `cp -r dist/site/* website/` und dem Betreiber `website/index.html` schicken (+ geänderte Bilder, + Ordner `pdf/` wenn pdf.js neu ist). Er lädt sie selbst bei GitHub `PaukbarApp/PaukbarApp.github.io` hoch – Dateiname muss exakt `index.html` sein. Nutzer bekommen „Neue Version – Aktualisieren“.
 4. Neues SQL? Erst SQL ausführen lassen, dann `index.html` hochladen (Reihenfolge sagen!).
 
 ## Design
@@ -57,6 +57,6 @@ Marke und Stimme: `docs/brand-guidelines.md` (Design-System-Artifact: https://cl
 ## Feste Regeln
 - **Geheimnisse:** Nur Supabase-URL und *publishable* Key stehen in `src/config.js` (öffentlich gedacht). Niemals Secret-/Service-Key, Passwörter oder App-Passwörter in Code, Chat oder Commits.
 - **Datenschutz:** Noten, Fehler und Lernstand einzelner Personen sind privat; Admin sieht nur Summen; Klasse sieht nur Name, Avatar/Rand/Titel, Wochen-XP, Duell-Siege/-Ergebnisse, „online“ und geteilte Termine. Keine persönlichen Daten an externe Dienste. Dateien von Mitschülern (z. B. LG-1-Projektordner, Religion-Ergebnisse) nicht öffnen oder verwenden.
-- **Börse:** nur selbst erstellte Zettel; keine Lehrer-Arbeitsblätter, keine Namen/Gesichter.
+- **Börse:** eine zentrale Börse; freigegebene Einträge sehen alle Angemeldeten. Klassen an Einträgen ordnen nur ein (Filter, später Benachrichtigung) – **nie** Zugriff (`can_read_zettel` ohne Klasse). Alte Einträge (Bucket `zettel`) bleiben öffentlich wie vorher; das ändern nur mit Zustimmung des Betreibers. Nur selbst erstelltes Material; keine Lehrer-Arbeitsblätter, keine Namen/Gesichter. Admin sieht Kontodaten und Moderationsinhalte, nie Lernstände.
 - Alles bleibt gratis (`PREMIUM_ENABLED = false`); KI nur in der Claude-Version.
 - Antworten an den Betreiber: Deutsch, einfach, Schritt für Schritt, mit genauen Klick-Wegen. **Immer Caveman-Stil** (Skill `caveman:caveman`: kurze Sätze, kleine Wörter, max. 3 Punkte), bis der Betreiber es ausstellt.

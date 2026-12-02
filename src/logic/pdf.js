@@ -6,8 +6,8 @@ const err = code => Object.assign(new Error(code), { code });
 
 export async function loadPdfJs() {
   if (!lib) {
-    const url = `${base()}pdf.min.mjs`;
-    lib = import(/* @vite-ignore */ url).then(m => { m.GlobalWorkerOptions.workerSrc = `${base()}pdf.worker.min.mjs`; return m; });
+    const url = `${base()}pdf.min.js`;
+    lib = import(/* @vite-ignore */ url).then(m => { m.GlobalWorkerOptions.workerSrc = `${base()}pdf.worker.min.js`; return m; });
   }
   try { return await lib; } catch { lib = null; throw err('offline'); }
 }

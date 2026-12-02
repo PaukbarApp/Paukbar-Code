@@ -1,7 +1,7 @@
 // Bundles src/main.js + src/styles.css into one artifact page (dist/index.html)
 // and a locally runnable copy wrapped like the publish skeleton (dist/preview.html).
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { buildFunction } from './tools/build-function.mjs';
 
@@ -67,9 +67,11 @@ writeFileSync('dist/site/manifest.webmanifest', JSON.stringify({
 }, null, 2));
 for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'og-image.png']) copyFileSync(`src/assets/${f}`, `dist/site/${f}`);
 // pdf.js for the Börse (website and test page): loaded only when a PDF is opened or chosen.
+// Saved as .js: every host (GitHub Pages too) serves that with a JavaScript type, which modules need.
 for (const dir of ['dist/pdf', 'dist/site/pdf']) {
+  rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copyFileSync(`node_modules/pdfjs-dist/legacy/build/${f}`, `${dir}/${f}`);
+  for (const f of ['pdf.min', 'pdf.worker.min']) copyFileSync(`node_modules/pdfjs-dist/legacy/build/${f}.mjs`, `${dir}/${f}.js`);
 }
 // Edge Function "materials" as one file for the Supabase editor.
 mkdirSync('dist/functions/materials', { recursive: true });

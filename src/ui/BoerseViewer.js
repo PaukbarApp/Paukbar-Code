@@ -83,7 +83,7 @@ export function EntryViewer({ entry, onChange, moderation = false }) {
   };
   const report = () => app.openSheet(() => html`<${ReportSheet} entry=${e} onDone=${() => setReported(true)} />`);
 
-  return html`<div class="overlay" role="dialog" aria-label=${e.title} style=${`--c:${subject.color}`}><div class="overlay-inner zv">
+  return html`<div class="overlay" role="dialog" aria-label=${e.title} style=${`--c:${subject.color}`}><div class="overlay-inner zv ev">
     <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconBack} /></button><h1>${e.title}</h1></div>
     <p class="sheet-kicker">${subject.name} · ${CATEGORY_LABEL[e.category] || 'Lernzettel'}${e.createdAt ? ` · ${formatDE(e.createdAt.slice(0, 10))}` : ''}</p>
     ${e.cohorts.length > 0 && html`<div class="bchips ev-chips">${e.cohorts.map(c => html`<span class="bchip">${cohortLabel(c)}</span>`)}</div>`}

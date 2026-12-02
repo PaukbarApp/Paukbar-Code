@@ -839,3 +839,18 @@ Reihenfolge immer:
 ---
 
 **Empfehlung:** Mit **Phase 1** beginnen (E1–E5 und E12 sind entschieden; offen: E6–E11, E13, E14, Vorschläge siehe Tabelle). Davor als erster Arbeitsschritt die [PRÜFEN]-Punkte von Phase 1 gegen die echte Instanz klären; nur lesend, keine Änderungen ohne GO.
+
+---
+
+## 16. Abweichungen bei der Umsetzung (Phase 1, nach GO)
+
+| # | Abweichung | Grund |
+|---|---|---|
+| U1 | **Keine eigene `boerse.sql`:** Die Erweiterung steht in `schema.sql` (Tabelle, Regeln, Funktionen) und `storage.sql` (Bucket `materials`). | Würde `schema.sql` später nochmal ausgeführt, hätte es eine separate `boerse.sql` zurückgedreht (alte Policy, Client-Insert). So bleibt alles konsistent; getestet: beide Dateien zweimal hintereinander. |
+| U2 | **Phase 1 ohne pg_cron und Job-Token:** Aufräumen über „Aufräumen jetzt“ im Admin; nach „Entfernen“ und „Papierkorb leeren“ räumt die App automatisch auf. | Weniger Einrichtung; Cron kommt mit Phase 2 (Erinnerungen brauchen ihn ohnehin). |
+| U3 | **Die Function prüft die Anmeldung selbst** (`auth.getUser`), der JWT-Schalter im Dashboard ist aus. Service-Key aus `SUPABASE_SERVICE_ROLE_KEY`, sonst `SUPABASE_SECRET_KEYS`. | Funktioniert mit alten und neuen API-Schlüsseln. |
+| U4 | **Kein `upload_error`-/Admin-Ereignis in Phase 1;** Fehler sieht der Nutzer direkt. | Admin-Ereignisse sind Phase 3. |
+| U5 | pdf.js 6.4.299 (legacy build) als `pdf/pdf.min.js` + `pdf/pdf.worker.min.js`; pdf-lib 1.17.1 nur in der Function. | `.js` wird von jedem Host mit JavaScript-Typ ausgeliefert. |
+| U6 | Statuswerte in der Datenbank: `visible` = freigegeben, `hidden` = erneute Prüfung (alte Werte behalten). | Ältere App-Versionen laufen weiter. |
+| U7 | E13 = Profil-Klasse, E14 = höchstens 3 Klassen (Vorschläge übernommen). | Betreiber: „Fang einfach an“. |
+

@@ -86,7 +86,7 @@ function MyEntries({ tick }) {
       <span class=${`pill bstatus st-${e.status}`}>${STATUS_LABEL[e.status] || e.status}${e.status === 'rejected' && e.rejectReason ? `: ${e.rejectReason}` : ''}</span>
       ${e.status === 'deleted'
         ? (e.deletedByAdmin ? html`<span class="entry-meta">Vom Admin entfernt</span>` : html`<button class="btn small line" onClick=${() => act(() => app.server.restoreEntry(e.id))}>Wiederherstellen</button>`)
-        : html`<button class="btn small ghost" onClick=${() => edit(e)}>Bearbeiten</button><button class="btn small ghost" onClick=${() => remove(e)}>Löschen</button>`}
+        : html`<button class="btn small line" onClick=${() => edit(e)}>Bearbeiten</button><button class="btn small line" onClick=${() => remove(e)}>Löschen</button>`}
     <//>`)}</div>
   </div>`;
 }

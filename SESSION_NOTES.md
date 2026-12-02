@@ -2,6 +2,13 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-02 (6) – Großes Update, Phase 1: Börse erweitert
+**Ablauf:** Plan `IMPLEMENTATION_PLAN.md` V1→V4 (Betreiber: eine zentrale Börse, Klassen nur Einordnung, alte Börse unverändert), dann „Fang einfach an“ → Bauplan `docs/superpowers/plans/2026-12-02-boerse-phase1.md`, inline umgesetzt. E13 (Mitglied = Profil-Klasse) und E14 (max. 3 Klassen) wie vorgeschlagen.
+**Gebaut:** SQL in `schema.sql`/`storage.sql` (statt eigener `boerse.sql`, siehe Plan §16) · Edge Function `supabase/functions/materials` (gebaut nach `dist/functions/materials/index.ts`) · Server-Schnittstelle (`listBoerse`, `uploadEntry`, `entryFiles`, Stern/Speichern/Melden/Papierkorb, `admin*`) · UI `Boerse.js`, `BoerseUpload.js`, `BoerseViewer.js`, `AdminBoerse.js`, `logic/pdf.js` (pdf.js 6.4.299 legacy, Dateien `pdf/*.js`) · Claude-Version: Börsen-Screens als leere Platzhalter (bleibt < 800 KB).
+**Prüfung:** Selbst-Review (ohne Sub-Agent), 2 Funde behoben: CORS-Vorabprüfung erlaubt angefragte Header · pdf.js als `.js` (GitHub-Pages-MIME).
+**Beim Betreiber offen (Reihenfolge!):** 1. `schema.sql` + `storage.sql` ausführen · 2. Function `materials` anlegen (Editor, JWT-Schalter aus) · 3. `index.html` + Ordner `pdf` hochladen. Anleitung: `docs/server-setup.md` §10.
+**Zu prüfen beim Einrichten [PRÜFEN]:** Name des JWT-Schalters, Service-Key-Variable (`SUPABASE_SERVICE_ROLE_KEY` oder `SUPABASE_SECRET_KEYS`), Upload per signiertem Link aus dem Browser.
+
 ## 2026-12-02 (5) – Lernzettel nur noch als Bilder-Bündel
 Betreiber: „Pflicht, nur als Bündel“. `SheetView` zeigt direkt 4 Bilder zum Wischen (`PageSwiper` aus `Boerse.js`, Seitentitel als Überschrift), darunter Quiz / Karteikarten / Bilder teilen; lange Zettel-Seite und A4-PNG-Download entfernt (`renderSheetPng` weg). Börse-Bundles öffnen denselben Lernzettel.
 

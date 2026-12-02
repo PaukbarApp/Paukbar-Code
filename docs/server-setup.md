@@ -86,3 +86,20 @@ Danach in der App einmal abmelden und neu anmelden → im Profil erscheint **Adm
 
 ## 9. Kurzes Update vom 02.12. (Börse: Klasse + mehrere Seiten)
 Hast du `schema.sql` vor dem 02.12. ausgeführt? Dann reicht die kurze Datei `supabase/update-2026-12-02.sql` (57 Zeilen): **SQL Editor** → **+ New** → einfügen → **Run** → „Success". Danach `index.html` hochladen.
+
+## 10. Börse-Update (Phase 1): Mitschriften, PDFs, Klassen, Stern, Papierkorb
+Reihenfolge wichtig: **erst SQL, dann Function, dann Website.** Alte Börsen-Einträge bleiben, und alle sehen sie wie vorher.
+
+1. **SQL:** Supabase → **SQL Editor** → **+ New** → ganze `supabase/schema.sql` einfügen → **Run** → „Success“. Danach genauso `supabase/storage.sql` → **Run**.
+   - Das legt auch den privaten Speicher „materials“ an. Neue Dateien sehen nur angemeldete Nutzer.
+2. **Function anlegen** (einmalig):
+   - Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**.
+   - Name genau: `materials`.
+   - Inhalt der Datei `index.ts` (kommt von Claude, aus `dist/functions/materials/index.ts`) komplett einfügen → **Deploy**.
+   - In der Function unter **Details** den Schalter **„Verify JWT“** (heißt evtl. „Enforce JWT verification“ / „Verify JWT with legacy secret“) **ausschalten** → speichern. Die Function prüft die Anmeldung selbst.
+   - Sonst nichts eintragen: Adresse und Server-Schlüssel gibt Supabase der Function selbst. **Nie** einen Schlüssel in den Chat kopieren.
+3. **Website:** bei GitHub `PaukbarApp/PaukbarApp.github.io` → **Add file** → **Upload files** → `index.html` **und den Ordner `pdf`** (2 Dateien: `pdf.min.js`, `pdf.worker.min.js`) hineinziehen → **Commit changes**.
+4. **Test:** Zettel → Börse → **Material teilen** → kleine PDF wählen → Haken setzen → **Teilen**. Dann Profil → Admin → **Freigeben**.
+   - „Keine Verbindung“ beim Teilen? Dann fehlt die Function oder der JWT-Schalter ist noch an.
+
+**Ab und zu:** Profil → Admin → **„Aufräumen jetzt“** löscht Dateien von gelöschten Einträgen und abgebrochenen Uploads. Den Papierkorb leerst nur du („Papierkorb leeren“), er leert sich nie von selbst.

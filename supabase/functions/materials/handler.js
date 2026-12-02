@@ -76,7 +76,10 @@ export function createHandler(deps) {
   }
 
   return async function handle(req) {
-    if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+    if (req.method === 'OPTIONS') {
+      const asked = req.headers.get('access-control-request-headers');
+      return new Response('ok', { headers: { ...CORS, ...(asked ? { 'access-control-allow-headers': asked } : {}) } });
+    }
     if (req.method !== 'POST') return fail('bad_request');
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const uid = jwt ? await deps.userId(jwt) : null;
