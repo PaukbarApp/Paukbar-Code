@@ -12,7 +12,7 @@ test('structure like the template: 90 minutes, 54 points, 7 + 4 parts', () => {
   assert.deepEqual(e.tasks.map(t => t.parts.map(p => p.points)), [[2, 2, 2, 11, 7, 2, 4], [4, 7, 11, 2]]);
   assert.deepEqual(e.tasks.map(t => t.points), [30, 24]);
   for (const t of e.tasks) for (const p of t.parts) assert.ok(p.text && p.steps.length && p.result, `${t.title} ${p.id}`);
-  assert.notDeepEqual(mathExam(1).tasks[0].given, mathExam(2).tasks[0].given.concat('x'));
+  assert.ok(new Set(Array.from({ length: 20 }, (_, i) => mathExam(i + 1).tasks[0].given[0])).size > 5); // different functions
 });
 
 test('every generated exam is mathematically right (200 seeds)', () => {
@@ -50,4 +50,25 @@ test('texts read like a German exam and use the app writing rules', () => {
   assert.match(e.tasks[0].given[0], /^g\(x\) = /);
   assert.match(e.tasks[1].given.join(' '), /pN\(x\) = .*K\(x\) = /);
   assert.ok(e.tasks[1].parts[2].text.includes('Polynomdivision'));
+});
+
+test('review fixes: profit is possible, maximum profit is computed, no "0x" terms, no slope question at an extremum', async () => {
+  const { examGrade } = await import('../../src/logic/probeklausur.js');
+  for (let seed = 1; seed <= 400; seed++) {
+    const e = mathExam(seed), c = e.check;
+    let best = -Infinity;
+    for (let x = 0; x <= c.cap; x += 0.05) best = Math.max(best, evalPoly(c.G, x));
+    assert.ok(best > 0, `seed ${seed}: the firm never makes a profit`);
+    assert.ok(Math.abs(c.gMax - evalPoly(c.Gc, c.xmax)) < 1e-6);
+    const p2c = e.tasks[1].parts[2];
+    assert.match(p2c.steps.join(' '), /G″\(/);
+    assert.match(p2c.result, /maximaler Gewinn/);
+    assert.notEqual(c.slopeAt.m, 0, `seed ${seed}: slope 0 asked`);
+    const text = JSON.stringify(e.tasks);
+    assert.ok(!/[+−] 0x|√\(0 \+/.test(text), `seed ${seed}: zero term shown`);
+  }
+  assert.equal(examGrade(36, 54).grade, 4); // 66,7 % is below 67 %
+  assert.equal(examGrade(16, 54).grade, 6); // 29,6 % is below 30 %
+  assert.equal(examGrade(54, 54).grade, 1);
+  assert.equal(examGrade(36, 54).pct, 67); // shown rounded
 });

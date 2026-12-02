@@ -29,8 +29,13 @@ test('Mathe-Probeklausur: like the class template, reveal solutions, give own po
   await dlg.getByText('13 / 54 Punkte').waitFor();
   await dlg.getByRole('button', { name: 'Auswerten' }).click();
   await dlg.getByText(/Note 6/).waitFor(); // 13 of 54 = 24 %
+  // points changed after "Auswerten": the grade follows
+  await dlg.getByRole('button', { name: 'Lösung zeigen: 1 d)' }).click();
+  await dlg.getByRole('group', { name: 'Punkte für 1 d)' }).getByRole('button', { name: '11', exact: true }).click();
+  await dlg.getByText(/Note 5/).waitFor(); // 24 of 54 = 44 %
+  await dlg.getByText('24 / 54 Punkte').waitFor();
   await dlg.getByRole('button', { name: 'Neue Probeklausur' }).click();
   await dlg.getByText('0 / 54 Punkte').waitFor();
-  assert.notEqual(await dlg.getByRole('heading', { name: /^Probeklausur Nr\. \d+$/ }).innerText(), nr + 'x');
+  assert.equal(await dlg.getByText(/^Note \d/).count(), 0); // a fresh exam has no grade yet
   await page.context().close();
 });

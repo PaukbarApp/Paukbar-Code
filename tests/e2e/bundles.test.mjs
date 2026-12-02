@@ -36,7 +36,7 @@ test('Lernzettel: "Als Bilder wischen" opens the same bundle', async () => {
   await finishOnboarding(page);
   await openTopic(page, 'Mathe', 0);
   await page.getByRole('button', { name: 'Lernzettel ansehen' }).click();
-  await page.getByRole('button', { name: 'Als Bilder wischen' }).click();
+  await page.getByRole('button', { name: /^Als Bilder wischen/ }).click();
   await page.locator('.zv-track img').nth(3).waitFor({ state: 'attached' });
   await page.getByText('1/4').waitFor();
   await page.context().close();

@@ -2,6 +2,7 @@
 // biquadratic function, 2. Ökonomische Anwendung (Monopol). Every exam comes from a seed with "nice"
 // numbers (integers or simple roots) and a full solution path. Coefficient arrays: lowest degree first.
 import { mulberry32 } from './klausur.js';
+import { estimateGrade } from './grades.js';
 import { evalPoly, derive, fromRoots, divideLinear, fmtNum, fmtExpr, fmtSubst } from './polynomial.js';
 
 const MINUS = '−';
@@ -22,6 +23,15 @@ function pmText(c, d) {
   if (Number.isInteger(r)) return `${fmtNum(c - r)} und ${fmtNum(c + r)}`;
   return `${c === 0 ? '±' : `${fmtNum(c)} ± `}${sqrtText(d)}`;
 }
+// "x² − 2x − 8 = 0" without zero terms, and the pq line for it: x = −p/2 ± √((p/2)² − q).
+const quadText = (P, Q) => `${fmtExpr([Q, P, 1])} = 0`;
+function pqLine(P, Q) {
+  const c = -P / 2;
+  if (c === 0) return `x = ±√(${fmtNum(-Q)})`;
+  return `x = ${fmtNum(c)} ± √(${fmtNum(c * c)} ${Q <= 0 ? '+' : MINUS} ${fmtNum(Math.abs(Q))})`;
+}
+// Grade from the exact share (66,7 % is below the 67 % mark); the shown percentage is rounded.
+export const examGrade = (sum, total) => ({ pct: Math.round((sum / total) * 100), grade: estimateGrade((sum / total) * 100) });
 const div = v => (v < 0 ? `(${fmtNum(v)})` : fmtNum(v));
 const approx = v => (Number.isInteger(Math.round(v * 1e9) / 1e9) ? fmtNum(v) : `≈ ${fmtNum(v)}`);
 const xfac = (f, inner) => (f === 1 ? `x(${inner})` : f === -1 ? `${MINUS}x(${inner})` : `${fmtNum(f)}x(${inner})`);
@@ -38,7 +48,7 @@ const FIRMS = [
 function analysis(rnd) {
   const pick = pickFrom(rnd), int = intIn(rnd);
   const s = pick([1, -1]), a = pick([0.25, 0.5]), k = pick([6, 9]), c = int(2, 12), r = pick([2, -2]);
-  const x0 = pick([-3, -1, 1, 3]);
+  const x0 = pick([-3, -1, 1, 3].filter(v => v * v !== k)); // not at an extremum (slope 0)
   const b = 2 * a * k;
   const g = [c, 0, -s * b, 0, s * a];
   const g1 = derive(g), g2 = derive(g1), g3 = derive(g2);
@@ -87,8 +97,8 @@ function analysis(rnd) {
         `Ansatz: g′(x) = ${fmtNum(m)} ⇔ ${fmtExpr(cubic)} = 0`,
         `Erste Lösung durch Raten: x₁ = ${fmtNum(r)}, denn ${fmtSubst(cubic, r)} = 0`,
         `Polynomdivision: (${fmtExpr(cubic)}) : (x ${r > 0 ? MINUS : '+'} ${Math.abs(r)}) = ${fmtExpr(quad)}`,
-        `${quad[2] !== 1 ? `| : ${div(quad[2])} ⇒ ` : ''}x² ${r > 0 ? '+' : MINUS} ${Math.abs(r)}x ${r * r - k < 0 ? MINUS : '+'} ${Math.abs(r * r - k)} = 0`,
-        `pq-Formel: x = ${fmtNum(cx)} ± √(${fmtNum(cx * cx)} + ${fmtNum(k - r * r)}) = ${pmText(cx, d)}`,
+        `${quad[2] !== 1 ? `| : ${div(quad[2])} ⇒ ` : ''}${quadText(r, r * r - k)}`,
+        `pq-Formel: ${pqLine(r, r * r - k)} = ${pmText(cx, d)}`,
       ],
       result: `x₁ = ${fmtNum(r)}, x₂,₃ = ${pmText(cx, d)} (${approx(xs[1])} und ${approx(xs[2])})` },
   ];
@@ -111,7 +121,11 @@ function economics(rnd) {
   const xW = pick([2, 3, 4]);
   const k2 = 3 * k3 * xW, k1 = 3 * k3 * xW * xW + int(3, 10), kf = 5 * int(2, 8);
   const K = [kf, k1, -k2, k3];
-  const p1 = pick([2, 3, 4]), p0 = p1 * (cap + int(3, 8));
+  const p1 = pick([2, 3, 4]);
+  // Price high enough that the firm can make a profit somewhere up to the capacity.
+  let p0 = p1 * (cap + int(3, 8));
+  const bestProfit = pp => { let m = -Infinity; for (let x = 0; x <= cap; x += 0.05) m = Math.max(m, evalPoly([-kf, pp - k1, -p1 + k2, -k3], x)); return m; };
+  while (bestProfit(p0) <= 0) p0 += p1;
   const E = [0, p0, -p1];
   const Gp = [-kf, p0 - k1, -p1 + k2, -k3];
   const { q: quad } = divideLinear(Gc, s);
@@ -119,6 +133,8 @@ function economics(rnd) {
   const P = g1[1] / g1[2], Q = g1[0] / g1[2]; // x² + Px + Q = 0
   const c0 = -P / 2, D = c0 * c0 - Q;
   const xmax = c0 + Math.sqrt(D);
+  const gMax = evalPoly(Gc, xmax);
+  const g2 = derive(g1);
   const gCap = evalPoly(Gc, cap);
   const K1 = derive(K), K2 = derive(K1);
   const parts = [
@@ -130,11 +146,13 @@ function economics(rnd) {
         `Kostenwert: K(${xW}) = ${fmtSubst(K, xW)} = ${fmtNum(evalPoly(K, xW))}`],
       result: `W(${xW}|${fmtNum(evalPoly(K, xW))})` },
     { id: 'c', points: 11, text: `Im Folgenden gilt G(x) = ${fmtExpr(Gc)}. Die Gewinnschwelle liegt bei x = ${s} ME. Berechne die Gewinngrenze mithilfe der Polynomdivision sowie das Gewinnmaximum.`,
-      steps: [`Gewinngrenze: (${fmtExpr(Gc)}) : (x ${MINUS} ${s}) = ${fmtExpr(quad)}`, `${fmtExpr(quad)} = 0 | : ${div(quad[2])} ⇒ x² ${-(t - n) < 0 ? MINUS : '+'} ${Math.abs(t - n)}x ${MINUS} ${t * n} = 0`,
-        `pq-Formel: x = ${fmtNum((t - n) / 2)} ± √(${fmtNum(((t - n) / 2) ** 2)} + ${t * n}) ⇒ x = ${t} (x = ${MINUS}${n} liegt nicht im ökonomischen Bereich)`,
-        `Gewinnmaximum: G′(x) = ${fmtExpr(g1)} = 0 | : ${div(g1[2])} ⇒ x² ${P < 0 ? MINUS : '+'} ${fmtNum(Math.abs(P))}x ${Q < 0 ? MINUS : '+'} ${fmtNum(Math.abs(Q))} = 0`,
-        `pq-Formel: x = ${pmText(c0, D)}; die größere Lösung ist das Maximum (G″(x) < 0)`],
-      result: `Gewinngrenze x = ${t} ME; Gewinnmaximum bei x = ${Number.isInteger(Math.sqrt(D)) ? fmtNum(xmax) : `${c0 === 0 ? '' : `${fmtNum(c0)} + `}${sqrtText(D)}`} ME (${approx(xmax)} ME)` },
+      steps: [`Gewinngrenze: (${fmtExpr(Gc)}) : (x ${MINUS} ${s}) = ${fmtExpr(quad)}`, `${fmtExpr(quad)} = 0 | : ${div(quad[2])} ⇒ ${quadText(n - t, -t * n)}`,
+        `pq-Formel: ${pqLine(n - t, -t * n)} ⇒ x = ${t} (x = ${MINUS}${n} liegt nicht im ökonomischen Bereich)`,
+        `Gewinnmaximum: G′(x) = ${fmtExpr(g1)} = 0 | : ${div(g1[2])} ⇒ ${quadText(P, Q)}`,
+        `pq-Formel: ${pqLine(P, Q)} = ${pmText(c0, D)}; die größere Lösung ist die gesuchte Stelle`,
+        `Hinreichende Bedingung: G″(x) = ${fmtExpr(g2)}; G″(${approx(xmax).replace('≈ ', '')}) ${approx(evalPoly(g2, xmax))} < 0 ⇒ Maximum`,
+        `Maximaler Gewinn: G(${approx(xmax).replace('≈ ', '')}) ${approx(gMax)} GE`],
+      result: `Gewinngrenze x = ${t} ME; Gewinnmaximum bei x = ${Number.isInteger(Math.sqrt(D)) ? fmtNum(xmax) : `${c0 === 0 ? '' : `${fmtNum(c0)} + `}${sqrtText(D)}`} ME (${approx(xmax)} ME), maximaler Gewinn ${approx(gMax)} GE` },
     { id: 'd', points: 2, text: `Berechne das Ergebnis für die Gewinnfunktion aus c), wenn an der Kapazitätsgrenze produziert wird, und bewerte es kurz.`,
       steps: [`G(${cap}) = ${fmtSubst(Gc, cap)} = ${fmtNum(gCap)}`], result: `G(${cap}) = ${fmtNum(gCap)} GE – ein Verlust: Die Kapazitätsgrenze liegt hinter der Gewinngrenze (${t} ME).` },
   ];
@@ -142,7 +160,7 @@ function economics(rnd) {
     task: { nr: 2, title: `Ökonomische Anwendungen (${firm.name.split(' ')[0]})`, points: 24,
       intro: `Die ${firm.name} stellt ${firm.prod} her und hat auf dem regionalen Markt eine Monopolstellung. Der Preis p (in GE pro ME) hängt von der Menge x (in ME) ab. Die Gesamtkosten K (in GE) beschreibt die Kostenfunktion (Kapazitätsgrenze: ${cap} ME):`,
       given: [`pN(x) = ${fmtExpr([p0, -p1])}`, `K(x) = ${fmtExpr(K)}`], parts },
-    check: { E, K, G: Gp, kW: { x: xW, y: evalPoly(K, xW) }, Gc, xGS: s, xGG: t, xmax, cap, gCap, p0, p1 },
+    check: { E, K, G: Gp, kW: { x: xW, y: evalPoly(K, xW) }, Gc, xGS: s, xGG: t, xmax, gMax, cap, gCap, p0, p1 },
   };
 }
 

@@ -23,10 +23,15 @@ export function SheetBundleView({ topicId }) {
   const share = async () => {
     const name = title.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || 'lernzettel';
     const files = typeof File === 'function' ? blobs.map((b, i) => new File([b], `${name}-${i + 1}.jpg`, { type: 'image/jpeg' })) : [];
+    const save = async () => { for (let i = 0; i < blobs.length; i++) await saveBlob(blobs[i], `${name}-${i + 1}.jpg`, app.caps?.downloads); app.toast('Bilder gespeichert'); };
     try {
-      if (files.length && navigator.canShare?.({ files })) await navigator.share({ files, title: `Lernzettel: ${title}` });
-      else { for (let i = 0; i < blobs.length; i++) await saveBlob(blobs[i], `${name}-${i + 1}.jpg`, app.caps?.downloads); app.toast('Bilder gespeichert'); }
-    } catch { /* share sheet closed */ }
+      // Claude version: its download capability first (sharing is often blocked in a frame).
+      if (!app.caps?.downloads && files.length && navigator.canShare?.({ files })) await navigator.share({ files, title: `Lernzettel: ${title}` });
+      else await save();
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // share sheet closed
+      try { await save(); } catch { app.toast('Teilen hat nicht geklappt.'); }
+    }
   };
   if (!pages || !pages.length) return html`<div class="overlay" role="dialog" aria-label=${title}><div class="overlay-inner">
     <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${title}</h1></div>

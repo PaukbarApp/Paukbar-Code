@@ -6,6 +6,7 @@ import { Mascot } from './Mascot.js';
 import { IconX } from './icons.js';
 import { subjectsForProfile, plannerSubject, getSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
+import { SHEET_PAGES } from '../logic/sheetImage.js';
 import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
 
 // A note with all its pages: swipe sideways (scroll snap) or use the arrows.
@@ -72,7 +73,7 @@ export function BoersePanel({ onShare, rev = 0 }) {
     ${!subj ? html`<p class="entry-meta boerse-tip">Tipp: Wähl ein Fach – dann siehst du hier auch die Paukbar-Lernzettel als Bilder zum Wischen.</p>`
       : getSubject(subj)?.topics.length > 0 && html`<h3 class="duel-sub">Lernzettel von Paukbar</h3>
       <div class="bgrid">${getSubject(subj).topics.map(t => html`<div class="bcard official" style=${`--c:${getSubject(subj).color}`} key=${`o-${t.id}`}>
-        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openSheetBundle(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">4 Seiten</span></button>
+        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openSheetBundle(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">${SHEET_PAGES.length} Seiten</span></button>
         <div class="binfo"><b>${t.title.replace(/\*\*/g, '')}</b><span class="entry-meta">Paukbar-Lernzettel · ${getSubject(subj).short}</span></div>
       </div>`)}</div>
       <h3 class="duel-sub">Von euch geteilt</h3>`}

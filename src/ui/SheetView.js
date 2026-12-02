@@ -61,9 +61,9 @@ export function SheetView({ topicId }) {
     <div class="ov-head">
       <button class="icon-btn" aria-label="Zurück" onClick=${app.closeOverlay}><${IconBack} /></button>
       <h1>Lernzettel</h1>
-      ${unlocked && html`<button class="btn small line" onClick=${() => app.openSheetBundle(topicId)}>Als Bilder wischen</button>`}
       ${unlocked && html`<button class="btn small line" onClick=${() => app.dispatch(A.toggleSaved, officialId(topicId))}><${IconBookmark} fill=${saved ? 'currentColor' : 'none'} />${saved ? 'Gespeichert' : 'Speichern'}</button>`}
     </div>
+    ${unlocked && html`<button class="btn line block sheet-swipe" onClick=${() => app.openSheetBundle(topicId)}>Als Bilder wischen (kurz, 4 Seiten)</button>`}
     <article class="paper">
       <header class="paper-head">
         <span class="tape tape-l"></span><span class="tape tape-r"></span>

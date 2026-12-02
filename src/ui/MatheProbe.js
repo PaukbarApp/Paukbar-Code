@@ -3,8 +3,7 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { IconX } from './icons.js';
 import { Mascot } from './Mascot.js';
-import { mathExam } from '../logic/probeklausur.js';
-import { estimateGrade } from '../logic/grades.js';
+import { mathExam, examGrade } from '../logic/probeklausur.js';
 import * as A from '../state/actions.js';
 
 // Ganze Mathe-Probeklausur like the class template: rechnen auf Papier, Lösung aufdecken, eigene Punkte eintragen.
@@ -14,14 +13,14 @@ export function MatheProbeView() {
   const exam = useMemo(() => mathExam(seed), [seed]);
   const [shown, setShown] = useState({});
   const [pts, setPts] = useState({});
-  const [result, setResult] = useState(null);
+  const [evaluated, setEvaluated] = useState(false);
+  const [xpDone, setXpDone] = useState(false);
   const sum = Object.values(pts).reduce((a, b) => a + b, 0);
-  const again = () => { setSeed(s => s + 7919); setShown({}); setPts({}); setResult(null); document.querySelector('.probe')?.closest('.overlay')?.scrollTo(0, 0); };
+  const result = evaluated ? examGrade(sum, exam.total) : null; // follows later changes of the points
+  const again = () => { setSeed(s => s + 7919); setShown({}); setPts({}); setEvaluated(false); setXpDone(false); document.querySelector('.probe')?.closest('.overlay')?.scrollTo(0, 0); };
   const finish = () => {
-    const pct = Math.round((sum / exam.total) * 100);
-    const grade = estimateGrade(pct);
-    if (!result && sum > 0) app.dispatch(A.rewardXp, app.today, sum);
-    setResult({ pct, grade });
+    if (!xpDone && sum > 0) { app.dispatch(A.rewardXp, app.today, sum); setXpDone(true); } // once per exam
+    setEvaluated(true);
   };
   return html`<div class="overlay" role="dialog" aria-label="Mathe-Probeklausur"><div class="overlay-inner probe">
     <div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>Probeklausur Nr. ${exam.nr}</h1></div>
