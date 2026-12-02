@@ -1,3 +1,4 @@
+import { COHORTS, cohortOf, cohortLabel } from '../logic/cohort.js';
 import { useState, useEffect } from 'preact/hooks';
 import { html } from './html.js';
 import { useApp } from './context.js';
@@ -20,7 +21,7 @@ const MAX_PAGES = 6;
 
 // Own note: saved on this account; on the website it can also be shared in the Materialbörse.
 // Several photos at once: each page becomes its own note "Titel (Seite i/n)".
-function UploadSheet({ share: shareFirst = false, onShared }) {
+function UploadSheet({ share: shareFirst = false, onShared, cohort: cohortFirst = null }) {
   const app = useApp();
   const subjects = plannerSubjects(app.state);
   const canShare = !!app.server;
@@ -29,6 +30,7 @@ function UploadSheet({ share: shareFirst = false, onShared }) {
   const [pages, setPages] = useState([]); // [{ dataUrl, name, file }]
   const [busy, setBusy] = useState(false);
   const [share, setShare] = useState(canShare && shareFirst);
+  const [cohort, setCohort] = useState(cohortFirst || cohortOf(app.state.profile) || '');
   const [own, setOwn] = useState(false);
   const [err, setErr] = useState('');
   const pick = async e => {
@@ -51,7 +53,7 @@ function UploadSheet({ share: shareFirst = false, onShared }) {
       for (let i = 0; i < pages.length; i++) {
         try {
           const big = await downscaleImage(pages[i].file, 1600, 0.85, 300 * 1024);
-          const r = await app.server.uploadZettel({ title: titleOf(i), subjectId, blob: dataUrlToBlob(big) });
+          const r = await app.server.uploadZettel({ title: titleOf(i), subjectId, blob: dataUrlToBlob(big), cohort: cohort || null });
           pending = pending || r.status === 'pending';
         } catch (e) {
           const why = SHARE_ERRORS[e?.code] || 'Teilen hat nicht geklappt.';
@@ -81,6 +83,7 @@ function UploadSheet({ share: shareFirst = false, onShared }) {
     ${pages.length > 1 && html`<p class="entry-meta" style="margin:8px 0 0">${pages.length} Seiten – werden „${title.trim() || 'Titel'} (Seite 1/${pages.length})“ usw.</p>`}
     ${pages.length > 0 && html`<div class="preview-row">${pages.map((p, i) => html`<img class="preview" src=${p.dataUrl} alt=${`Vorschau Seite ${i + 1}`} />`)}</div>`}
     ${canShare && html`<label class="share-check"><input type="checkbox" checked=${share} onChange=${e => { setShare(e.target.checked); setOwn(false); }} /><span>In der Börse teilen (alle können sie sehen)</span></label>`}
+    ${share && html`<div class="field"><label for="up-cohort">Für welche Klasse?</label><select id="up-cohort" value=${cohort} onChange=${e => setCohort(e.target.value)}><option value="">Alle Klassen</option>${COHORTS.map(c => html`<option value=${c}>${cohortLabel(c)}</option>`)}</select></div>`}
     ${share && html`<label class="share-check confirm-check"><input type="checkbox" checked=${own} onChange=${e => setOwn(e.target.checked)} /><span>Selbst erstellt – keine Arbeitsblätter oder Klausuren von Lehrkräften, keine Namen oder Gesichter.</span></label>`}
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
     <div class="sheet-actions"><button class="btn primary block" disabled=${busy || !title.trim() || !pages.length || (share && !own)} onClick=${save}>${busy && share ? 'Wird geteilt …' : 'Speichern'}</button></div>
@@ -115,7 +118,7 @@ export function ZettelTab() {
   return html`<div class="page zettel">
     <div class="subject-head" style="margin-top:14px"><h2 style="font:700 24px/1.15 var(--display)">Zettel</h2></div>
     <div class="seg" role="group" aria-label="Ansicht">${[['all', 'Alle'], ['saved', 'Gespeichert'], ['own', 'Eigene'], ...(app.server ? [['boerse', 'Börse']] : [])].map(([k, l]) => html`<button aria-pressed=${view === k} onClick=${() => setView(k)}>${l}</button>`)}</div>
-    ${view === 'boerse' && html`<${BoersePanel} rev=${rev} onShare=${() => app.openSheet(() => html`<${UploadSheet} share onShared=${() => setRev(r => r + 1)} />`)} />`}
+    ${view === 'boerse' && html`<${BoersePanel} rev=${rev} onShare=${(_, c) => app.openSheet(() => html`<${UploadSheet} share cohort=${c} onShared=${() => setRev(r => r + 1)} />`)} />`}
     ${(view === 'all' || view === 'saved') && html`
       <div class="field"><label class="sr" for="z-q">Lernzettel suchen</label><input id="z-q" type="search" placeholder="Suchen, z. B. Polynomdivision" value=${q} onInput=${e => setQ(e.target.value)} /></div>
       <div class="subject-bar">${[{ id: '', short: 'Alle Fächer', color: 'var(--primary)' }, ...subjects].map(s => html`<button class="subject-chip" aria-pressed=${subj === s.id} style=${`--c:${s.color}`} onClick=${() => setSubj(s.id)}>${s.id && html`<span class="dot"></span>`}${s.short}</button>`)}</div>

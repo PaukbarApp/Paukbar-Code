@@ -789,3 +789,4 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .class-head.compact .class-code { white-space: nowrap; }
 .tt-cell.today { outline: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
 .tt-cell.full.today { box-shadow: inset 0 -3px 0 var(--c, var(--primary)), inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.boerse-cohort { margin-bottom: 10px; }

@@ -6,12 +6,16 @@ import { Mascot } from './Mascot.js';
 import { IconX } from './icons.js';
 import { subjectsForProfile, plannerSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
+import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
 
 // Materialbörse: notes shared by everyone (website with accounts). onShare opens the upload sheet.
 export function BoersePanel({ onShare, rev = 0 }) {
   const app = useApp();
-  const subjects = subjectsForProfile(app.state.profile).filter(s => s.topics.length);
+  const own = cohortOf(app.state.profile);
+  const [cohort, setCohort] = useState(own || '');
+  const subjects = cohort ? cohortSubjects(cohort) : subjectsForProfile(app.state.profile).filter(s => s.topics.length);
   const [subj, setSubj] = useState('');
+  const pickCohort = c => { setCohort(c); setSubj(''); };
   const [list, setList] = useState(null);
   const [err, setErr] = useState('');
   const [reported, setReported] = useState(() => new Set());
@@ -21,11 +25,11 @@ export function BoersePanel({ onShare, rev = 0 }) {
   useEffect(() => {
     let alive = true;
     setList(null); setErr('');
-    app.server.listZettel(subj ? { subjectId: subj } : {})
+    app.server.listZettel({ ...(subj ? { subjectId: subj } : {}), ...(cohort ? { cohort } : {}) })
       .then(l => { if (alive) setList(l); })
       .catch(e => { if (alive) { setErr(e?.code === 'offline' ? 'Keine Verbindung – die Börse braucht Internet.' : 'Die Börse konnte nicht geladen werden.'); setList([]); } });
     return () => { alive = false; };
-  }, [subj, rev, tick]);
+  }, [subj, cohort, rev, tick]);
 
   const open = z => app.openOverlay({ render: () => html`<div class="overlay" role="dialog" aria-label=${z.title}><div class="overlay-inner"><div class="ov-head"><button class="icon-btn" aria-label="Schließen" onClick=${app.closeOverlay}><${IconX} /></button><h1>${z.title}</h1></div><img class="own-full" src=${z.imageUrl} alt=${z.title} /></div></div>` });
   const report = z => app.openSheet(() => html`<${Confirm} title="Zettel melden?" text="Melde Zettel mit Arbeitsblättern oder Klausuren von Lehrkräften, mit Namen oder Gesichtern, oder mit Unsinn. Nach 3 Meldungen wird ein Zettel versteckt." yes="Melden" onYes=${async () => {
@@ -40,7 +44,9 @@ export function BoersePanel({ onShare, rev = 0 }) {
 
   return html`<div class="boerse">
     <p class="entry-meta boerse-hint">Lernzettel von allen. Teile nur selbst erstellte Zettel – keine Arbeitsblätter oder Klausuren von Lehrkräften, keine Namen oder Gesichter.</p>
-    <button class="btn primary block" style="margin-bottom:12px" onClick=${() => onShare(reload)}>Zettel teilen</button>
+    <button class="btn primary block" style="margin-bottom:12px" onClick=${() => onShare(reload, cohort || own)}>Zettel teilen</button>
+    <div class="field boerse-cohort"><label for="b-cohort">Klasse</label><select id="b-cohort" value=${cohort} onChange=${e => pickCohort(e.target.value)}>
+      <option value="">Alle Klassen</option>${COHORTS.map(c => html`<option value=${c}>${cohortLabel(c)}${c === own ? ' (deine)' : ''}</option>`)}</select></div>
     <div class="subject-bar">${[{ id: '', short: 'Alle Fächer', color: 'var(--primary)' }, ...subjects].map(s => html`<button class="subject-chip" aria-pressed=${subj === s.id} style=${`--c:${s.color}`} onClick=${() => setSubj(s.id)}>${s.id && html`<span class="dot"></span>`}${s.short}</button>`)}</div>
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
     ${list === null && html`<p class="entry-meta">Lädt …</p>`}
@@ -49,7 +55,7 @@ export function BoersePanel({ onShare, rev = 0 }) {
       const s = plannerSubject(app.state, z.subjectId);
       return html`<div class="bcard" style=${`--c:${s.color}`} key=${z.id}>
         <button class="bthumb" onClick=${() => open(z)} aria-label=${`Öffnen: ${z.title}`}><img src=${z.imageUrl} alt="" loading="lazy" /></button>
-        <div class="binfo"><b>${z.title}</b><span class="entry-meta">${s.name}${z.createdAt ? ` · ${formatDE(z.createdAt.slice(0, 10))}` : ''}</span>
+        <div class="binfo"><b>${z.title}</b><span class="entry-meta">${s.name}${!cohort && z.cohort ? ` · ${cohortLabel(z.cohort)}` : ''}${z.createdAt ? ` · ${formatDE(z.createdAt.slice(0, 10))}` : ''}</span>
           ${z.mine && z.status === 'pending' && html`<span class="pill bpending">Wartet auf Freigabe</span>`}
           ${z.mine && z.status === 'hidden' && html`<span class="pill bpending">Versteckt (gemeldet)</span>`}</div>
         ${z.mine

@@ -34,7 +34,7 @@ export const TRACK_SUBJECTS = {
   allgemein: ['mathe', 'deutsch', 'englisch', 'biologie', 'physik', 'politik', 'religion'],
 };
 export const TRACKS_FOR_DEGREE = { fachabi: ['wirtschaft', 'technik', 'soziales'], abi: ['wirtschaft', 'technik', 'soziales', 'allgemein'] };
-export const TRACK_LABEL = { wirtschaft: 'Wirtschaft', technik: 'Technik', soziales: 'Soziales', allgemein: 'Allgemein (Gymnasium)' };
+export const TRACK_LABEL = { wirtschaft: 'Wirtschaft', technik: 'Technik', soziales: 'Gesundheit & Soziales', allgemein: 'Allgemein (Gymnasium)' };
 
 const OTHER = [['sport', 'Sport', '#e8590c'], ['werte', 'Werte und Normen', '#a07a00'], ['geschichte', 'Geschichte', '#862e9c'], ['chemie', 'Chemie', '#0ca678'], ['erdkunde', 'Erdkunde', '#74b816'], ['rewe', 'Rechnungswesen', '#f76707'], ['kunst', 'Kunst', '#e64980'], ['musik', 'Musik', '#7048e8'], ['spanisch', 'Spanisch', '#f59f00'], ['franzoesisch', 'Französisch', '#1c7ed6']];
 export const SCHOOL_SUBJECTS = [
