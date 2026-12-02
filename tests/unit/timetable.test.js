@@ -47,3 +47,11 @@ test('normalize: keeps only sane data (limits, days Mo–Fr, known lessons, hex 
   assert.equal(ab.cells.B['4-3'].s, 'Sport');
   assert.deepEqual(normalizeTimetable(null), emptyTimetable('normal'));
 });
+
+test('weekend: the timetable looks at the coming school week', async () => {
+  const { schoolDay } = await import('../../src/logic/timetable.js');
+  assert.equal(schoolDay('2026-12-02'), '2026-12-02'); // Wednesday stays
+  assert.equal(schoolDay('2026-12-05'), '2026-12-07'); // Saturday → Monday
+  assert.equal(schoolDay('2026-12-06'), '2026-12-07'); // Sunday → Monday
+  assert.equal(weekType('2026-11-30', schoolDay('2026-12-06')), 'B');
+});

@@ -11,7 +11,8 @@ const q = async (sql, p) => (await db.query(sql, p)).rows;
 const err = async (sql, p) => { try { await db.query(sql, p); } catch (e) { return e.message; } return 'no error'; };
 const one = async (sql, p) => Object.values((await q(sql, p))[0])[0];
 const P = JSON.stringify([{ from: '07:45', to: '08:30' }, { from: '08:30', to: '09:15' }]);
-const save = (mode, anchor, cells, periods = P) => q(`select save_timetable($1, $2::date, $3::jsonb, $4::jsonb)`, [mode, anchor, periods, JSON.stringify(cells)]);
+let base = null; // updated_at of the plan this screen loaded
+const save = async (mode, anchor, cells, periods = P) => { const r = await one(`select save_timetable($1, $2::date, $3::jsonb, $4::jsonb, $5::timestamptz)`, [mode, anchor, periods, JSON.stringify(cells), base]); base = r.updated_at; return r; };
 
 before(async () => {
   db = new PGlite();
@@ -32,6 +33,7 @@ test('timetable: every member can change it, the class sees who changed it last'
   await save('normal', null, { A: { '0-0': { s: 'Mathe', r: 'B12', c: '#5527d8' } } });
   await as(B);
   const t = await one(`select get_timetable()`);
+  base = t.updated_at;
   assert.deepEqual([t.mode, t.anchor, t.cells.A['0-0'].s, t.updated_by_name, t.periods.length], ['normal', null, 'Mathe', 'Noel', 2]);
   await save('ab', '2026-11-30', { A: {}, B: { '4-1': { s: 'Sport' } } });
   await as(A);
@@ -43,21 +45,22 @@ test('timetable: every member can change it, the class sees who changed it last'
 test('timetable: other classes and people without a class cannot see or change it', async () => {
   await as(C);
   assert.equal(await one(`select get_timetable()`), null);
+  base = null;
   await save('normal', null, { A: { '0-0': { s: 'Fremd' } } });
   await as(A);
   assert.equal((await one(`select get_timetable()`)).cells.B['4-1'].s, 'Sport'); // untouched
   await as(D);
-  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, '{}'::jsonb)`), /no_class/);
+  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, '{}'::jsonb, null)`), /no_class/);
   assert.match(await err(`select * from class_timetable`), /permission denied/);
 });
 
 test('timetable: broken or huge data is refused', async () => {
   await as(A);
-  assert.match(await err(`select save_timetable('quatsch', null, '[]'::jsonb, '{}'::jsonb)`), /bad_timetable/);
+  assert.match(await err(`select save_timetable('quatsch', null, '[]'::jsonb, '{}'::jsonb, null)`), /bad_timetable/);
   const many = JSON.stringify(Array.from({ length: 13 }, () => ({ from: '08:00', to: '08:45' })));
-  assert.match(await err(`select save_timetable('normal', null, $1::jsonb, '{}'::jsonb)`, [many]), /bad_timetable/);
+  assert.match(await err(`select save_timetable('normal', null, $1::jsonb, '{}'::jsonb, null)`, [many]), /bad_timetable/);
   const huge = { A: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`${i % 5}-${i % 12}`, { s: 'x'.repeat(400) }])) };
-  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, $1::jsonb)`, [JSON.stringify(huge)]), /bad_timetable/);
+  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, $1::jsonb, null)`, [JSON.stringify(huge)]), /bad_timetable/);
 });
 
 test('Börse: a note can carry its class (Bildungsgang + Jahrgang), old notes have none', async () => {
@@ -67,4 +70,16 @@ test('Börse: a note can carry its class (Bildungsgang + Jahrgang), old notes ha
   assert.match(await err(`insert into zettel (title, subject_id, image_path, cohort) values ('x', 'lg4', '${A}/00000000-0000-4000-8000-0000000000c1.jpg', 'Klasse 12!')`), /check constraint|violates/);
   const rows = await q(`select title, cohort from zettel order by title`);
   assert.deepEqual(rows.map(r => [r.title, r.cohort]), [['Alt', null], ['Zinsen', 'fachabi-wirtschaft-12']]);
+});
+
+test('timetable: a screen that loaded an older plan cannot overwrite a newer one', async () => {
+  await as(A);
+  const mine = (await one(`select get_timetable()`)).updated_at;
+  await as(B);
+  base = (await one(`select get_timetable()`)).updated_at;
+  await save('ab', '2026-11-30', { A: { '1-1': { s: 'Bio' } }, B: {} }); // Hermine saves first
+  await as(A);
+  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, '{}'::jsonb, $1::timestamptz)`, [mine]), /timetable_changed/);
+  assert.match(await err(`select save_timetable('normal', null, '[]'::jsonb, '{}'::jsonb, null)`), /timetable_changed/); // "set up" on an old screen
+  assert.equal((await one(`select get_timetable()`)).cells.A['1-1'].s, 'Bio');
 });

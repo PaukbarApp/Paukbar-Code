@@ -1,13 +1,13 @@
 # Paukbar – Projektstatus
 
-Stand: 2026-12-01 (Profil-Umbau) · Tests: 194 Unit, 75 e2e, alle grün.
+Stand: 2026-12-02 (Klasse 2, Stundenplan, Börse nach Klasse) · Tests: 211 Unit, 81 e2e, alle grün.
 
 ## Fertig
 **Lernen:** Fach → Themen → Lernphasen (Lernzettel, Karteikarten, Quiz; bestanden ab 2/3 richtig) · Fehler-Training · Karteikarten (Leitner 0/1/2/4/7/14 Tage) · Lernzettel im Notizbuch-Look + Download als A4-PNG · Formeln pro Thema · Probeklausur (Fach/Klausur, Themen und Länge 10/15/20 wählbar, Note nach IHK-Schlüssel) · Zufallsprüfung (5/10/20, Leicht/Mittel/Schwer) · Klausur-Notfallmodus (≤ 2 Tage vor Klausur, 5 Schritte) · Mathe-Klausurtraining (3 Aufgabentypen, Generator) · Tagesziel und Lernplan · Lerntimer (läuft im Hintergrund) · App-Tour.
 **Planer:** Hausaufgaben, Klausuren (mit Themen), Termine, eigene Fächer, Woche/Monat.
 **Profil (Unterreiter):** **Dashboard** (Kennzahlen, Pauk-Pass, Countdown, Noten-Schnitt + Notenrechner mit Verlauf, Diese Woche, Lernkalender, Fortschritt, Abzeichen) · **Profil** (Aussehen, bearbeiten, Tour, Konto, Als App, Sichern) · **Support** (Unterstützen-Text, Link erst mit `SUPPORT_URL`; Nachricht schreiben → Mail/kopieren) · **Admin** (nur Admin: Kacheln, beliebteste Fächer, Freigaben, Newsletter). **Blitzi-Avatare** (13), **Ränder** (10), **Titel** (11) über den **Pauk-Pass** (Stufen 1–30 aus XP, `src/logic/pass.js`) oder Abzeichen; Klasse sieht Avatar/Rand/Titel.
-**Website/Server:** Anmeldung mit E-Mail-Code, Cloud-Sync mit Konfliktfrage, Offline-Start aus Handy-Kopie, Datenschutz-Hinweis, Konto (Newsletter-Haken, Abmelden, Konto löschen), Materialbörse (bis 6 Fotos auf einmal, Melden, Freigabe der ersten 3 Zettel), Admin-Bereich (Summen, Freigeben/Verstecken/Löschen/Sperren, Newsletter-Liste), Update-Hinweis, WhatsApp-Vorschaubild, installierbar (Home-Bildschirm).
-**Klasse (Reiter in der Mitte):** gründen / mit Code beitreten (`FOW12-XXXXX`, Ratenbegrenzung), Wochen-Rangliste (Name + XP), geteilte Termine (Planer-Haken, „In meinen Planer“, „Aktualisieren“, automatischer Abgleich beim Öffnen). **Live-Quiz-Duelle** (nur in der Klasse): Thema/Fach/nächste Arbeit, 5/10/15 Fragen, Leicht/Mittel/Schwer, 20 s pro Frage, Punkte vom Server, „Online jetzt“ + Einladung (Banner), Duell-Link `#duel=<id>`, offene Duelle, letzte Ergebnisse, Siege in der Rangliste, Zurück-Geste fragt „Aufgeben?“. Ablauf: `src/logic/duelGame.js` (Host steuert, DB ist die Wahrheit). Claude-Version: alte Code-Klasse, keine Duelle.
+**Börse:** Zettel haben eine Klasse (Bildungsgang + Jahrgang, `zettel.cohort`, `src/logic/cohort.js`), Filter Klasse → Fach, alte Zettel überall sichtbar; Track „Gesundheit & Soziales“ (GuS). **Website/Server:** Anmeldung mit E-Mail-Code, Cloud-Sync mit Konfliktfrage, Offline-Start aus Handy-Kopie, Datenschutz-Hinweis, Konto (Newsletter-Haken, Abmelden, Konto löschen), Materialbörse (bis 6 Fotos auf einmal, Melden, Freigabe der ersten 3 Zettel), Admin-Bereich (Summen, Freigeben/Verstecken/Löschen/Sperren, Newsletter-Liste), Update-Hinweis, WhatsApp-Vorschaubild, installierbar (Home-Bildschirm).
+**Klasse (Reiter in der Mitte, Unterreiter Duelle · Rangliste · Stundenplan · Kalender):** **Stundenplan** der ganzen Klasse (alle dürfen ändern, „normal“ oder A/B-Wochen, Wochenende zeigt kommende Woche, A/B tauschen, alter Bildschirm überschreibt nichts: `save_timetable(…, base)`), **Kalender** (Monat + nächste geteilte Termine). gründen / mit Code beitreten (`FOW12-XXXXX`, Ratenbegrenzung), Wochen-Rangliste (Name + XP), geteilte Termine (Planer-Haken, „In meinen Planer“, „Aktualisieren“, automatischer Abgleich beim Öffnen). **Live-Quiz-Duelle** (nur in der Klasse): Thema/Fach/nächste Arbeit, 5/10/15 Fragen, Leicht/Mittel/Schwer, 20 s pro Frage, Punkte vom Server, „Online jetzt“ + Einladung (Banner), Duell-Link `#duel=<id>`, offene Duelle, letzte Ergebnisse, Siege in der Rangliste, Zurück-Geste fragt „Aufgeben?“. Ablauf: `src/logic/duelGame.js` (Host steuert, DB ist die Wahrheit). Claude-Version: alte Code-Klasse, keine Duelle.
 **Marke:** Design-System-Artifact, Folien „Paukbar vorstellen“ (8 Folien, https://claude.ai/artifact/CiRsZDyF8tv6DKwYR2NMnq).
 
 ## Inhalte (Track Wirtschaft)
@@ -26,7 +26,7 @@ Stand: 2026-12-01 (Profil-Umbau) · Tests: 194 Unit, 75 e2e, alle grün.
 Summe: 56 Themen, 336 Quizfragen, 776 Karteikarten. Andere Tracks (Technik, Soziales, Allgemein): Fächer angelegt, ohne Inhalte. Aktuelle Zahlen: Befehl in `SESSION_NOTES.md`.
 
 ## Unfertig / geplant
-- **Betreiber-Wünsche (Reihenfolge abgesprochen):** 1. Quiz-Abwechslung (Antworten mischen, mehr Fragen, neue Fragetypen, Karteikarten ≠ Quizfragen) · 2. Stundenplan im Klasse-Reiter (für die ganze Klasse) · 3. Erinnerungen per Push (Hausaufgaben, Klausuren, „wieder lernen“; iPhone nur als Home-App; braucht Edge Function + Zeitplan).
+- **Betreiber-Wünsche (offen):** 1. Quiz-Abwechslung (Antworten mischen, mehr Fragen, neue Fragetypen, Karteikarten ≠ Quizfragen) · 2. Erinnerungen per Push (Hausaufgaben, Klausuren, „wieder lernen“; iPhone nur als Home-App; braucht Edge Function + Zeitplan) · GuS-Inhalte (Betreiber fügt bald hinzu).
 - **Inhalte:** siehe Tabelle; Brief: `docs/content-brief.md`.
 - Roadmap Phase 3 (Betreiber): automatische Tagesempfehlungen, personalisierte Klausurvorbereitung.
 - Unterstützen-Link (`SUPPORT_URL`) fehlt; Impressum-Frage offen (Betreiber).
@@ -38,10 +38,11 @@ Summe: 56 Themen, 336 Quizfragen, 776 Karteikarten. Andere Tracks (Technik, Sozi
 - Server-Review, aufgeschoben: „JWT expired“ wird als `bad_code` gemeldet · gleichzeitige 3. Meldung kann Auto-Verstecken verpassen · gesperrte Nutzer können noch melden · `user_state` ohne Größenlimit · Trigger in `schema.sql` ohne festen `search_path` (Advisor-Warnung) · Börse lädt max. 200 Zettel, kein Blättern · Admin-Nutzerzahl zählt unbestätigte Anmeldungen.
 - Klasse-Review, aufgeschoben: zwei Letzte verlassen gleichzeitig / letztes Mitglied löscht Konto → leere Klasse bleibt · keine Höchstzahl geteilter Termine · eigene Fächernamen > 60 Zeichen lassen Teilen scheitern.
 - Duell-Review, aufgeschoben: Gast schließt App im Wartezimmer → Platz bis 15 min belegt (Host kann neu erstellen) · Update-Hinweis nennt evtl. die falsche Seite · fehlgeschlagener Start ohne Meldung · Gast merkt nicht, wenn Host ohne Abschied weg ist · Härtung: Realtime „Allow public access“ aus.
+- Klasse-2-Review, aufgeschoben: offline beim Unterreiter-Wechsel → ganze Seite „Keine Verbindung“ · `noSideScroll`-Helfer misst evtl. zu großzügig · alte Antworten beim schnellen Wechseln können neuere überschreiben · Kleinkram (`--rows`, Import-Reihenfolge).
 - `thumb.png` im Projektwurzelordner wird nirgends verwendet (Altlast).
 
 ## Nächste Schritte (priorisiert)
 1. Betreiber-Aufgaben abschließen (siehe SESSION_NOTES: `klasse.sql` mit Duellen, Admin-SQL, neue `index.html`).
-2. Quiz-Abwechslung, dann Stundenplan, dann Erinnerungen.
+2. Quiz-Abwechslung, dann Erinnerungen.
 3. Inhalte nach Klausurterminen: LG 5 (+3) und Politik (+3), dann Mathe II, Englisch, LG 1, Deutsch/Religion.
 4. Aufgeschobene Review-Punkte, vor allem Sicherheit (`search_path`, gesperrt melden).

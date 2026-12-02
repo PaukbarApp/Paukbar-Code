@@ -1,5 +1,5 @@
 // Class timetable (Stundenplan): Mo–Fr × lessons, one plan ("normal") or an A and a B week.
-import { weekOf, daysUntil } from './dates.js';
+import { weekOf, daysUntil, addDays, toDate } from './dates.js';
 
 export const MAX_PERIODS = 12;
 const TIMES = ['07:45', '08:30', '09:35', '10:20', '11:25', '12:10', '13:15', '14:00'];
@@ -12,6 +12,12 @@ const monday = key => weekOf(key)[0];
 export const emptyTimetable = (mode = 'normal', anchorDate = null) => mode === 'ab'
   ? { mode: 'ab', anchor: anchorDate ? monday(anchorDate) : null, periods: DEFAULT_PERIODS, cells: { A: {}, B: {} } }
   : { mode: 'normal', anchor: null, periods: DEFAULT_PERIODS, cells: { A: {} } };
+
+// On Saturday and Sunday the timetable is about the coming school week.
+export function schoolDay(today) {
+  const wd = toDate(today).getDay();
+  return wd === 6 ? addDays(today, 2) : wd === 0 ? addDays(today, 1) : today;
+}
 
 // The week of `date` relative to the A week that starts on `anchor` (a Monday).
 export function weekType(anchor, date) {

@@ -16,7 +16,11 @@ test('fake timetable: members share one plan and see who changed it; no class �
   await noel.saveTimetable({ mode: 'ab', anchor: '2026-11-30', periods: [{ from: '07:45', to: '08:30' }], cells: { A: { '0-0': { s: 'Mathe', r: '', c: null } }, B: {} } });
   const t = await hermine.getTimetable();
   assert.deepEqual([t.mode, t.anchor, t.cells.A['0-0'].s, t.updatedBy], ['ab', '2026-11-30', 'Mathe', 'Noel']);
-  assert.equal(await code(noel.saveTimetable({ mode: 'x', periods: [], cells: {} })), 'bad_timetable');
+  assert.equal(await code(noel.saveTimetable({ mode: 'x', periods: [], cells: {} }, t.updatedAt)), 'bad_timetable');
+  const r = await hermine.saveTimetable({ ...t, cells: { A: {}, B: {} } }, t.updatedAt); // Hermine's screen is current
+  assert.ok(r.updatedAt && r.updatedAt !== t.updatedAt);
+  assert.equal(await code(noel.saveTimetable({ ...t }, t.updatedAt)), 'timetable_changed'); // Noel's screen is old
+  assert.equal(await code(noel.saveTimetable({ ...t }, null)), 'timetable_changed');
   assert.equal(await dana.getTimetable(), null);
   assert.equal(await code(dana.saveTimetable({ mode: 'normal', periods: [], cells: {} })), 'no_class');
 });
@@ -57,8 +61,8 @@ test('supabase: timetable RPCs and the class filter of the Börse', async () => 
   const s = createSupabaseServer({ client });
   assert.deepEqual(await s.getTimetable(), { mode: 'normal', anchor: null, periods: [], cells: { A: {} }, updatedBy: 'Noel', updatedAt: 'T' });
   const tt = { mode: 'ab', anchor: '2026-11-30', periods: [{ from: '07:45', to: '08:30' }], cells: { A: {}, B: {} } };
-  await s.saveTimetable(tt);
-  assert.deepEqual(client.calls.find(c => c[1] === 'save_timetable')[2], { tt_mode: 'ab', tt_anchor: '2026-11-30', tt_periods: tt.periods, tt_cells: tt.cells });
+  await s.saveTimetable(tt, 'T0');
+  assert.deepEqual(client.calls.find(c => c[1] === 'save_timetable')[2], { tt_mode: 'ab', tt_anchor: '2026-11-30', tt_periods: tt.periods, tt_cells: tt.cells, tt_base: 'T0' });
   await s.listZettel({ cohort: 'fachabi-wirtschaft-12' });
   assert.deepEqual(client.calls.find(c => c[0] === 'zettel.or').slice(1), ['cohort.eq.fachabi-wirtschaft-12,cohort.is.null']);
   const before = client.calls.length;
@@ -66,4 +70,6 @@ test('supabase: timetable RPCs and the class filter of the Börse', async () => 
   assert.equal(client.calls.slice(before).some(c => c[0] === 'zettel.or'), false);
   const bad = createSupabaseServer({ client: mockClient({ 'rpc:save_timetable': { data: null, error: { message: 'bad_timetable' } } }) });
   assert.equal(await code(bad.saveTimetable(tt)), 'bad_timetable');
+  const old = createSupabaseServer({ client: mockClient({ 'rpc:save_timetable': { data: null, error: { message: 'timetable_changed' } } }) });
+  assert.equal(await code(old.saveTimetable(tt, 'T0')), 'timetable_changed');
 });

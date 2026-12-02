@@ -2,6 +2,12 @@
 
 Neueste Session oben. Pro Session: was geändert, warum, was offen ist. Alte Einträge kürzen statt anhäufen.
 
+## 2026-12-02 – Klasse-Unterreiter, Stundenplan, Börse nach Klasse
+**Geändert:** Klasse-Reiter mit Kopf + Unterreitern (Duelle/Rangliste/Stundenplan/Kalender), Börsen-Link raus · Klassen-Stundenplan (`src/logic/timetable.js`, `src/ui/Timetable.js`, `class_timetable` + RPCs in `klasse.sql`) · Monatskalender der geteilten Termine · Börse: `zettel.cohort` (schema.sql), Filter Klasse → Fach, Klasse beim Teilen wählbar · Track „Soziales“ heißt jetzt „Gesundheit & Soziales“ · Planer-Test-Datumsfehler behoben.
+**Entscheidungen (Betreiber):** alle dürfen den Stundenplan ändern · vor dem Eintragen „normal“ oder A/B wählen (Freundin aus dem BG hat A/B) · Börse-Klasse = Bildungsgang + Jahrgang. **Claude:** Kalender-Liste zeigt alle kommenden Termine · Daten laden beim Unterreiter-Wechsel neu · Wochenende = kommende Woche · Konfliktschutz wie `put_state`.
+**Beim Betreiber offen:** `schema.sql` UND `klasse.sql` ausführen, DANN `index.html` hochladen (Börse lädt sonst nicht).
+**Als Nächstes:** Quiz-Abwechslung → Push-Erinnerungen. GuS-Inhalte kommen vom Betreiber.
+
 ## 2026-12-01 (3) – Profil-Umbau, Avatare, Pauk-Pass
 **Geändert:** Profil mit Unterreitern (Dashboard/Profil/Support/Admin), Admin jetzt im Unterreiter (vorher Overlay), Nachricht-Formular direkt im Support, Blitzi-Avatare + Ränder + Titel + Pauk-Pass (`src/logic/pass.js`, `src/ui/Avatar.js`), Klasse/Duell zeigen Avatare (`class_overview` liefert `look`, Präsenz-Meta `{name, look}`).
 **Entscheidungen:** Betreiber: kein Foto, „Blitzmojis“, Ränder durch Abzeichen/XP, Battlepass nur mit XP. Claude: Stufenkosten min(100+50·(k−1), 500), Belohnungen Avatare/Ränder/Titel, dauerhaft, Klasse sieht Look.

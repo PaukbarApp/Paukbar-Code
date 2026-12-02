@@ -463,9 +463,12 @@ begin
     'updated_by_name', case when t.updated_by is null then null else public.member_name(t.updated_by) end, 'updated_at', t.updated_at);
 end $$;
 
-create or replace function public.save_timetable(tt_mode text, tt_anchor date, tt_periods jsonb, tt_cells jsonb) returns void
+-- tt_base = updated_at of the plan the screen loaded (null = there was none): a screen that loaded an
+-- older plan gets timetable_changed instead of silently overwriting what someone else saved since.
+drop function if exists public.save_timetable(text, date, jsonb, jsonb);
+create or replace function public.save_timetable(tt_mode text, tt_anchor date, tt_periods jsonb, tt_cells jsonb, tt_base timestamptz default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare cid uuid := public.my_class_id();
+declare cid uuid := public.my_class_id(); cur timestamptz; stamp timestamptz := clock_timestamp();
 begin
   if auth.uid() is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if cid is null then raise exception 'no_class'; end if;
@@ -474,11 +477,14 @@ begin
      or jsonb_typeof(tt_cells) is distinct from 'object' or pg_column_size(tt_cells) > 16000 or pg_column_size(tt_periods) > 2000 then
     raise exception 'bad_timetable';
   end if;
+  select updated_at into cur from public.class_timetable where class_id = cid for update;
+  if cur is not null and (tt_base is null or tt_base <> cur) then raise exception 'timetable_changed'; end if;
   insert into public.class_timetable (class_id, mode, anchor, periods, cells, updated_by, updated_at)
-    values (cid, tt_mode, case when tt_mode = 'ab' then tt_anchor end, tt_periods, tt_cells, auth.uid(), now())
+    values (cid, tt_mode, case when tt_mode = 'ab' then tt_anchor end, tt_periods, tt_cells, auth.uid(), stamp)
     on conflict (class_id) do update set mode = excluded.mode, anchor = excluded.anchor, periods = excluded.periods,
       cells = excluded.cells, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+  return jsonb_build_object('updated_at', stamp);
 end $$;
 
-revoke all on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb) from public, anon;
-grant execute on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb) to authenticated;
+revoke all on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb, timestamptz) from public, anon;
+grant execute on function public.get_timetable(), public.save_timetable(text, date, jsonb, jsonb, timestamptz) to authenticated;

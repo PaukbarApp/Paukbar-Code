@@ -204,12 +204,16 @@ export function createFakeServer({ latencyMs = 0, offline = false, signedIn = nu
       const t = u.classId && timetables.get(u.classId);
       return t ? { ...structuredClone(t.tt), updatedBy: nameOf(t.by), updatedAt: t.at } : null;
     },
-    async saveTimetable(tt = {}) {
+    async saveTimetable(tt = {}, base = null) {
       const u = need();
       if (!u.classId) fail('no_class');
       const ok = ['normal', 'ab'].includes(tt.mode) && Array.isArray(tt.periods) && tt.periods.length <= 12 && tt.cells && typeof tt.cells === 'object' && JSON.stringify(tt.cells).length < 16000;
       if (!ok) fail('bad_timetable');
-      timetables.set(u.classId, { tt: { mode: tt.mode, anchor: tt.mode === 'ab' ? tt.anchor || null : null, periods: structuredClone(tt.periods), cells: structuredClone(tt.cells) }, by: u.userId, at: nextTs() });
+      const cur = timetables.get(u.classId);
+      if (cur && cur.at !== base) fail('timetable_changed'); // the screen loaded an older plan
+      const at = nextTs();
+      timetables.set(u.classId, { tt: { mode: tt.mode, anchor: tt.mode === 'ab' ? tt.anchor || null : null, periods: structuredClone(tt.periods), cells: structuredClone(tt.cells) }, by: u.userId, at });
+      return { updatedAt: at };
     },
 
     // Duels (like supabase/klasse.sql).

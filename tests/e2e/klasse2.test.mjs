@@ -63,16 +63,38 @@ test('Stundenplan A/B: asks which week it is now and keeps two plans', async () 
   const page = await inClass();
   await part(page, 'Stundenplan').click();
   await page.getByRole('button', { name: 'A- und B-Woche' }).click();
-  await page.getByRole('button', { name: 'Diese Woche ist B' }).click();
+  await page.getByRole('button', { name: 'B-Woche', exact: true }).click(); // "this (school) week is B"
   const weeks = page.getByRole('group', { name: 'Woche' });
   assert.equal(await weeks.getByRole('button', { name: /^B-Woche/ }).getAttribute('aria-pressed'), 'true');
-  await weeks.getByRole('button', { name: /^B-Woche/ }).getByText('jetzt').waitFor();
+  await weeks.getByRole('button', { name: /^B-Woche/ }).getByText(/^(jetzt|ab Mo)$/).waitFor();
   await page.getByRole('button', { name: 'Fr, 2. Stunde: frei' }).click();
   await page.getByRole('dialog', { name: 'Stunde' }).getByLabel('Fach').fill('Sport');
   await page.getByRole('dialog', { name: 'Stunde' }).getByRole('button', { name: 'Speichern' }).click();
   await page.getByRole('button', { name: /^Fr, 2\. Stunde: Sport/ }).waitFor();
   await weeks.getByRole('button', { name: /^A-Woche/ }).click();
   await page.getByRole('button', { name: 'Fr, 2. Stunde: frei' }).waitFor();
+  // the class's rhythm is off: swap A and B, both plans stay
+  await page.getByRole('button', { name: 'A und B tauschen' }).click();
+  await weeks.getByRole('button', { name: /^A-Woche/ }).getByText(/^(jetzt|ab Mo)$/).waitFor();
+  await weeks.getByRole('button', { name: /^B-Woche/ }).click();
+  await page.getByRole('button', { name: /^Fr, 2\. Stunde: Sport/ }).waitFor();
+  await page.context().close();
+});
+
+test('Stundenplan: someone changed the plan meanwhile → my lesson is added to theirs, nothing is lost', async () => {
+  const page = await inClass();
+  await part(page, 'Stundenplan').click();
+  await page.getByRole('button', { name: 'Jede Woche gleich' }).click();
+  await page.getByRole('button', { name: 'Mo, 1. Stunde: frei' }).waitFor();
+  await asHermine(page, async h => { const t = await h.getTimetable(); t.cells.A['1-0'] = { s: 'Deutsch', r: '', c: null }; await h.saveTimetable(t, t.updatedAt); });
+  await page.getByRole('button', { name: 'Mo, 1. Stunde: frei' }).click(); // this screen still shows the old plan
+  await page.getByRole('dialog', { name: 'Stunde' }).getByLabel('Fach').fill('Mathe');
+  await page.getByRole('dialog', { name: 'Stunde' }).getByRole('button', { name: 'Speichern' }).click();
+  await page.getByText(/Jemand hat den Plan gerade geändert/).waitFor();
+  await page.getByRole('button', { name: /^Di, 1\. Stunde: Deutsch/ }).waitFor();
+  await page.getByRole('button', { name: /^Mo, 1\. Stunde: Mathe/ }).waitFor();
+  const t = await asHermine(page, async h => h.getTimetable());
+  assert.deepEqual([t.cells.A['0-0']?.s, t.cells.A['1-0']?.s], ['Mathe', 'Deutsch']);
   await page.context().close();
 });
 

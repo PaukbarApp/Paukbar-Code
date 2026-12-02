@@ -199,7 +199,7 @@ function KlasseServer() {
       <p class="entry-meta" style="margin-top:8px">XP und Duell-Siege von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
     </div>
     <button class="btn ghost block" style="margin-top:6px" onClick=${leave}>Klasse verlassen</button>`}
-    ${part === 'stundenplan' && html`<${TimetableView} />`}
+    ${part === 'stundenplan' && html`<${TimetableView} onGone=${load} />`}
     ${part === 'kalender' && html`<${ClassCalendar} entries=${data.entries || []} row=${entryRow} />`}
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
   </div>`;

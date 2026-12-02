@@ -14,7 +14,7 @@ function toError(e) {
   if (/\bbad_code\b/.test(msg)) return err('bad_code');
   if (/no_class/.test(msg)) return err('no_class');
   if (/too_many_attempts/.test(msg)) return err('too_many_attempts');
-  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest', 'bad_timetable']) if (msg.includes(c)) return err(c);
+  for (const c of ['duel_taken', 'duel_over', 'not_your_class', 'bad_idx', 'bad_duel', 'no_guest', 'bad_timetable', 'timetable_changed']) if (msg.includes(c)) return err(c);
   if (/banned/.test(msg)) return err('banned');
   if (/not_signed_in/.test(msg)) return err('not_signed_in');
   if (e?.code === '42501' || /forbidden|permission denied|row-level security/.test(msg)) return err('forbidden');
@@ -175,7 +175,12 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       const t = await run(() => sb.rpc('get_timetable'));
       return t ? { mode: t.mode, anchor: t.anchor ?? null, periods: t.periods || [], cells: t.cells || {}, updatedBy: t.updated_by_name ?? null, updatedAt: t.updated_at } : null;
     },
-    async saveTimetable(tt) { await uid(); await run(() => sb.rpc('save_timetable', { tt_mode: tt.mode, tt_anchor: tt.anchor ?? null, tt_periods: tt.periods, tt_cells: tt.cells })); },
+    // base = updatedAt of the plan this screen loaded → timetable_changed if someone saved since.
+    async saveTimetable(tt, base = null) {
+      await uid();
+      const r = await run(() => sb.rpc('save_timetable', { tt_mode: tt.mode, tt_anchor: tt.anchor ?? null, tt_periods: tt.periods, tt_cells: tt.cells, tt_base: base }));
+      return { updatedAt: r?.updated_at ?? null };
+    },
 
     // Duels (supabase/klasse.sql). Points and winners come from the server.
     async createDuel({ settings, questions }) { await uid(); return run(() => sb.rpc('create_duel', { duel_settings: settings, duel_questions: questions })); },
