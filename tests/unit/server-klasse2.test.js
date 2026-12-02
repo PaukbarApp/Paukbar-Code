@@ -44,7 +44,7 @@ function mockClient(answers = {}) {
   const query = table => {
     const q = {};
     for (const op of ['select', 'eq', 'or', 'order', 'limit', 'insert', 'single', 'maybeSingle']) q[op] = (...a) => { calls.push([`${table}.${op}`, ...a]); return q; };
-    q.then = (res, rej) => Promise.resolve(answers[`from:${table}`] ?? { data: [], error: null }).then(res, rej);
+    q.then = (res, rej) => { const a = answers[`from:${table}`]; return Promise.resolve(typeof a === 'function' ? a(q) : a ?? { data: [], error: null }).then(res, rej); };
     return q;
   };
   return {
@@ -72,4 +72,24 @@ test('supabase: timetable RPCs and the class filter of the Börse', async () => 
   assert.equal(await code(bad.saveTimetable(tt)), 'bad_timetable');
   const old = createSupabaseServer({ client: mockClient({ 'rpc:save_timetable': { data: null, error: { message: 'timetable_changed' } } }) });
   assert.equal(await code(old.saveTimetable(tt, 'T0')), 'timetable_changed');
+});
+
+test('supabase Börse still works when the database has no class column yet (schema.sql not run again)', async () => {
+  const missing = { data: null, error: { code: '42703', message: 'column zettel.cohort does not exist' } };
+  let selects = [];
+  const client = mockClient({ 'from:zettel': () => { const sel = client.calls.filter(c => c[0] === 'zettel.select').at(-1)[1]; selects.push(sel); return sel.includes('cohort') ? missing : { data: [{ id: 'z1', title: 'Alt', subject_id: 'lg4', image_path: 'u/a.jpg', status: 'visible', owner: 'u2', created_at: 'T' }], error: null }; } });
+  const s = createSupabaseServer({ client });
+  const list = await s.listZettel({ cohort: 'fachabi-wirtschaft-12' });
+  assert.deepEqual(list.map(z => [z.title, z.cohort]), [['Alt', null]]);
+  assert.equal(selects.length, 2);
+  // uploading also falls back to a note without class
+  let inserts = [];
+  const up = mockClient({
+    'from:profiles': { data: { banned: false }, error: null },
+    'from:zettel': q => { const ins = client2.calls.filter(c => c[0] === 'zettel.insert').at(-1)?.[1]; inserts.push(ins); return 'cohort' in (ins || {}) ? missing : { data: { id: 'z2', status: 'pending' }, error: null }; },
+  });
+  const client2 = up;
+  const s2 = createSupabaseServer({ client: up });
+  assert.deepEqual(await s2.uploadZettel({ title: 'Neu', subjectId: 'lg4', blob: blob(), cohort: 'fachabi-wirtschaft-12' }), { id: 'z2', status: 'pending' });
+  assert.deepEqual(inserts.map(i => 'cohort' in i), [true, false]);
 });

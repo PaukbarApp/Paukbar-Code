@@ -6,6 +6,8 @@ import { peerLook } from '../logic/pass.js';
 
 const BUCKET = 'zettel';
 const COHORT = /^(fachabi|abi)-[a-z]{2,20}-1[0-3]$/;
+// The database has no zettel.cohort yet (schema.sql not run again): the Börse keeps working without classes.
+const noCohortColumn = e => ['42703', 'PGRST204'].includes(e?.cause?.code) && /cohort/.test(String(e?.cause?.message));
 
 function toError(e) {
   const err = code => Object.assign(new Error(code), { code, cause: e });
@@ -107,12 +109,14 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
 
     async listZettel({ subjectId, cohort } = {}) {
       const me = (await user())?.id || null;
-      const rows = await run(() => {
-        let q = sb.from('zettel').select('id, title, subject_id, cohort, image_path, status, owner, created_at').order('created_at', { ascending: false }).limit(200);
+      const query = withCohort => run(() => {
+        let q = sb.from('zettel').select(`id, title, subject_id, ${withCohort ? 'cohort, ' : ''}image_path, status, owner, created_at`).order('created_at', { ascending: false }).limit(200);
         if (subjectId) q = q.eq('subject_id', subjectId);
-        if (cohort && COHORT.test(cohort)) q = q.or(`cohort.eq.${cohort},cohort.is.null`); // checked format only
+        if (withCohort && cohort && COHORT.test(cohort)) q = q.or(`cohort.eq.${cohort},cohort.is.null`); // checked format only
         return q;
       });
+      let rows;
+      try { rows = await query(true); } catch (e) { if (!noCohortColumn(e)) throw e; rows = await query(false); }
       return (rows || []).filter(z => z.status === 'visible' || z.owner === me).map(note(me));
     },
     async uploadZettel({ title, subjectId, blob, cohort = null }) {
@@ -121,7 +125,11 @@ export function createSupabaseServer({ url, key, client, readSaved = readSavedSe
       const path = `${me}/${crypto.randomUUID()}.jpg`;
       await run(() => files.upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
       try {
-        const row = await run(() => sb.from('zettel').insert({ title, subject_id: subjectId, image_path: path, cohort: COHORT.test(cohort || '') ? cohort : null }).select('id, status').single());
+        const insert = values => run(() => sb.from('zettel').insert(values).select('id, status').single());
+        const values = { title, subject_id: subjectId, image_path: path };
+        let row;
+        try { row = await insert({ ...values, cohort: COHORT.test(cohort || '') ? cohort : null }); }
+        catch (e) { if (!noCohortColumn(e)) throw e; row = await insert(values); }
         return { id: row.id, status: row.status };
       } catch (e) {
         try { await files.remove([path]); } catch { /* best effort */ }
