@@ -3,11 +3,14 @@ import { html } from './html.js';
 import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
-import { IconX } from './icons.js';
+import { IconX, IconStar, IconBookmark } from './icons.js';
 import { subjectsForProfile, plannerSubject, getSubject } from '../content/catalog.js';
 import { formatDE } from '../logic/dates.js';
 import { SHEET_PAGES } from '../logic/sheetImage.js';
 import { COHORTS, cohortOf, cohortLabel, cohortSubjects } from '../logic/cohort.js';
+import { CATEGORY_LABEL, CATEGORY_PLURAL, STATUS_LABEL } from '../logic/boerse.js';
+import { EntryViewer } from './BoerseViewer.js';
+import { BoerseUpload, EntryEditSheet } from './BoerseUpload.js';
 
 // Pages to swipe sideways (scroll snap) or step through with the arrows; optional page labels as heading.
 export function PageSwiper({ pages, title, labels = null }) {
@@ -36,69 +39,139 @@ export function ZettelViewer({ z }) {
   </div></div>`;
 }
 
-// Materialbörse: notes shared by everyone (website with accounts). onShare opens the upload sheet.
-export function BoersePanel({ onShare, rev = 0 }) {
+// One entry as a card: preview, title, subject · category · date, classes; star and bookmark (not for gone entries).
+export function EntryCard({ e, onOpen, onChange, actions = true, children = null }) {
   const app = useApp();
-  const own = cohortOf(app.state.profile);
-  const [cohort, setCohort] = useState(own || '');
-  const subjects = cohort ? cohortSubjects(cohort) : subjectsForProfile(app.state.profile).filter(s => s.topics.length);
-  const [subj, setSubj] = useState('');
-  const pickCohort = c => { setCohort(c); setSubj(''); };
+  const [st, setSt] = useState({ helpful: e.helpful, iVoted: e.iVoted, iSaved: e.iSaved });
+  useEffect(() => setSt({ helpful: e.helpful, iVoted: e.iVoted, iSaved: e.iSaved }), [e]);
+  const s = plannerSubject(app.state, e.subjectId);
+  const gone = e.available === false;
+  const star = async () => {
+    try { const r = await app.server.toggleHelpful(e.id); setSt(x => ({ ...x, helpful: r.count, iVoted: r.on })); onChange?.(); }
+    catch { app.toast('Hat nicht geklappt. Bist du online?'); }
+  };
+  const save = async () => {
+    try { const r = await app.server.toggleSaved(e.id); setSt(x => ({ ...x, iSaved: r.on })); app.toast(r.on ? 'Gespeichert' : 'Nicht mehr gespeichert'); onChange?.(); }
+    catch { app.toast('Hat nicht geklappt. Bist du online?'); }
+  };
+  const badge = e.kind === 'pdf' ? `PDF · ${e.pageCount} S.` : e.pageCount > 1 ? `${e.pageCount} Seiten` : '';
+  return html`<div class=${`bcard ${gone ? 'gone' : ''}`} style=${`--c:${s.color}`}>
+    <button class=${`bthumb ${e.thumbUrl ? '' : 'pdf'}`} disabled=${gone} onClick=${() => onOpen(e)} aria-label=${`Öffnen: ${e.title}`}>
+      ${e.thumbUrl ? html`<img src=${e.thumbUrl} alt="" loading="lazy" />` : html`<span>${e.kind === 'pdf' ? 'PDF' : '…'}</span>`}${badge && html`<span class="bpages">${badge}</span>`}</button>
+    <div class="binfo"><b>${e.title}</b><span class="entry-meta">${s.name} · ${CATEGORY_LABEL[e.category] || 'Lernzettel'}${e.createdAt ? ` · ${formatDE(e.createdAt.slice(0, 10))}` : ''}</span>
+      ${e.cohorts.length > 0 && html`<div class="bchips">${e.cohorts.map(c => html`<span class="bchip">${cohortLabel(c)}</span>`)}</div>`}
+      ${gone && html`<span class="entry-meta">Nicht mehr verfügbar</span>`}</div>
+    ${actions && html`<div class="bacts">
+      ${!e.mine && !gone && html`<button class="bstar" aria-label="Hilfreich" aria-pressed=${st.iVoted} onClick=${star}><${IconStar} />${st.helpful}</button>`}
+      <button class="bsave" aria-label="Speichern" aria-pressed=${st.iSaved} onClick=${save}><${IconBookmark} fill=${st.iSaved ? 'currentColor' : 'none'} /></button>
+    </div>`}
+    ${children && html`<div class="bmine">${children}</div>`}
+  </div>`;
+}
+
+const openEntry = (app, e, onChange) => app.openOverlay({ render: () => html`<${EntryViewer} entry=${e} key=${`ev-${e.id}`} onChange=${onChange} />` });
+
+// Own entries: status (with the reason when rejected), edit, trash and restore. Old public entries are deleted for good.
+function MyEntries({ tick }) {
+  const app = useApp();
   const [list, setList] = useState(null);
   const [err, setErr] = useState('');
-  const [reported, setReported] = useState(() => new Set());
-  const [tick, setTick] = useState(0);
-  const reload = () => setTick(t => t + 1);
-
+  const [rev, setRev] = useState(0);
+  const reload = () => setRev(r => r + 1);
   useEffect(() => {
     let alive = true;
-    setList(null); setErr('');
-    app.server.listZettel({ ...(subj ? { subjectId: subj } : {}), ...(cohort ? { cohort } : {}) })
-      .then(l => { if (alive) setList(l); })
-      .catch(e => { if (alive) { setErr(e?.code === 'offline' ? 'Keine Verbindung – die Börse braucht Internet.' : 'Die Börse konnte nicht geladen werden.'); setList([]); } });
+    app.server.myEntries().then(l => alive && (setList(l), setErr(''))).catch(x => alive && (setErr(x?.code === 'offline' ? 'Keine Verbindung.' : 'Konnte nicht geladen werden.'), setList([])));
     return () => { alive = false; };
-  }, [subj, cohort, rev, tick]);
+  }, [tick, rev]);
+  const act = async fn => { try { await fn(); reload(); } catch { app.toast('Hat nicht geklappt. Bist du online?'); } };
+  const remove = e => app.openSheet(() => (e.legacy
+    ? html`<${Confirm} title="Endgültig löschen?" text=${`„${e.title}“ – für alte Einträge gibt es keinen Papierkorb. Das kann nicht rückgängig gemacht werden.`} yes="Ja, löschen" onYes=${() => { app.closeSheet(); act(() => app.server.deleteEntry(e.id)); }} onClose=${app.closeSheet} />`
+    : html`<${Confirm} title="In den Papierkorb?" text=${`„${e.title}“ – nur du siehst ihn dort und kannst ihn wiederherstellen.`} yes="Ja, löschen" onYes=${() => { app.closeSheet(); act(() => app.server.deleteEntry(e.id)); }} onClose=${app.closeSheet} />`));
+  const edit = e => app.openSheet(() => html`<${EntryEditSheet} entry=${e} onDone=${reload} />`);
+  if (list === null) return html`<p class="entry-meta">Lädt …</p>`;
+  return html`<div>
+    ${err && html`<p class="login-err" role="alert">${err}</p>`}
+    ${list.length === 0 && !err && html`<div class="empty"><${Mascot} mood="happy" /><h2>Noch nichts geteilt</h2><p>Teile deine Lernzettel oder Mitschriften – als PDF oder Fotos.</p></div>`}
+    <div class="bgrid">${list.map(e => html`<${EntryCard} key=${e.id} e=${e} actions=${false} onOpen=${x => openEntry(app, x, reload)}>
+      <span class=${`pill bstatus st-${e.status}`}>${STATUS_LABEL[e.status] || e.status}${e.status === 'rejected' && e.rejectReason ? `: ${e.rejectReason}` : ''}</span>
+      ${e.status === 'deleted'
+        ? (e.deletedByAdmin ? html`<span class="entry-meta">Vom Admin entfernt</span>` : html`<button class="btn small line" onClick=${() => act(() => app.server.restoreEntry(e.id))}>Wiederherstellen</button>`)
+        : html`<button class="btn small ghost" onClick=${() => edit(e)}>Bearbeiten</button><button class="btn small ghost" onClick=${() => remove(e)}>Löschen</button>`}
+    <//>`)}</div>
+  </div>`;
+}
 
-  const open = z => app.openOverlay({ render: () => html`<${ZettelViewer} z=${z} key=${`zv-${z.id}`} />` });
-  const report = z => app.openSheet(() => html`<${Confirm} title="Zettel melden?" text="Melde Zettel mit Arbeitsblättern oder Klausuren von Lehrkräften, mit Namen oder Gesichtern, oder mit Unsinn. Nach 3 Meldungen wird ein Zettel versteckt." yes="Melden" onYes=${async () => {
-    app.closeSheet();
-    try { await app.server.reportZettel(z.id); setReported(r => new Set([...r, z.id])); app.toast('Danke! Wir schauen ihn uns an.'); }
-    catch { app.toast('Melden hat nicht geklappt. Bist du online?'); }
-  }} onClose=${app.closeSheet} />`);
-  const remove = z => app.openSheet(() => html`<${Confirm} title="Zettel aus der Börse löschen?" text=${z.title} yes="Ja, löschen" onYes=${async () => {
-    app.closeSheet();
-    try { await app.server.deleteZettel(z.id); reload(); } catch { app.toast('Löschen hat nicht geklappt. Bist du online?'); }
-  }} onClose=${app.closeSheet} />`);
+// Saved Börse entries (Zettel → Gespeichert). Gone ones stay listed as "nicht mehr verfügbar" until removed.
+export function SavedBoerse() {
+  const app = useApp();
+  const [list, setList] = useState([]);
+  const [rev, setRev] = useState(0);
+  useEffect(() => { let alive = true; app.server.savedEntries().then(l => alive && setList(l)).catch(() => {}); return () => { alive = false; }; }, [rev]);
+  if (!list.length) return null;
+  return html`<section class="saved-boerse"><h3 class="duel-sub">Aus der Börse</h3>
+    <div class="bgrid">${list.map(e => html`<${EntryCard} key=${e.id} e=${e} onOpen=${x => openEntry(app, x, () => setRev(r => r + 1))} onChange=${() => setRev(r => r + 1)} />`)}</div>
+  </section>`;
+}
+
+// Materialbörse (website with accounts): one central exchange for everybody signed in.
+// Filters: class (own preselected; entries without a class fit every class), category, subject; sort new/helpful.
+export function BoersePanel() {
+  const app = useApp();
+  const own = cohortOf(app.state.profile);
+  const [part, setPart] = useState('find');
+  const [cohort, setCohort] = useState(own || '');
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState('new');
+  const [subj, setSubj] = useState('');
+  const subjects = cohort ? cohortSubjects(cohort) : subjectsForProfile(app.state.profile).filter(s => s.topics.length);
+  const [list, setList] = useState(null);
+  const [more, setMore] = useState(false);
+  const [err, setErr] = useState('');
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick(t => t + 1);
+  const filter = { subjectId: subj || null, category: category || null, cohort: cohort || null, sort };
+
+  useEffect(() => {
+    if (part !== 'find') return undefined;
+    let alive = true;
+    setList(null); setErr('');
+    app.server.listBoerse({ ...filter, offset: 0 })
+      .then(r => { if (alive) { setList(r.items); setMore(r.more); } })
+      .catch(x => { if (alive) { setErr(x?.code === 'offline' ? 'Keine Verbindung – die Börse braucht Internet.' : 'Die Börse konnte nicht geladen werden.'); setList([]); } });
+    return () => { alive = false; };
+  }, [subj, cohort, category, sort, tick, part]);
+  const loadMore = async () => {
+    try { const r = await app.server.listBoerse({ ...filter, offset: list.length }); setList(l => [...l, ...r.items.filter(x => !l.some(y => y.id === x.id))]); setMore(r.more); }
+    catch { app.toast('Mehr laden hat nicht geklappt.'); }
+  };
+  const share = () => app.openSheet(() => html`<${BoerseUpload} cohort=${cohort || own} onDone=${status => { if (status === 'pending') setPart('mine'); reload(); }} />`);
+  const official = subj && category !== 'mitschrift' && getSubject(subj)?.topics.length > 0;
 
   return html`<div class="boerse">
-    <p class="entry-meta boerse-hint">Lernzettel von allen. Teile nur selbst erstellte Zettel – keine Arbeitsblätter oder Klausuren von Lehrkräften, keine Namen oder Gesichter.</p>
-    <button class="btn primary block" style="margin-bottom:12px" onClick=${() => onShare(reload, cohort || own)}>Zettel teilen</button>
-    <div class="field boerse-cohort"><label for="b-cohort">Klasse</label><select id="b-cohort" value=${cohort} onChange=${e => pickCohort(e.target.value)}>
-      <option value="">Alle Klassen</option>${COHORTS.map(c => html`<option value=${c}>${cohortLabel(c)}${c === own ? ' (deine)' : ''}</option>`)}</select></div>
-    <div class="subject-bar">${[{ id: '', short: 'Alle Fächer', color: 'var(--primary)' }, ...subjects].map(s => html`<button class="subject-chip" aria-pressed=${subj === s.id} style=${`--c:${s.color}`} onClick=${() => setSubj(s.id)}>${s.id && html`<span class="dot"></span>`}${s.short}</button>`)}</div>
-    ${!subj ? html`<p class="entry-meta boerse-tip">Tipp: Wähl ein Fach – dann siehst du hier auch die Paukbar-Lernzettel als Bilder zum Wischen.</p>`
-      : getSubject(subj)?.topics.length > 0 && html`<h3 class="duel-sub">Lernzettel von Paukbar</h3>
-      <div class="bgrid">${getSubject(subj).topics.map(t => html`<div class="bcard official" style=${`--c:${getSubject(subj).color}`} key=${`o-${t.id}`}>
-        <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openZettel(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">${SHEET_PAGES.length} Seiten</span></button>
-        <div class="binfo"><b>${t.title.replace(/\*\*/g, '')}</b><span class="entry-meta">Paukbar-Lernzettel · ${getSubject(subj).short}</span></div>
-      </div>`)}</div>
-      <h3 class="duel-sub">Von euch geteilt</h3>`}
-    ${err && html`<p class="login-err" role="alert">${err}</p>`}
-    ${list === null && html`<p class="entry-meta">Lädt …</p>`}
-    ${list?.length === 0 && !err && html`<div class="empty"><${Mascot} mood="happy" /><h2>Noch keine geteilten Zettel</h2><p>Teile deine eigenen Lernzettel, damit andere auch davon lernen können.</p></div>`}
-    <div class="bgrid">${(list || []).map(z => {
-      const s = plannerSubject(app.state, z.subjectId);
-      return html`<div class="bcard" style=${`--c:${s.color}`} key=${z.id}>
-        <button class="bthumb" onClick=${() => open(z)} aria-label=${`Öffnen: ${z.title}`}><img src=${z.imageUrl} alt="" loading="lazy" />${z.pages?.length > 1 && html`<span class="bpages">${z.pages.length} Seiten</span>`}</button>
-        <div class="binfo"><b>${z.title}</b><span class="entry-meta">${s.name}${!cohort && z.cohort ? ` · ${cohortLabel(z.cohort)}` : ''}${z.createdAt ? ` · ${formatDE(z.createdAt.slice(0, 10))}` : ''}</span>
-          ${z.mine && z.status === 'pending' && html`<span class="pill bpending">Wartet auf Freigabe</span>`}
-          ${z.mine && z.status === 'hidden' && html`<span class="pill bpending">Versteckt (gemeldet)</span>`}</div>
-        ${z.mine
-          ? html`<button class="btn small ghost" onClick=${() => remove(z)}>Löschen</button>`
-          : reported.has(z.id)
-            ? html`<button class="btn small ghost" disabled>Gemeldet</button>`
-            : html`<button class="btn small ghost" onClick=${() => report(z)}>Melden</button>`}
-      </div>`;
-    })}</div>
+    <button class="btn primary block boerse-share" onClick=${share}>Material teilen</button>
+    <div class="seg small boerse-part" role="group" aria-label="Börse">${[['find', 'Entdecken'], ['mine', 'Meine']].map(([k, l]) => html`<button aria-pressed=${part === k} onClick=${() => setPart(k)}>${l}</button>`)}</div>
+    ${part === 'mine' ? html`<${MyEntries} tick=${tick} />` : html`
+      <p class="entry-meta boerse-hint">Lernzettel und Mitschriften von allen. Teile nur selbst Erstelltes – keine Arbeitsblätter oder Klausuren von Lehrkräften, keine Namen oder Gesichter.</p>
+      <div class="boerse-filters">
+        <div class="field boerse-cohort"><label for="b-cohort">Klasse</label><select id="b-cohort" value=${cohort} onChange=${e => { setCohort(e.target.value); setSubj(''); }}>
+          <option value="">Alle Klassen</option>${COHORTS.map(c => html`<option value=${c}>${cohortLabel(c)}${c === own ? ' (deine)' : ''}</option>`)}</select></div>
+        <div class="boerse-row">
+          <div class="seg small" role="group" aria-label="Kategorie">${[['', 'Alle'], ['lernzettel', CATEGORY_PLURAL.lernzettel], ['mitschrift', CATEGORY_PLURAL.mitschrift]].map(([k, l]) => html`<button aria-pressed=${category === k} onClick=${() => setCategory(k)}>${l}</button>`)}</div>
+          <div class="seg small" role="group" aria-label="Sortierung">${[['new', 'Neu'], ['helpful', 'Hilfreich']].map(([k, l]) => html`<button aria-pressed=${sort === k} onClick=${() => setSort(k)}>${l}</button>`)}</div>
+        </div>
+      </div>
+      <div class="subject-bar">${[{ id: '', short: 'Alle Fächer', color: 'var(--primary)' }, ...subjects].map(s => html`<button class="subject-chip" aria-pressed=${subj === s.id} style=${`--c:${s.color}`} onClick=${() => setSubj(s.id)}>${s.id && html`<span class="dot"></span>`}${s.short}</button>`)}</div>
+      ${official && html`<h3 class="duel-sub">Lernzettel von Paukbar</h3>
+        <div class="bgrid">${getSubject(subj).topics.map(t => html`<div class="bcard official" style=${`--c:${getSubject(subj).color}`} key=${`o-${t.id}`}>
+          <button class="bthumb otile" aria-label=${`Öffnen: ${t.title.replace(/\*\*/g, '')}`} onClick=${() => app.openZettel(t.id)}><span>${t.title.replace(/\*\*/g, '')}</span><span class="bpages">${SHEET_PAGES.length} Seiten</span></button>
+          <div class="binfo"><b>${t.title.replace(/\*\*/g, '')}</b><span class="entry-meta">Paukbar-Lernzettel · ${getSubject(subj).short}</span></div>
+        </div>`)}</div>
+        <h3 class="duel-sub">Von euch geteilt</h3>`}
+      ${!subj && html`<p class="entry-meta boerse-tip">Tipp: Wähl ein Fach – dann siehst du hier auch die Paukbar-Lernzettel als Bilder zum Wischen.</p>`}
+      ${err && html`<p class="login-err" role="alert">${err}</p>`}
+      ${list === null && html`<p class="entry-meta">Lädt …</p>`}
+      ${list?.length === 0 && !err && html`<div class="empty"><${Mascot} mood="happy" /><h2>Hier ist noch nichts</h2><p>Teile deine eigenen Lernzettel oder Mitschriften, damit andere auch davon lernen können.</p></div>`}
+      <div class="bgrid">${(list || []).map(e => html`<${EntryCard} key=${e.id} e=${e} onOpen=${x => openEntry(app, x, reload)} />`)}</div>
+      ${more && html`<button class="btn line block" style="margin-top:12px" onClick=${loadMore}>Mehr laden</button>`}`}
   </div>`;
 }

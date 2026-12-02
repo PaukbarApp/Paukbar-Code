@@ -13,13 +13,27 @@ const stubSupabase = {
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const createSupabaseServer = () => null;', loader: 'js' }));
   },
 };
+// Börse upload/viewer/moderation only work with the server (website): empty stand-ins keep the Claude page small.
+const SERVER_ONLY = {
+  './BoerseUpload.js': ['BoerseUpload', 'EntryEditSheet', 'CategoryPick', 'CohortPick'],
+  './BoerseViewer.js': ['EntryViewer', 'ReportSheet'],
+  './AdminBoerse.js': ['AdminBoerse'],
+};
+const stubServerUi = {
+  name: 'stub-server-ui',
+  setup(b) {
+    b.onResolve({ filter: /^\.\/(BoerseUpload|BoerseViewer|AdminBoerse)\.js$/ }, a => (a.importer.includes('/src/ui/') ? { path: a.path, namespace: 'stub-ui' } : undefined));
+    b.onLoad({ filter: /.*/, namespace: 'stub-ui' }, a => ({ contents: SERVER_ONLY[a.path].map(n => `export const ${n} = () => null;`).join('\n'), loader: 'js' }));
+  },
+};
 const css = readFileSync('src/styles.css', 'utf8');
 async function bundle(plugins) {
   const result = await build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, target: 'es2020', write: false, legalComments: 'none', plugins });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   return readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => css).replace('//JS', () => js);
 }
-const page = await bundle([stubSupabase]);
+const page = await bundle([stubSupabase, stubServerUi]);
+const testPage = await bundle([stubSupabase]); // test page: the fake server needs the full Börse screens
 const sitePage = await bundle([]);
 
 mkdirSync('dist/site', { recursive: true });
@@ -28,7 +42,7 @@ const head = (extra = '', body = page) => '<!doctype html><html lang="de"><head>
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' + extra +
   '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>' +
   '</head><body>' + body + '</body></html>';
-writeFileSync('dist/preview.html', head());
+writeFileSync('dist/preview.html', head('', testPage));
 // Standalone website (GitHub Pages): installable on the home screen.
 const buildId = createHash('sha1').update(sitePage).digest('hex').slice(0, 10);
 const siteHead = `<meta name="paukbar-build" content="${buildId}">` + '<meta name="description" content="Paukbar – Lern-App fürs Fachabi: Lernzettel, Quizze, Karteikarten, Planer.">' +
@@ -52,6 +66,11 @@ writeFileSync('dist/site/manifest.webmanifest', JSON.stringify({
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
 }, null, 2));
 for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'og-image.png']) copyFileSync(`src/assets/${f}`, `dist/site/${f}`);
+// pdf.js for the Börse (website and test page): loaded only when a PDF is opened or chosen.
+for (const dir of ['dist/pdf', 'dist/site/pdf']) {
+  mkdirSync(dir, { recursive: true });
+  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copyFileSync(`node_modules/pdfjs-dist/legacy/build/${f}`, `${dir}/${f}`);
+}
 // Edge Function "materials" as one file for the Supabase editor.
 mkdirSync('dist/functions/materials', { recursive: true });
 writeFileSync('dist/functions/materials/index.ts', await buildFunction());

@@ -16,6 +16,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
     "esbuild": "^0.24.2",
-    "pdf-lib": "1.17.1"
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.4.299"
   }
 }

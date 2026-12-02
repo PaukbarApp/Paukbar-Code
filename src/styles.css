@@ -847,3 +847,44 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .zv-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 .zv-label { font: 700 16px/1.2 var(--display); margin: 0; }
 .zv .zv-track { height: calc(100dvh - 300px); }
+
+/* Börse phase 1: filters, cards with star/bookmark, own entries, viewer, upload */
+.boerse-share { margin-bottom: 12px; }
+.boerse-part { margin-bottom: 12px; }
+.boerse-part button { flex: 1; }
+.boerse-filters { display: grid; gap: 8px; margin-bottom: 4px; }
+.boerse-filters .field { margin-bottom: 0; }
+.boerse-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.bchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.bchip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.bacts { display: grid; gap: 6px; justify-items: end; align-self: start; }
+.bstar, .bsave { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 2px solid var(--line); background: var(--bg); font-weight: 800; color: var(--ink-2); }
+.bstar svg, .bsave svg { width: 18px; height: 18px; }
+.bstar[aria-pressed="true"] { color: var(--ink); border-color: #e0a800; background: color-mix(in srgb, #ffd43b 30%, var(--bg)); }
+.bstar[aria-pressed="true"] svg { color: #e0a800; }
+.bsave[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); }
+.bthumb.pdf { display: grid; place-items: center; font: 900 18px/1 var(--display); color: var(--c, var(--primary)); }
+.bcard.gone { opacity: .65; }
+.bmine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bstatus { white-space: normal; }
+.bstatus.st-visible { background: color-mix(in srgb, #2f9e44 18%, var(--surface)); }
+.bstatus.st-rejected, .bstatus.st-hidden { background: color-mix(in srgb, #e03131 16%, var(--surface)); }
+.bstatus.st-deleted { background: var(--surface-2); }
+.cohort-pick { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.cohort-pick legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.cohort-pick .subject-chip { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.cohort-pick .linkish { margin-top: 8px; }
+.pick-hint { margin: 8px 0 0; }
+.cat-pick { margin-bottom: 14px; }
+.cat-pick button { flex: 1; }
+.upload-file { margin: 8px 0 0; overflow-wrap: anywhere; }
+.upload-progress { display: grid; gap: 4px; margin-bottom: 10px; }
+.upload-progress progress { width: 100%; height: 10px; accent-color: var(--primary); }
+.report-list { display: grid; gap: 4px; margin-bottom: 12px; }
+.report-list label { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
+.report-list input { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+.ev-chips { margin: 0 0 8px; }
+.ev-desc { margin: 0 0 10px; }
+.ev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ev-acts .btn svg { width: 18px; height: 18px; }
+.saved-boerse { margin-bottom: 16px; }
