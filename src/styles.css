@@ -813,3 +813,29 @@ fieldset.duel-q { border: 0; padding: 0; margin: 0; min-width: 0; }
 .practice-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
 .practice-card > div { display: grid; gap: 2px; }
 .practice-card span { font-size: 13px; color: var(--ink-2); }
+
+/* ---------- Mathe-Probeklausur ---------- */
+.probe-choice { width: 100%; margin-bottom: 10px; }
+.probe-info { display: grid; gap: 2px; background: var(--primary-soft); border-left: 4px solid var(--primary); border-radius: 0 12px 12px 0; padding: 10px 12px; margin-bottom: 12px; }
+.probe-info span { font-size: 13px; color: var(--ink-2); }
+.probe-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.probe-h h2 { margin: 0; }
+.probe-h span { font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.probe-task > p { margin: 8px 0; }
+.probe-formula { background: var(--surface); border-left: 4px solid var(--primary); border-radius: 0 10px 10px 0; padding: 8px 12px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.probe-part { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
+.probe-q { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; }
+.probe-q b { color: var(--primary); }
+.probe-q em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.probe-part > .btn { justify-self: start; }
+.probe-sol { background: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 14px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.probe-sol p { margin: 0; }
+.probe-res { font-weight: 800; color: var(--ok); margin-top: 4px !important; }
+.probe-pts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.probe-pts span { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.probe-pts button { min-width: 36px; min-height: 36px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-weight: 800; color: var(--ink); }
+.probe-pts button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+.probe-result { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
+.probe-result svg.mascot { width: 64px; height: 64px; }
+.probe-result h2 small { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.probe-bar { position: sticky; bottom: calc(var(--safe-b) + 8px); display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 10px 12px 10px 16px; margin-top: 12px; box-shadow: var(--shadow); }

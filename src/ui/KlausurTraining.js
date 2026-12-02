@@ -77,6 +77,7 @@ export function KlausurTraining() {
     </div>
     ${!task && html`
       <p style="color:var(--ink-2)">Genau die drei Aufgabentypen eurer Klausur, immer mit neuen Zahlen. Rechne auf Papier, trag dein Ergebnis ein und vergleiche mit der Musterlösung.</p>
+      <button class="choice probe-choice" onClick=${app.openMatheProbe}><span class="badge" style="--c:var(--primary)">★</span><span>Ganze Probeklausur<small>90 Minuten · 54 Punkte · jedes Mal neue Zahlen</small></span></button>
       <div class="choice-grid">${KLAUSUR_TYPES.map(t => html`<button class="choice" onClick=${() => start(t.id)}><span class="badge" style="--c:#2f6fed">${t.nr}</span><span>${t.label}<small>Aufgabe ${t.nr} in der Klausur</small></span></button>`)}</div>`}
     ${task && html`
       <div class="q-type">Aufgabe ${meta.nr} · ${meta.label}</div>

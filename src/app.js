@@ -13,6 +13,7 @@ import { Paywall } from './ui/Paywall.js';
 import { KiTab } from './ui/KiTab.js';
 import { ProfileTab } from './ui/ProfileTab.js';
 import { KlausurTraining } from './ui/KlausurTraining.js';
+import { MatheProbeView } from './ui/MatheProbe.js';
 import { Tour } from './ui/Tour.js';
 import { PlannerTab } from './ui/PlannerTab.js';
 import { ZettelTab } from './ui/ZettelTab.js';
@@ -117,6 +118,7 @@ export function App({ store, initialState, caps, server = null, account: initial
     a.openFormeln = (topicIds, label) => a.openOverlay({ render: () => html`<${Formelsammlung} topicIds=${topicIds} label=${label} key=${`fo-${[].concat(topicIds).join()}`} />` });
     a.openKlasse = () => a.openOverlay({ render: () => html`<${KlasseView} key="klasse" />` });
     a.openTimer = () => a.openOverlay({ render: () => html`<${Lerntimer} key="timer" />` });
+    a.openMatheProbe = () => { const key = `mp-${Date.now()}`; a.openOverlay({ render: () => html`<${MatheProbeView} key=${key} />` }); };
     a.openKlausur = () => a.openOverlay({ render: () => html`<${KlausurTraining} key="kt" />` });
     a.openPaywall = (reason, onDone) => a.openSheet(() => html`<${Paywall} reason=${reason} onDone=${onDone} />`);
     a.openKi = ctx => { setKiCtx(ctx || null); a.goTab('ki'); };
