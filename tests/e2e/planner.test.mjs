@@ -39,7 +39,7 @@ test('planner: empty state, homework, exam with practice link, custom subject, m
   await page.getByRole('button', { name: 'Zurück zur Themenliste' }).click();
 
   await addEntry(page, { subject: 'Deutsch', title: '<b>x</b>', date: inDays(1) });
-  await page.locator('.day-btn', { hasText: String(Number(inDays(1).slice(8))) }).first().click();
+  await page.locator('.day-btn', { hasText: new RegExp(`(^|\\D)${Number(inDays(1).slice(8))}(\\D|$)`) }).first().click(); // '3' must not match '30'
   await page.getByText('<b>x</b>').first().waitFor();
   const hw = page.locator('.day-list .entry', { hasText: 'S. 184 Nr. 6a' });
   await hw.getByRole('checkbox').check();
