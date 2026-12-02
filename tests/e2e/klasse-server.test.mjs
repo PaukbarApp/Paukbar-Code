@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, loginFake, until } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake, until, klassePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -26,9 +26,10 @@ test('Klasse tab sits in the middle; found, joined and left on the server', asyn
   await page.getByRole('button', { name: 'Klasse gründen' }).click();
   const code = (await page.locator('.class-code').innerText()).trim();
   assert.match(code, /^FOW12-[A-HJKMNP-Z2-9]{5}$/);
-  await page.getByRole('button', { name: 'Einladung kopieren' }).click();
+  await page.getByRole('button', { name: 'Einladen', exact: true }).click();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(code));
   await page.getByRole('heading', { name: 'Quiz-Duelle' }).waitFor();
+  await klassePart(page, 'Rangliste');
   const rank = page.locator('.rank-row');
   await rank.filter({ hasText: 'Noel (du)' }).waitFor();
 
@@ -36,6 +37,7 @@ test('Klasse tab sits in the middle; found, joined and left on the server', asyn
   await page.evaluate(async c => { const s = window.__PAUKBAR_TEST__.server; const me = (await s.currentUser()).email; await s._as('hermine@x.de'); await s.putState({ profile: { name: 'Hermine' }, log: {} }, { force: true }); await s.joinClass(c); await s._as(me); }, code);
   await page.getByRole('tab', { name: 'Lernen' }).click();
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await klassePart(page, 'Rangliste');
   await rank.filter({ hasText: 'Hermine' }).waitFor();
 
   await page.getByRole('button', { name: 'Klasse verlassen' }).click();
@@ -101,6 +103,7 @@ test('shared dates: planner tick shares, edits follow, untick and delete remove;
   await until(page, async () => { const s = window.__PAUKBAR_TEST__.server; const me = (await s.currentUser()).email; await s._as('hermine@x.de'); const l = await s.listClassEntries(); await s._as(me); return l.some(e => e.title === 'LG 4 Klausur' && e.subjectName === 'Wirtschaftspolitik (LG 4)'); });
 
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await klassePart(page, 'Kalender');
   await page.locator('.class-entry', { hasText: 'LG 4 Klausur' }).getByText('von dir').waitFor();
 
   // edit → follows; untick → removed
@@ -127,6 +130,7 @@ test('shared dates: planner tick shares, edits follow, untick and delete remove;
   // a classmate's date can be taken into my planner
   await asHermine(page, async (s, d) => { await s.shareEntry({ id: 'h1', kind: 'exam', title: 'Bio-Klausur', date: d, subjectId: 'biologie', topicIds: ['bi-zelle'] }, { name: 'Bio', color: '#2f9e44' }); }, todayIso());
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await klassePart(page, 'Kalender');
   const row = page.locator('.class-entry', { hasText: 'Bio-Klausur' });
   await row.getByRole('button', { name: 'In meinen Planer' }).click();
   await row.getByText('Im Planer ✓').waitFor();
@@ -148,6 +152,7 @@ test('the Klasse tab reconciles: dates ticked before joining appear, dates delet
   await page.getByRole('tab', { name: 'Klasse' }).click();
   await page.getByLabel('Name der Klasse').fill('FOW12');
   await page.getByRole('button', { name: 'Klasse gründen' }).click();
+  await klassePart(page, 'Kalender');
   await page.locator('.class-entry', { hasText: 'Vorher geteilt' }).getByText('von dir').waitFor();
 
   await page.evaluate(() => { window.__PAUKBAR_TEST__.server._offline = true; });
@@ -159,6 +164,7 @@ test('the Klasse tab reconciles: dates ticked before joining appear, dates delet
   await page.evaluate(() => { window.__PAUKBAR_TEST__.server._offline = false; });
   await page.getByRole('tab', { name: 'Klasse' }).click();
   await until(page, async () => (await window.__PAUKBAR_TEST__.server.listClassEntries()).length === 0);
+  await klassePart(page, 'Kalender');
   await page.getByText('Noch keine geteilten Termine').waitFor();
   await page.context().close();
 });
@@ -172,6 +178,7 @@ test('taking over: one subject per name, safe colours, changed dates can be upda
     await s.shareEntry({ id: 'p2', kind: 'homework', title: 'Projektbericht', date: d, subjectId: 'c-x1' }, { name: 'Projekt', color: 'red;background:url(x)' });
   }, [code, todayIso()]);
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await klassePart(page, 'Kalender');
   for (const t of ['Projektplan', 'Projektbericht']) await page.locator('.class-entry', { hasText: t }).getByRole('button', { name: 'In meinen Planer' }).click();
   await until(page, () => JSON.parse(localStorage.getItem('paukbar:v1')).planner.entries.filter(e => e.fromClass).length === 2);
   const subs = await page.evaluate(() => JSON.parse(localStorage.getItem('paukbar:v1')).planner.customSubjects.filter(x => x.name === 'Projekt'));
@@ -182,6 +189,7 @@ test('taking over: one subject per name, safe colours, changed dates can be upda
   await asHermine(page, async (s, d) => { await s.shareEntry({ id: 'p1', kind: 'homework', title: 'Projektplan', date: d, subjectId: 'c-x1' }, { name: 'Projekt', color: '#123456' }); }, later);
   await page.getByRole('tab', { name: 'Lernen' }).click();
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await klassePart(page, 'Kalender');
   const row = page.locator('.class-entry', { hasText: 'Projektplan' });
   await row.getByRole('button', { name: 'Aktualisieren' }).click();
   await row.getByText('Im Planer ✓').waitFor();

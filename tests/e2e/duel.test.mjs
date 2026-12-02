@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, startServer, newPhone, finishOnboarding, loginFake, until, noSideScroll } from './helpers.mjs';
+import { chromium, startServer, newPhone, finishOnboarding, loginFake, until, noSideScroll, klassePart } from './helpers.mjs';
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await chromium.launch(); });
@@ -54,8 +54,9 @@ test('duel a classmate who is online: setup, lobby, live questions, result and a
   await dlg.getByRole('heading', { name: 'Du gewinnst!' }).waitFor({ timeout: 20000 });
   await dlg.getByText('+50 XP').waitFor();
   await dlg.getByRole('button', { name: 'Fertig' }).click();
-  await page.locator('.rank-row', { hasText: 'Noel (du)' }).getByText('1 Sieg').waitFor();
   await page.getByText('Gewonnen gegen Hermine').waitFor();
+  await klassePart(page, 'Rangliste');
+  await page.locator('.rank-row', { hasText: 'Noel (du)' }).getByText('1 Sieg').waitFor();
   await page.context().close();
 });
 
@@ -169,9 +170,11 @@ test('the class shows avatars: ranking, online now and the duel score', async ()
   await addBot(page, { look: { avatar: 'cool', frame: 'lila', title: 'quizfan' } });
   await page.getByRole('tab', { name: 'Lernen' }).click();
   await page.getByRole('tab', { name: 'Klasse' }).click();
+  await page.locator('.online-row', { hasText: 'Hermine' }).locator('.pb-avatar.f-lila').waitFor();
+  await klassePart(page, 'Rangliste');
   await page.locator('.rank-row', { hasText: 'Noel (du)' }).locator('.pb-avatar').waitFor();
   await page.locator('.rank-row', { hasText: 'Hermine' }).getByText('Quiz-Fan').waitFor();
-  await page.locator('.online-row', { hasText: 'Hermine' }).locator('.pb-avatar.f-lila').waitFor();
+  await klassePart(page, 'Duelle');
   await page.locator('.online-row', { hasText: 'Hermine' }).getByRole('button', { name: 'Duell' }).click();
   const dlg = page.getByRole('dialog', { name: 'Quiz-Duell' });
   await dlg.getByRole('button', { name: 'Fach', exact: true }).click();

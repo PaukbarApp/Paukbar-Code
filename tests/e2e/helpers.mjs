@@ -66,3 +66,5 @@ export async function until(page, fn, arg, timeoutMs = 10000) {
 }
 // Profil tab sub-areas: 'Dashboard' | 'Profil' | 'Support' | 'Admin'.
 export const profilePart = (page, name) => page.getByRole('group', { name: 'Profil-Bereiche' }).getByRole('button', { name, exact: true }).click();
+// Klasse tab sub-areas: 'Duelle' | 'Rangliste' | 'Stundenplan' | 'Kalender'.
+export const klassePart = (page, name) => page.getByRole('group', { name: 'Klassen-Bereiche' }).getByRole('button', { name, exact: true }).click();

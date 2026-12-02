@@ -4,9 +4,11 @@ import { useApp } from './context.js';
 import { Confirm } from './Sheet.js';
 import { Mascot } from './Mascot.js';
 import { plannerSubjects, plannerSubject, getTopic } from '../content/catalog.js';
-import { formatDE } from '../logic/dates.js';
+import { formatDE, monthGrid, addDays, toDate, MONTHS_LONG } from '../logic/dates.js';
 import * as A from '../state/actions.js';
 import { Avatar } from './Avatar.js';
+import { TimetableView } from './Timetable.js';
+import { IconBack } from './icons.js';
 import { titleOf } from '../logic/pass.js';
 
 const KIND = { exam: 'Klausur', homework: 'Hausaufgabe', event: 'Termin' };
@@ -74,6 +76,26 @@ function DuelsCard({ duels }) {
   </div>`;
 }
 
+// Month view with dots on days that have shared dates, then all upcoming shared dates.
+function ClassCalendar({ entries, row }) {
+  const app = useApp();
+  const [sel, setSel] = useState(app.today);
+  const grid = monthGrid(sel);
+  const d = toDate(sel);
+  const inMonth = k => toDate(k).getMonth() === d.getMonth();
+  const has = new Set(entries.map(e => e.date));
+  const list = entries.filter(e => e.date >= app.today).sort((a, b) => a.date.localeCompare(b.date));
+  return html`<div class="card"><h2>Kalender der Klasse</h2>
+    <div class="cal-nav"><button class="icon-btn" aria-label="Vorheriger Monat" onClick=${() => setSel(addDays(grid[0][0], -1))}><${IconBack} /></button>
+      <b>${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}</b>
+      <button class="icon-btn flip" aria-label="Nächster Monat" onClick=${() => setSel(addDays(grid.at(-1)[6], 1))}><${IconBack} /></button></div>
+    <div class="cal-grid">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => html`<span class="cal-wd">${w}</span>`)}
+      ${grid.flat().map(k => html`<span class=${`cal-day ${inMonth(k) ? '' : 'out'} ${k === app.today ? 'today' : ''} ${has.has(k) ? 'has' : ''}`} data-date=${k}>${toDate(k).getDate()}</span>`)}</div>
+    <h3 class="duel-sub">Nächste Termine</h3>
+    ${list.length ? list.map(row) : html`<p class="entry-meta">Noch keine geteilten Termine. Setz im Planer bei einer Klausur oder Hausaufgabe den Haken „Mit der Klasse teilen“.</p>`}
+  </div>`;
+}
+
 function KlasseServer() {
   const app = useApp();
   const { server, state } = app;
@@ -82,6 +104,7 @@ function KlasseServer() {
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [part, setPart] = useState('duelle');
 
   const load = async () => {
     setData(d => ({ ...d, status: d.status === 'ready' ? 'ready' : 'loading' }));
@@ -94,7 +117,8 @@ function KlasseServer() {
     } catch (e) { setData({ status: e?.code === 'offline' ? 'offline' : 'error' }); }
   };
   // Load on open and again whenever a duel (or another window) was closed.
-  useEffect(() => { if (!app.overlay) load(); }, [!!app.overlay]);
+  // …and when switching to a part that shows class data (fresh dates, ranking, duels).
+  useEffect(() => { if (!app.overlay && part !== 'stundenplan') load(); }, [!!app.overlay, part]);
 
   const act = async fn => {
     setBusy(true); setErr('');
@@ -151,38 +175,32 @@ function KlasseServer() {
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
   </div>`;
 
-  return html`<div class="page">${head}
-    <div class="card class-head">
-      <h2>${o.class.name}</h2>
-      <p class="entry-meta">${o.members.length} ${o.members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code zum Beitreten:</p>
-      <p class="class-code">${o.class.code}</p>
-      <button class="btn primary block" onClick=${() => invite(o.class)}>Einladung kopieren</button>
+  const entryRow = e => html`<div class="class-entry">
+    <span class="pill">${KIND[e.kind] || 'Termin'}</span>
+    <div class="ce-body"><b>${e.title}</b><span class="entry-meta">${formatDE(e.date)}${e.time ? ` · ${e.time} Uhr` : ''}${e.subjectName ? ` · ${e.subjectName}` : ''}</span></div>
+    ${(() => {
+      if (e.mine) return html`<span class="entry-meta">von dir</span>`;
+      const copy = state.planner.entries.find(x => x.classRef === e.id);
+      if (!copy) return html`<button class="btn small line" onClick=${() => take(e)}>In meinen Planer</button>`;
+      if (!sameDate(copy, e)) return html`<button class="btn small marker" onClick=${() => refresh(copy, e)}>Aktualisieren</button>`;
+      return html`<span class="entry-meta ok-text">Im Planer ✓</span>`;
+    })()}
+  </div>`;
+  const parts = [['duelle', 'Duelle'], ['rangliste', 'Rangliste'], ['stundenplan', 'Stundenplan'], ['kalender', 'Kalender']];
+  return html`<div class="page">
+    <div class="card class-head compact">
+      <div><h2>${o.class.name}</h2><p class="entry-meta">${o.members.length} ${o.members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code <span class="class-code">${o.class.code}</span></p></div>
+      <button class="btn small primary" onClick=${() => invite(o.class)}>Einladen</button>
     </div>
-    <div class="card"><h2>Rangliste dieser Woche</h2>
+    <div class="seg klasse-seg" role="group" aria-label="Klassen-Bereiche">${parts.map(([k, l]) => html`<button aria-pressed=${part === k} onClick=${() => setPart(k)}>${l}</button>`)}</div>
+    ${part === 'duelle' && html`<${DuelsCard} duels=${data.duels} />`}
+    ${part === 'rangliste' && html`<div class="card"><h2>Rangliste dieser Woche</h2>
       ${o.members.map((m, i) => html`<div class=${`rank-row ${m.me ? 'me' : ''}`}><span class="rank-n">${i + 1}</span><span class="rank-who"><${Avatar} look=${m.look} size=${30} /><span class="rank-name"><b>${m.name}${m.me ? ' (du)' : ''}</b>${m.look?.title && titleOf(m.look.title) ? html`<small class="look-title">${titleOf(m.look.title)}</small>` : ''}</span></span><span>${m.weekXp} XP${m.weekWins ? html`<small> · ${m.weekWins} ${m.weekWins === 1 ? 'Sieg' : 'Siege'}</small>` : ''}</span></div>`)}
       <p class="entry-meta" style="margin-top:8px">XP und Duell-Siege von Montag bis heute. Mehr sieht niemand – Noten und Fehler bleiben privat.</p>
     </div>
-    <div class="card"><h2>Termine der Klasse</h2>
-      ${(() => {
-        const upcoming = (data.entries || []).filter(e => e.date >= app.today);
-        if (!upcoming.length) return html`<p class="entry-meta">Noch keine geteilten Termine. Setz im Planer bei einer Klausur oder Hausaufgabe den Haken „Mit der Klasse teilen“.</p>`;
-        return upcoming.map(e => html`<div class="class-entry">
-          <span class="pill">${KIND[e.kind] || 'Termin'}</span>
-          <div class="ce-body"><b>${e.title}</b><span class="entry-meta">${formatDE(e.date)}${e.time ? ` · ${e.time} Uhr` : ''}${e.subjectName ? ` · ${e.subjectName}` : ''}</span></div>
-          ${(() => {
-            if (e.mine) return html`<span class="entry-meta">von dir</span>`;
-            const copy = state.planner.entries.find(x => x.classRef === e.id);
-            if (!copy) return html`<button class="btn small line" onClick=${() => take(e)}>In meinen Planer</button>`;
-            if (!sameDate(copy, e)) return html`<button class="btn small marker" onClick=${() => refresh(copy, e)}>Aktualisieren</button>`;
-            return html`<span class="entry-meta ok-text">Im Planer ✓</span>`;
-          })()}
-        </div>`);
-      })()}
-    </div>
-    <${DuelsCard} duels=${data.duels} />
-    <div class="card"><h2>Materialbörse</h2><p class="entry-meta" style="margin-bottom:10px">Lernzettel von allen – teile deine eigenen.</p>
-      <button class="btn line block" onClick=${() => app.goTab('market')}>Zur Materialbörse</button></div>
+    <button class="btn ghost block" style="margin-top:6px" onClick=${leave}>Klasse verlassen</button>`}
+    ${part === 'stundenplan' && html`<${TimetableView} />`}
+    ${part === 'kalender' && html`<${ClassCalendar} entries=${data.entries || []} row=${entryRow} />`}
     ${err && html`<p class="login-err" role="alert">${err}</p>`}
-    <button class="btn ghost block" style="margin-top:6px" onClick=${leave}>Klasse verlassen</button>
   </div>`;
 }
