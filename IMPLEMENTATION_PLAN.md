@@ -1,393 +1,733 @@
 # Paukbar – Großes Update: Klassen-Materialien (PDF), Bewerten & Speichern, Benachrichtigungen, Push, Admin-Moderation
 
-**Stand:** 2026-12-02 · **Status:** Plan zur Freigabe. Bis zum ausdrücklichen „GO“ wird kein Code geändert.
-**Grundlage:** Analyse des aktuellen Codes (Commit `422677b`), `CLAUDE.md`, `PROJECT_STATUS.md`, `SESSION_NOTES.md`, `supabase/*.sql`.
+**Version 2 (überarbeitet)** · Stand 2026-12-02 · **Status: Plan zur Freigabe – bis zum ausdrücklichen GO wird kein Code geändert.**
+**Grundlage:**
+- Code-Stand `c3f688f`: `supabase/schema.sql`, `storage.sql`, `klasse.sql`, `src/server/*`, `src/ui/*`, `build.mjs`.
+- Projektdateien `CLAUDE.md`, `PROJECT_STATUS.md`, `SESSION_NOTES.md`.
+
+**Kennzeichnung:** Was vor dem Bau gegen die echte Supabase-Instanz bzw. die aktuelle Supabase-Dokumentation geprüft werden muss, ist mit **[PRÜFEN]** markiert. Diese Punkte werden in der jeweiligen Phase **zuerst** geklärt, bevor Code darauf aufbaut.
 
 ---
 
-## 0. Kurzfassung
-
-- **Was:** Paukbar bekommt einen klassen-privaten Material-Bereich (Mitschriften und Lernzettel als PDF oder Fotos), Sterne („hilfreich“) und Lesezeichen („gespeichert“), ein Benachrichtigungscenter mit Einstellungen, echte Web-Push-Nachrichten und ein Admin-System mit Ereignissen, Moderation und Protokoll.
-- **Wie:** Es baut auf dem vorhandenen Stack auf: Supabase mit Postgres, RLS, Storage, Realtime, und neu Edge Functions plus pg_cron. Preact und htm bleiben, ebenso der bestehende Upload-Bildschirm, die Börse, das Klassen-System und das Admin-Panel. Kosten: **0 €**, alles im Gratis-Rahmen von Supabase und der Browser-Push-Dienste.
-- **Reihenfolge, 5 Phasen:**
-  1. Materialien mit PDF
-  2. Benachrichtigungscenter (In-App)
-  3. Admin-Ereignisse und Moderation
-  4. Web-Push
-  5. Erweiterungen
-- **Jede Phase** ist einzeln nutzbar und auslieferbar und hat eigene Tests und einen eigenen Review.
-- **Wichtigste Risiken:**
-  - Web-Push auf dem iPhone geht nur, wenn die App auf dem Home-Bildschirm installiert ist (ab iOS 16.4).
-  - Echte Dateiprüfung und Push brauchen Supabase Edge Functions. Die muss der Betreiber einmalig im Dashboard anlegen; die Klick-Anleitung kommt mit.
-  - Der Gratis-Speicher (1 GB) reicht für etwa 300 bis 1000 PDFs.
+## Inhalt
+0. Änderungen gegenüber Version 1
+1. Bestand (Analyse)
+2. Berechtigungskonzept (Rollen, Admin, Datenschutz)
+3. Datenmodell (Tabellen, Schlüssel, RLS, RPCs)
+4. Dateien: Upload, Prüfung, Speicherung, Zugriff
+5. Löschen und Wiederherstellen
+6. Moderation (ab Phase 1)
+7. Benachrichtigungen: In-App-Center und Erinnerungen
+8. Push: Infrastruktur, VAPID, zuverlässige Zustellung
+9. Admin-Ereignisse und Protokoll
+10. Konsistenzprüfung
+11. Betriebskosten (kritisch)
+12. Sicherheitsbewertung
+13. Phasen (überarbeitet)
+14. Offene Entscheidungen
+15. Tests, Doku, Auslieferung
 
 ---
 
-## 1. Analyse: Was es heute schon gibt
+## 0. Änderungen gegenüber Version 1
 
-| Bereich | Bestand (Datei) | Nutzbar für das Update |
+| # | Änderung | Grund |
 |---|---|---|
-| **Klassen** | `supabase/klasse.sql`: `classes`, `class_members` (eine Klasse pro Person), `my_class_id()`, `class_overview()`, `class_entries`, `duels`, `class_timetable`, private Realtime-Kanäle `class:<id>`; UI `src/ui/KlasseTab.js` mit Unterreitern Duelle/Rangliste/Stundenplan/Kalender | Klassen-Zugehörigkeit und RLS-Muster (`class_id = my_class_id()`). Der neue Unterreiter **„Material“** kommt dazu. |
-| **Uploads** | `src/ui/ZettelTab.js` `UploadSheet` (bis 6 Fotos, Verkleinern `logic/image.js`, Titel, Fach, Klasse/Kohorte, Bestätigung „selbst erstellt“); Börse `zettel` (öffentlich, `image_path` + `more_paths`, Status `pending/visible/hidden`, erste 3 Zettel brauchen Freigabe, 3 Meldungen → versteckt); Bucket `zettel` **öffentlich**, nur JPEG ≤ 600 KB | Upload-Bildschirm wird erweitert (PDF, Kategorie, Beschreibung). Melde- und Freigabe-Logik dient als Vorbild. Die Börse bleibt, siehe Entscheidung E1. |
-| **Ansicht** | `src/ui/Boerse.js` `PageSwiper` (Seiten wischen), `ZettelViewer`; Lernzettel als Bilder `logic/sheetImage.js` | Der Viewer bleibt für Bilder, neu kommt ein PDF-Viewer im selben Stil. |
-| **Gespeichert** | `state.saved` (lokal synchronisiert, nur für offizielle Paukbar-Lernzettel), Zettel-Reiter „Gespeichert“ | Wird erweitert: Server-Lesezeichen für Klassen-Materialien. Die bestehenden Lesezeichen bleiben. |
-| **Toasts** | `app.toast()` (2,6 s, verschwindet von selbst) | Bleibt so. Neue Aktionen nutzen es mit. |
-| **Benachrichtigungen** | **keine** (kein Center, kein Service Worker, keine Push-API). Es gibt nur den Update-Banner und den Einladungs-Banner (Realtime). | Wird neu gebaut. |
-| **Admin** | `profiles.is_admin/banned/approved_count`; RPCs `admin_stats`, `admin_pending`, `admin_set_status`, `admin_delete`, `admin_ban`, `admin_newsletter`; UI `src/ui/Admin.js` (Profil → Admin: Kacheln, Freigaben, Newsletter) | Wird erweitert: Ereignisse, Moderations-Warteschlange, Protokoll, Einstellungen. |
-| **Registrierung** | `handle_new_user()`-Trigger auf `auth.users` legt `profiles` an; Anmeldung per E-Mail-Code, automatisch (keine Freigabe) | Der Trigger erzeugt zusätzlich ein Admin-Ereignis. |
-| **Profilbilder** | **keine Foto-Uploads**: Avatare sind Blitzi-Vorlagen (`logic/pass.js`) | „Neues Profilbild“ braucht keine Moderation (siehe E6). |
-| **Zeit/Planer** | Planer-Einträge (Klausuren mit Themen) liegen in `user_state.state.planner.entries` (JSON, synchronisiert); Klassen-Termine in `class_entries` | Klausur-Erinnerungen werden serverseitig aus diesen Daten berechnet. |
-| **Build** | `build.mjs`: zwei Ausgaben aus einem Code. Die Website (`dist/site/index.html`, eine Datei) wird vom Betreiber zu GitHub Pages hochgeladen. Die Claude-Version hat keinen Server. | Neu kommen **zusätzliche Dateien** im Website-Ordner: `sw.js` (Service Worker) und ein PDF-Modul, das erst bei Bedarf lädt. |
-| **Tests** | node --test (inkl. pglite für SQL), Playwright e2e, Fake-Server `src/server/fake.js` (Spiegel der SQL-Regeln) | Jede neue Server-Funktion kommt in den Fake und in die Supabase-Anbindung und bekommt Tests (Projektregel). |
+| 1 | **VAPID:** Der Schlüssel entsteht serverseitig in einer Admin-geschützten Edge Function und liegt in **Supabase Vault**, nicht mehr in einer Admin-Seite im Browser. Der öffentliche Schlüssel kommt per RPC. Ausweichweg: Function Secrets im Dashboard. | Der private Schlüssel war in V1 kurz im Frontend sichtbar. |
+| 2 | **Moderation gehört zu Phase 1:** Warteschlange, PDF-Prüfung, Freigeben/Ablehnen mit Grund, Protokoll und Sichtbarkeitssperre. | Ohne das wäre `pending` in Phase 1 eine Sackgasse. |
+| 3 | **Klares Rollenmodell** mit Datenkatalog „Admin sieht / sieht nicht“. Selbst-Ernennung zum Admin ist technisch ausgeschlossen und wird protokolliert. | Widerspruch in V1 (E7). |
+| 4 | **PDF-Zugriff:** Storage-RLS mit einer gemeinsamen Funktion `can_read_material()` plus sehr kurz gültige signierte URLs (60 s). Der Viewer lädt die Datei sofort in den Speicher. Vergleich mit Auth-Endpunkt in 4.4. | Entzug von Rechten soll fast sofort wirken. |
+| 5 | **Kosten:** keine erfundenen Preise. Einteilung in 4 Klassen, mit Zahlen nur als „Stand meines Wissens, prüfen“. | Kritische Prüfung gefordert. |
+| 6 | **Push-Zustellung:** In-App-Nachricht und Push-Versand sind getrennt. Es gibt eine Outbox-Tabelle `push_deliveries` mit Status, Sperre, Wiederholungen, Backoff, Behandlung toter Abos und Absicherung gegen Doppel-Push. | Zuverlässigkeit. |
+| 7 | **Löschkonzept:** vorläufig (30 Tage Papierkorb), endgültig, Lösch-Warteschlange gegen verwaiste Dateien, Kaskaden auch beim Konto- oder Klassenlöschen. | War in V1 nicht definiert. |
+| 8 | **Upload-Ablauf:** Upload in einen **Quarantäne-Pfad** per signierter Upload-URL (mit Fortschritt). Danach serverseitige Prüfung (Magic Bytes, PDF parsen, Seitenzahl) und Verschieben in den Endpfad. | Keine großen Dateien durch die Function schleusen; Prüfung vor Sichtbarkeit. |
+| 9 | **Phasen neu:** Phase 1 enthält alle Sicherheitsmechanismen der Materialien. Admin-Ereignisse und die volle Benutzerverwaltung bleiben in Phase 3. | Keine sicherheitskritische Funktion wird nachgezogen, wenn Frühere davon abhängen. |
+| 10 | **Weniger Einrichtungsaufwand:** eine Edge Function `materials` mit mehreren Aktionen statt drei. | Der Betreiber richtet sie im Dashboard selbst ein. |
 
-**Teilweise vorhanden:**
-- Hochladen von Fotos, Melden, Freigeben, Admin-Freigabe und Toasts.
-- Lesezeichen, aber nur lokal und nur für Paukbar-Lernzettel.
-- Klassen-Zugriffsrechte.
+---
 
-**Fehlt komplett:**
-- PDF, private Dateien, Sterne, Beschreibung, Kategorie.
-- Benachrichtigungen jeder Art.
+## 1. Bestand (Analyse, unverändert gültig)
+
+### Klassen
+- Datenbank (`klasse.sql`): `classes`, `class_members` (unique `user_id`, also genau eine Klasse pro Person), `my_class_id()`, `class_overview()`, `class_entries`, `duels`, `class_timetable`, private Realtime-Kanäle.
+- Oberfläche: `KlasseTab.js` mit den Unterreitern Duelle, Rangliste, Stundenplan, Kalender.
+
+### Börse
+- Tabelle `zettel` ist öffentlich lesbar und hat die Spalten `image_path`, `more_paths`, `cohort` und den Status `pending/visible/hidden`.
+- Die ersten 3 Zettel einer Person brauchen eine Freigabe; nach 3 Meldungen ist ein Zettel versteckt.
+- Der Bucket `zettel` ist **öffentlich** (nur JPEG, höchstens 600 KB). Hochladen geht nur in den eigenen Ordner.
+
+### Profile und Rechte
+- Spalten `profiles.is_admin`, `banned`, `approved_count`.
+- Clients dürfen **nur** `update (newsletter)` (Spalten-Grant).
+- `is_admin()` und `require_admin()` sind security definer.
+- Admin-RPCs: `admin_stats`, `admin_pending`, `admin_set_status`, `admin_delete`, `admin_ban`, `admin_newsletter`.
+- Registrierung: Trigger `handle_new_user()` legt automatisch ein `profiles` an, eine Freigabe gibt es nicht.
+
+### Konto löschen
+- `delete_my_account()` löscht `auth.users`; alles mit `on delete cascade` geht mit.
+- Börsen-Dateien im eigenen Ordner löscht die App vorher (`src/server/supabase.js`).
+
+### Lernstand
+- Der Lernstand liegt in `user_state.state` (JSON: Noten, Fortschritt, Fehler, Planer).
+- Der Admin bekommt davon heute **nur Summen** (`admin_stats`).
+
+### Oberfläche
+- Toasts über `app.toast()`, Avatare nur als Vorlagen (keine Foto-Uploads).
+- Deep-Link-Muster `#duel=<id>` in `app.js`.
+- `PageSwiper` als Bild-Viewer (`Boerse.js`).
+
+### Noch nicht vorhanden
 - Service Worker und Push.
-- Admin-Ereignisse und Protokoll.
-- Moderations-Einstellungen.
+- Benachrichtigungen.
+- Edge Functions, pg_cron, Vault.
+- Private Dateien.
+
+### Build
+- Die Website ist eine einzelne HTML-Datei, gehostet auf GitHub Pages; der Betreiber lädt sie selbst hoch.
+- Die Claude-Version hat keinen Server und bleibt von diesem Update unberührt.
 
 ---
 
-## 2. Entscheidungen, die der Betreiber vor dem GO treffen sollte
+## 2. Berechtigungskonzept
 
-| # | Frage | Vorschlag (Claude) | Warum |
-|---|---|---|---|
-| **E1** | Börse und Klassen-Materialien: zusammenlegen oder getrennt? | **Getrennt:** Die Börse bleibt öffentlich (Fotos, nach Bildungsgang). Neu kommt **„Material“** im Klasse-Reiter, privat für die eigene Klasse, mit PDF. Später lässt sich ein Material optional „auch in die Börse“ teilen. | Die Anforderung verlangt private PDFs nur für Klassenmitglieder. Die Börse ist absichtlich öffentlich, ein Umbau würde Bestehendes brechen. |
-| **E2** | Grenzen pro PDF | **10 MB, höchstens 40 Seiten** | Bei 1 GB Gratis-Speicher sind das etwa 100 große oder 1000 kleine PDFs. Handy-Scans liegen meist bei 1 bis 5 MB. |
-| **E3** | Moderation (Standard) | Klassen-Material: **„erste 2 Uploads einer neuen Person prüfen“**. Börse wie bisher: „erste 3“. Pro Inhaltstyp im Admin umstellbar: `aus` / `erste N` / `alle`. | So kommt kein Spam von Fremden durch, ohne dass jeder Upload Arbeit macht. |
-| **E4** | Push-Einrichtung | Der Betreiber legt einmal in Supabase an: 2 Edge Functions (Code zum Einfügen kommt mit), 2 Erweiterungen einschalten (`pg_cron`, `pg_net`) und 1 Geheimnis (VAPID-Schlüssel, erzeugt **im Gerät** über eine Admin-Seite, nie im Chat). Zeit: etwa 15 Minuten nach Anleitung. | Ohne Server-Teil gibt es keinen echten Push bei geschlossener App. |
-| **E5** | „Neue Karteikarten / Quizze“ der Klasse | **Später (Phase 5).** Heute teilt die Klasse keine Karten oder Quizze. Die Benachrichtigungstypen werden aber schon angelegt. | Kein Inhalt, keine Nachricht. |
-| **E6** | „Neues Profilbild“ | **Entfällt vorerst.** Es gibt nur Avatar-Vorlagen, also nichts zu moderieren. Erst wenn eigene Fotos kommen, wird der Typ aktiv. | Datenschutz: Bei Minderjährigen sind keine Fotos besser. |
-| **E7** | Admin-Benutzerprofil | Admin sieht **Konto-Daten** (E-Mail, Datum, Klasse, Uploads, Meldungen, Sperre), **keine Noten oder Lernstände**. | Bestehende Regel aus `CLAUDE.md`: Admin sieht nur Summen. |
+### 2.1 Rollen
 
----
+| Rolle | Wer | Wie festgelegt |
+|---|---|---|
+| `anon` | nicht angemeldet | Supabase-Rolle |
+| Schüler | jede angemeldete Person | Supabase-Rolle `authenticated` |
+| Klassenmitglied | Schüler mit Zeile in `class_members` | `my_class_id()` (serverseitig aus `auth.uid()`) |
+| Eigentümer | Uploader eines Materials | `materials.owner = auth.uid()` |
+| Admin | Betreiber | `profiles.is_admin = true`, **nur per SQL-Editor** setzbar |
+| Server | Edge Functions | `service_role`, nur in Functions verfügbar, nie im Frontend |
 
-## 3. Zielbild für den Nutzer (UI)
+### 2.2 Keine Selbst-Ernennung zum Admin
+- **Schreibrechte:** Clients haben nur `grant update (newsletter)` auf `profiles`; neue Spalten bekommen keinen Client-Grant.
+- **Neue Profile:** Der Insert läuft ausschließlich per Trigger mit Standard `is_admin = false`; Clients haben kein Insert-Recht auf `profiles`.
+- **Zusätzlicher Schutz (neu):** Ein Trigger `profiles_guard` blockiert jede Änderung an `is_admin`/`banned`, die nicht aus einer Admin-RPC oder dem SQL-Editor (Rolle `postgres`) kommt. Admin-RPCs setzen dafür transaktionslokal `set_config('paukbar.admin_action', '1', true)`; der Trigger prüft das und zusätzlich `is_admin()`. Fehlt beides, ist der Aufrufer nicht `postgres` und ändert `is_admin`/`banned`, schlägt der Trigger fehl. Jede Änderung von `is_admin` schreibt einen Eintrag ins Audit-Log; Akteur ist „SQL-Editor“, wenn kein `auth.uid()` vorhanden ist.
+- **Admin-Rechte:** werden **nur** serverseitig geprüft (`require_admin()` in jeder Admin-RPC; Storage-/RLS-Policies über `is_admin()`). Das Frontend blendet den Admin-Bereich nur aus Bequemlichkeit aus; Sicherheit hängt nie daran.
 
-### 3.1 Klasse → neuer Unterreiter „Material“ (Reiter: Duelle · Rangliste · **Material** · Stundenplan · Kalender)
+### 2.3 Datenkatalog: Was sieht der Admin?
 
-Wenn 5 Reiter auf 360 px zu eng sind: „Stundenplan“ wird zu „Plan“.
+| Daten | Admin | Begründung |
+|---|---|---|
+| E-Mail, Registrierungsdatum, letzte Aktivität (`last_active` aus Stand-Updates) | **ja** (Benutzerliste) | Benutzerverwaltung, Kontakt bei Problemen |
+| Anzeigename, Klasse (Name/Code), Sperrstatus | **ja** | Moderation |
+| Anzahl Uploads / Meldungen gegen die Person / von der Person | **ja** | Missbrauch erkennen |
+| Inhalte, die moderiert werden (Material-Dateien, Börsen-Bilder, Meldegründe) | **ja**, nur in der Moderation | Freigabe-Pflicht |
+| Noten, Lernfortschritt, Fehler, Planer, XP einzelner Personen | **nein** (wie bisher nur Summen) | Datenschutz-Regel aus `CLAUDE.md` |
+| Push-Abo-Daten (Endpoint, Schlüssel) | **nein** | nicht nötig |
 
-```
-[ Alle | Mitschriften | Lernzettel ]   Fach ▾   Sortierung: Neu ▾ (Neu · Hilfreich)
-┌──────────────────────────────────────────┐
-│ [PDF-Vorschau 1. Seite]  Zinsrechnung      │
-│  Lernzettel · Mathe · 12 Seiten · 2,4 MB   │
-│  von Noel · 02.12.  ★ 7   🔖               │
-└──────────────────────────────────────────┘
-[ + Material hochladen ]
-```
+`CLAUDE.md` wird bei der Umsetzung präzisiert: „Admin sieht Kontodaten und Moderationsinhalte, nie Lernstände.“
 
-- **Material-Karte:** Vorschaubild (1. Seite oder 1. Foto), Titel, Kategorie, Fach, Seiten und Größe, Uploader (Anzeigename), Datum, Sterne-Zahl, Stern-Knopf, Lesezeichen-Knopf, „⋯“ für Melden oder Löschen (eigene).
-- **Öffnen:**
-  - PDF-Viewer (Seiten wischen oder scrollen, Zoom per Pinch, „Herunterladen“, „Teilen“).
-  - Fotos öffnen im vorhandenen `PageSwiper`.
-- **Upload (erweitertes `UploadSheet`):**
-  - Felder: Kategorie (Mitschrift oder Lernzettel), Titel, Beschreibung (optional, ≤ 300 Zeichen), Fach.
-  - Datei: **PDF** oder Fotos.
-  - Vorschau aller Seiten vor dem Veröffentlichen, Dateiname und Größe.
-  - Fortschrittsbalken, klare Fehlermeldungen.
-  - Bestätigung „selbst erstellt / keine fremden Arbeitsblätter“ wie in der Börse.
-- **Hinweis bei Moderation:** „Wartet auf Freigabe – erst danach sieht deine Klasse es.“
+### 2.4 Protokolliert wird (Tabelle `audit_log`, siehe 9.2)
+- Freigeben, Ablehnen, „erneut prüfen“, Entfernen, Wiederherstellen und endgültiges Löschen durch den Admin.
+- Sperren und Entsperren.
+- Änderungen an Moderations- und Benachrichtigungseinstellungen des Admins.
+- Änderung von `is_admin`.
+- Einrichtung oder Rotation des Push-Schlüssels.
+- Endgültiges Löschen durch den Purge-Job.
 
-### 3.2 Gespeichert (persönlich)
-- Ort: Zettel-Reiter → „Gespeichert“. Der Bereich existiert schon und bekommt einen zweiten Abschnitt „Aus deiner Klasse“.
-- Filter: Fach, Mitschrift/Lernzettel. Sortierung: neu gespeichert oder Beliebtheit. Öffnen, Entfernen.
-- Gelöschtes oder nicht mehr erreichbares Material (gelöscht, versteckt, Klasse verlassen) erscheint als ausgegraute Karte „Nicht mehr verfügbar“ mit „Entfernen“.
-
-### 3.3 Glocke und Benachrichtigungscenter
-- Im Kopf (`src/ui/Header.js`) kommt ein Glocken-Symbol mit roter Zahl für ungelesene Nachrichten dazu, neben den Serien- und XP-Kacheln.
-- **Center (Overlay):**
-  - Filter-Chips: Alle · Lernen · Prüfungen · Motivation · Klasse · System.
-  - Liste mit Symbol, Titel, Text, „vor 5 Min.“ (Tooltip: genaues Datum und Uhrzeit).
-  - Ungelesene sind fett mit Punkt.
-  - Wischen oder „⋯“ zum Löschen, „Alle als gelesen“.
-  - Ein Tipp auf eine Nachricht öffnet das Ziel (Material, Thema, Planer-Eintrag, Klasse).
-- **Einstellungen** (Profil → Profil → „Benachrichtigungen“):
-  - Push an/aus (mit Erklärung; die Erlaubnis wird **erst nach Tipp** abgefragt).
-  - Schalter pro Kategorie: Lernerinnerung, Prüfungen, Motivation, neue Mitschriften, neue Lernzettel, neue Karteikarten (bald), neue Quizze (bald), Änderungen gespeicherter Materialien.
-  - Erinnerungszeit (z. B. 17:00), Ruhezeit (z. B. 21:30–07:00).
-
-### 3.4 Admin (Profil → Admin, erweitert)
-- **Unterreiter im Admin:** Übersicht · Moderation · Ereignisse · Nutzer · Protokoll · Einstellungen.
-- **Moderation:** Warteschlange mit Tabs:
-  - Ausstehend · Gemeldet · Erneut prüfen · Abgelehnt.
-  - Inhalte: Material (PDF oder Bilder), Börse-Zettel, gemeldete Nutzer, neue Klassen.
-  - Aktionen: Ansehen, Freigeben, Ablehnen (Grund aus Liste oder Freitext), Entfernen, Sperren.
-- **Ereignisse:** Liste mit Schwere (Info, Wichtig, Kritisch), Filter und „erledigt“-Haken.
-- **Nutzer:** Liste (neueste zuerst) mit E-Mail, Registrierungsdatum, Klasse, Uploads und Meldungen; Aktion: sperren oder entsperren.
-- **Protokoll:** Wer hat wann was entschieden, mit Grund.
-- **Einstellungen:** Moderationsmodus pro Inhaltstyp; welche Ereignisse als Admin-Push kommen.
-- Klare optische Trennung: Der bestehende lila Admin-Kopf „Admin-Zentrale“ bleibt.
+Das Ansehen eines Inhalts in der Moderation wird **nicht** protokolliert (Aufwand ohne Nutzen).
 
 ---
 
-## 4. Datenbank (neu: `supabase/material.sql`, `supabase/benachrichtigungen.sql`, `supabase/admin.sql`)
+## 3. Datenmodell
 
-Alle Dateien sind idempotent (wiederholbar), werden mit pglite getestet und vom Betreiber im SQL-Editor ausgeführt, in fester Reihenfolge nach `schema.sql`, `storage.sql` und `klasse.sql`.
+Neue SQL-Dateien, idempotent, pglite-getestet, Reihenfolge nach den bestehenden:
+1. `supabase/material.sql` (Phase 1)
+2. `supabase/benachrichtigungen.sql` (Phase 2)
+3. `supabase/admin.sql` (Phase 3)
+4. `supabase/push.sql` (Phase 4)
 
-### 4.1 Materialien
+Das **Audit-Log und die Moderations-Einstellungen** stehen schon in `material.sql`, weil Phase 1 sie braucht.
+
+### 3.1 Phase 1 – `material.sql`
+
 ```sql
-materials(
-  id uuid pk, class_id uuid → classes on delete cascade, owner uuid → auth.users on delete cascade,
-  category text check in ('mitschrift','lernzettel'),
-  title text 1–80, description text ≤ 300, subject_id text ≤ 40, subject_name text ≤ 60,
-  kind text check in ('pdf','images'),
-  file_path text,            -- PDF: <class_id>/<material_id>.pdf (privater Bucket)
-  image_paths text[] ≤ 6,    -- Fotos
-  thumb_path text,           -- Vorschau 1. Seite (JPEG, klein)
-  file_name text ≤ 120, file_size int ≤ 10 MB, page_count int 1–40,
-  status text check in ('pending','approved','rejected','recheck') default 'approved' (Trigger setzt je nach Moderation),
-  reject_reason text, helpful_count int default 0, reports int default 0,
-  created_at, updated_at
-)
-material_votes(material_id, user_id, created_at, pk(material_id,user_id))      -- Stern, eine Stimme pro Person
-material_saves(material_id, user_id, created_at, pk(material_id,user_id))      -- Lesezeichen (Verknüpfung, keine Kopie)
-material_reports(material_id, reporter, reason text ≤ 200, created_at, unique(material_id,reporter))
+materials (
+  id uuid pk default gen_random_uuid(),
+  class_id uuid not null references classes(id) on delete cascade,      -- Dateien: siehe Purge-Queue (5.4)
+  owner uuid references auth.users(id) on delete cascade,
+  category text not null check (category in ('mitschrift','lernzettel')),
+  title text not null check (char_length(title) between 1 and 80),
+  description text check (char_length(description) <= 300),
+  subject_id text check (char_length(subject_id) <= 40),
+  subject_name text check (char_length(subject_name) <= 60),
+  kind text not null check (kind in ('pdf','images')),
+  file_path text,                                   -- '<class_id>/<id>.pdf' (nach Prüfung)
+  image_paths text[] not null default '{}' check (cardinality(image_paths) <= 6),
+  thumb_path text,                                  -- '<class_id>/<id>.thumb.jpg'
+  file_name text check (char_length(file_name) <= 120),
+  file_size int check (file_size between 1 and 10485760),
+  page_count int check (page_count between 1 and 40),
+  status text not null default 'uploading'
+    check (status in ('uploading','pending','approved','rejected','recheck','deleted')),
+  reject_reason text check (char_length(reject_reason) <= 300),
+  deleted_at timestamptz, deleted_by uuid, deleted_by_admin boolean not null default false,
+  helpful_count int not null default 0, report_count int not null default 0,
+  created_at timestamptz default now(), updated_at timestamptz default now(),
+  unique (file_path)
+);
+create index on materials (class_id, status, created_at desc);
+
+material_votes  (material_id uuid references materials on delete cascade, user_id uuid references auth.users on delete cascade, created_at, primary key (material_id, user_id));
+material_saves  (material_id uuid references materials on delete cascade, user_id uuid references auth.users on delete cascade, created_at, primary key (material_id, user_id));
+material_reports(material_id uuid references materials on delete cascade, reporter uuid references auth.users on delete cascade, reason text check (char_length(reason) <= 200), created_at, primary key (material_id, reporter));
+
+moderation_settings (content_type text primary key check (content_type in ('material','zettel')),
+                     mode text not null check (mode in ('aus','erste','alle')), first_n int not null default 2 check (first_n between 1 and 20));
+audit_log (id bigserial primary key, actor uuid,  -- null = SQL-Editor/Job
+           action text not null, target_type text not null, target_id text, reason text check (char_length(reason) <= 300),
+           meta jsonb not null default '{}', created_at timestamptz default now());
+storage_purge_queue (path text primary key, bucket text not null, reason text, enqueued_at timestamptz default now(), attempts int default 0, last_error text);
+upload_attempts (user_id uuid references auth.users on delete cascade, at timestamptz default now());   -- Ratenlimit
 ```
 
-**RLS / Rechte:**
-- `materials` lesen nur bei `class_id = my_class_id()` und (`status = 'approved'` oder `owner = auth.uid()` oder Admin).
-- Einfügen nur über die Edge Function (Service-Rolle). Löschen: eigenes oder Admin.
-- Spalten `helpful_count`, `reports` und `status` darf der Client nicht schreiben (Spalten-Rechte wie bei `zettel`).
-- `material_votes` und `material_saves`: nur eigene Zeilen einfügen und löschen. Einfügen nur, wenn das Material für mich lesbar ist (Policy mit `exists(... materials ...)`). `helpful_count` hält ein Trigger aktuell.
-- Gespeichertes Material, das ich nicht mehr lesen darf, liefert die RPC `my_saved_materials()` mit `available = false` und **ohne** Datei-Pfade. Zeilen werden nicht gelöscht, damit der Hinweis „nicht mehr verfügbar“ möglich ist.
-
-**Storage:** neuer **privater** Bucket `materials` (`public = false`, `allowed_mime_types` PDF und JPEG, `file_size_limit` 10 MB). Leserecht per Storage-Policy: Der erste Ordner im Pfad ist die `class_id`, und sie muss gleich `my_class_id()` sein, das Material muss freigegeben sein, Ausnahme eigene Dateien oder Admin. Die App lädt Dateien über **signierte URLs** (1 h gültig) oder einen authentifizierten Download, nie über öffentliche Links.
-
-### 4.2 Benachrichtigungen
+**Zentrale Lesefunktion** (eine Quelle für Tabellen-RLS **und** Storage-Policy):
 ```sql
-notifications(
-  id bigserial pk, user_id uuid → auth.users on delete cascade,
-  category text check in ('lernen','pruefung','motivation','klasse','system'),
-  type text,                      -- z. B. 'material_new', 'exam_reminder', 'streak', 'system'
-  title text ≤ 120, body text ≤ 300, link text ≤ 200 (App-interner Pfad, z. B. '#material=<id>'),
-  data jsonb, group_key text, count int default 1,      -- Bündelung
-  dedupe_key text, unique(user_id, dedupe_key),          -- keine Doppelten
-  created_at, read_at timestamptz, pushed_at timestamptz
-)
-notification_settings(
-  user_id pk, push boolean default false,
-  cats jsonb default {lernen:true, pruefung:true, motivation:true, mitschrift:true, lernzettel:true, karteikarten:true, quiz:true, gespeichert:true},
-  remind_at time default '17:00', quiet_from time default '21:30', quiet_to time default '07:00',
-  tz text default 'Europe/Berlin', updated_at
-)
-push_subscriptions(id, user_id, endpoint text unique, p256dh text, auth text, user_agent text ≤ 200, created_at, last_ok_at, failures int)
+can_read_material(m materials) returns boolean  -- security definer, stable
+  = is_admin()
+    or m.owner = auth.uid() and m.status <> 'uploading'
+    or m.class_id = my_class_id() and m.status = 'approved'
 ```
 
-**RLS:**
-- Nur eigene Zeilen lesen, als gelesen markieren und löschen.
-- Einfügen von `notifications` **nur** über `security definer`-Funktionen und Trigger. So kann niemand anderen Nachrichten schicken.
-- Push-Abos: nur eigene anlegen und löschen.
+**Policies und Grants:**
+- `materials`
+  - select: `can_read_material(materials)`.
+  - **Kein** Client-Insert/Update/Delete; alles über RPCs, Spalten-Grants: keine.
+- `material_votes` und `material_saves`
+  - select: eigene Zeilen.
+  - insert: eigene Zeile **und** `can_read_material` des Materials **und** Status `approved`.
+  - delete: eigene Zeile.
+- `material_reports`: nur über die RPC `report_material` (eine pro Person, Grund).
+- Trigger halten `helpful_count` und `report_count` aktuell.
+- `moderation_settings`, `audit_log`, `storage_purge_queue`, `upload_attempts`: `revoke all` von anon/authenticated; Zugriff nur über security-definer-RPCs.
 
-**Bündelung:** Funktion `notify(user, category, type, title, body, link, group_key, dedupe_key)`. Gibt es für `(user, group_key)` heute schon eine ungelesene Nachricht, wird sie hochgezählt, statt eine neue anzulegen. Beispiel: „3 neue Lernzettel in Mathe“.
+**RPCs:**
 
-**Trigger:**
-- Material freigegeben → `notify` an alle Klassenmitglieder **außer** dem Uploader, nur an die mit passender Kategorie-Einstellung. Keine fremden Klassen, weil die Mitglieder per `class_id` gewählt werden.
-- Material geändert → Nachricht an Personen, die es gespeichert haben, wenn sie das eingeschaltet haben.
+| RPC | Wer | Zweck |
+|---|---|---|
+| `begin_material_upload(meta)` | Schüler | prüft Klasse, Sperre, Ratenlimit (z. B. 20/10 min), Metadaten; legt `materials`-Zeile mit `status='uploading'` an; gibt `id` + Quarantänepfad zurück |
+| `list_materials(filter)` | Klassenmitglied | Liste mit Filter Fach/Kategorie, Sortierung neu/hilfreich, `i_voted`, `i_saved` |
+| `my_saved_materials()` | Schüler | gespeicherte, mit `available` (false bei gelöscht/abgelehnt/fremde Klasse) **ohne** Pfade bei `available=false` |
+| `toggle_helpful(id)`, `toggle_saved(id)` | Schüler | idempotent, eine Stimme pro Person (Primärschlüssel) |
+| `report_material(id, reason)` | Klassenmitglied | 3 Meldungen → `status='recheck'` (unsichtbar für andere), Admin sieht es |
+| `update_material_meta(id, title, description, subject)` | Eigentümer | nur Metadaten; keine Datei-Ersetzung (siehe 5.5) |
+| `delete_material(id)` / `restore_material(id)` | Eigentümer, Admin | siehe Abschnitt 5 |
+| `admin_material_queue(tab)` | Admin | pending / recheck / rejected / gemeldet |
+| `admin_moderate(id, action, reason)` | Admin | approve/reject/recheck/remove/restore, Pflicht-Grund bei reject/remove, schreibt `audit_log` |
+| `admin_set_moderation(content_type, mode, first_n)` | Admin | Einstellung + Audit |
 
-### 4.3 Erinnerungen (serverseitig, pg_cron)
-- Ein Job **stündlich**: `run_reminders()` (security definer).
-  - **Prüfung:** Klausuren aus `user_state.state.planner.entries` und übernommene Klassen-Termine, 3 Tage, 1 Tag und am Morgen vorher. Dedupe-Schlüssel `exam:<entry-id>:d<n>`.
-  - **Lernen:** zur `remind_at`-Zeit in der Zeitzone der Person, wenn heute noch keine XP im Log stehen oder ein Tagesziel offen ist. Dedupe pro Tag.
-  - **Wochenrückblick:** sonntags (Phase 5).
-  - Ruhezeiten werden beachtet; was in die Ruhezeit fällt, wird auf deren Ende verschoben.
-- **Motivation** (Serie, Level, Abzeichen) entsteht **im Gerät** bei der Aktion (Toast) und wird per RPC `notify_self(type, …)` eingetragen, begrenzt auf 10 pro Tag. Push dafür nur, wenn eingeschaltet. Standard: nur im Center, weil man es ja gerade selbst sieht.
+Die **Service-RPCs** (nur `service_role`, für die Edge Function) sind `finish_material_upload(id, file_path, thumb_path, size, pages, file_name)`, `fail_material_upload(id, reason)` und `purge_due()`.
 
-### 4.4 Admin
+---
+
+## 4. Dateien: Upload, Prüfung, Speicherung, Zugriff
+
+### 4.1 Bucket
+- Ein neuer **privater** Bucket `materials` (`public = false`, Größenlimit 10 MB, MIME `application/pdf` und `image/jpeg`).
+- **Storage-Policies auf `storage.objects`:**
+  - **select:** Pfad unter `<class_id>/…`, die passende `materials`-Zeile existiert, und `can_read_material(row)`.
+  - **insert/update/delete:** **keine** für Clients. Uploads laufen nur über signierte Upload-URLs, die die Edge Function erzeugt. Verschieben und Löschen macht nur der Server (service_role).
+
+### 4.2 Upload-Ablauf (Quarantäne, Prüfung, Freigabe)
+1. **Gerät:**
+   - PDF auswählen; pdf.js lädt nach und zählt die Seiten. Zeigt Vorschau, Dateiname und Größe, erzeugt das Vorschau-JPEG der ersten Seite.
+   - Prüft die Grenzen (10 MB, 40 Seiten), damit es schnell eine Rückmeldung gibt.
+2. **RPC `begin_material_upload`:** Rechte, Ratenlimit und Metadaten; ergibt `id`.
+3. **Edge Function `materials` / Aktion `start`** (Nutzer-JWT):
+   - ruft `begin` serverseitig auf bzw. prüft die `id`;
+   - erzeugt mit service_role **signierte Upload-URLs** für `quarantine/<uid>/<id>.pdf` und `.thumb.jpg`.
+4. **Gerät:** lädt per `XMLHttpRequest` (Fortschritt über `upload.onprogress`) direkt in die Quarantäne. **[PRÜFEN]** Format und Header des Uploads auf signierte Upload-URLs (`uploadToSignedUrl`); Fortschritt per XHR.
+5. **Edge Function `materials` / Aktion `finish`** (Nutzer-JWT):
+   - lädt die Quarantänedatei (service_role) und prüft:
+     - **Magic Bytes** `%PDF-` bzw. JPEG `FF D8 FF`;
+     - Größe;
+     - PDF mit `pdf-lib` öffnen: nicht verschlüsselt, Seitenzahl ≤ 40;
+     - das Vorschau-JPEG.
+   - Wenn alles stimmt: verschiebt nach `<class_id>/<id>.pdf` und ruft `finish_material_upload`. Der Status wird nach `moderation_settings` gesetzt: `pending` oder `approved`.
+   - Wenn etwas nicht stimmt: löscht die Quarantänedatei, ruft `fail_material_upload` (Zeile wird gelöscht) und gibt eine klare Fehlermeldung zurück.
+6. **Aufräumen:** Quarantänedateien, die älter als 24 h sind, und Zeilen, die länger als 24 h `uploading` bleiben, räumt der Purge-Job weg (5.4).
+
+**Fotos (Material als Bilder):** gleicher Ablauf; das Gerät verkleinert vorher (vorhanden: `logic/image.js`), die Prüfung erfolgt auf JPEG-Magic-Bytes.
+
+**Fehlermeldungen (Beispiele):**
+- „Das ist keine PDF-Datei.“
+- „Die Datei ist größer als 10 MB.“
+- „Mehr als 40 Seiten.“
+- „Die PDF ist passwortgeschützt.“
+- „Keine Verbindung – nochmal versuchen.“
+- „Zu viele Uploads in kurzer Zeit.“
+
+**Begründung Quarantäne vs. Upload durch die Function:**
+- Große Dateien laufen nicht durch das Request-Limit der Function **[PRÜFEN: aktuelles Limit für Request-Größe und Laufzeit von Edge Functions]**.
+- Der Fortschritt kommt nativ.
+- Nichts ist sichtbar, bevor die Prüfung bestanden ist, denn ohne `materials`-Zeile im Status ≥ `pending` greift keine Lese-Policy.
+
+### 4.3 Anzeige
+- **PDF:**
+  - `pdf.js` (`pdfjs-dist`, exakt gepinnt) wird erst beim Öffnen nachgeladen, als zusätzliche Dateien in `dist/site/pdf/`.
+  - Die Seiten werden als Canvas gezeichnet, ohne Ausführen von PDF-Skripten (pdf.js führt kein JavaScript aus; Formulare/Annotationen werden nur angezeigt).
+- **Bilder:** im vorhandenen `PageSwiper`.
+- **Herunterladen:** Blob aus dem bereits geladenen Speicher als Datei sichern, über das vorhandene `saveBlob` bzw. die Teilen-Funktion.
+
+### 4.4 Zugriffsschutz: signierte URLs vs. authentifizierter Endpunkt
+
+| Kriterium | A: Private Storage + signierte URLs | B: Auth-Download-Endpunkt (Edge Function streamt die Datei) |
+|---|---|---|
+| Prüfung bei jedem Abruf | nur beim **Erzeugen** der URL (Storage-RLS) **[PRÜFEN: `createSignedUrl` wertet die Select-Policy mit dem Nutzer-JWT aus]** | bei **jedem** Abruf |
+| Entzug wirkt | sofort für neue URLs; ausgestellte bleiben bis Ablauf gültig | sofort |
+| Ablauf | frei wählbar (Plan: **60 s** für PDFs, **10 min** für Vorschaubilder) | – |
+| Performance | direkt vom Storage/CDN, schnell | jede Datei läuft durch die Function (langsamer, Speicher und Laufzeit der Function) |
+| Kosten / Limits | Storage-Datenverkehr | Storage-Datenverkehr **plus** ein Function-Aufruf pro Abruf und Function-Datenverkehr |
+| Aufwand | gering (supabase-js vorhanden) | höher |
+
+**Empfehlung: A, gehärtet.**
+- Signierte URLs nur über die App erzeugen: Das Gerät fordert sie mit dem Nutzer-JWT an, die Storage-RLS prüft.
+- **60 Sekunden** Gültigkeit für PDFs; der Viewer lädt die Datei sofort komplett in den Speicher. Ein abgelaufener Link stört die Anzeige also nicht.
+- Links werden **nie** geteilt oder gespeichert; „Teilen“ teilt die Datei, nicht den Link.
+- Vorschaubilder: 10 min, damit Listen flüssig bleiben (Vorschau = 1. Seite, geringes Risiko).
+
+**Rest-Risiko A:** Wer die Berechtigung verliert, kann eine **in den letzten 60 s** erzeugte URL noch nutzen. Bereits heruntergeladene Dateien kann kein System zurückholen; das gilt auch für B.
+- **[PRÜFEN]:** ob das Storage-CDN signierte Antworten über die Gültigkeit hinaus cacht. Falls ja, kürzere `cache-control` beim Ablegen setzen.
+- **Ausnahme:** Sollte die Prüfung zeigen, dass `createSignedUrl` die RLS **nicht** mit Nutzerrechten auswertet, wird auf **B** gewechselt (Aktion `download` in derselben Function).
+
+**Entzug im Detail:**
+- **Klasse verlassen / Mitglied entfernt:** `my_class_id()` ändert sich sofort, neue URLs werden abgelehnt, Listen leer, Gespeichertes zeigt „nicht verfügbar“.
+- **Material gelöscht (vorläufig):** Der Status `deleted` lässt `can_read_material` für andere scheitern (nur Eigentümer und Admin dürfen noch lesen). Endgültig: Die Datei wird gelöscht.
+- **Abgelehnt / gemeldet (`rejected`, `recheck`):** sofort unsichtbar für andere.
+- **Konto gesperrt:** neue Uploads werden abgelehnt; die bestehenden Inhalte bleiben bis zur Admin-Entscheidung sichtbar (der Admin kann „alle Inhalte der Person verstecken“).
+
+---
+
+## 5. Löschen und Wiederherstellen
+
+### 5.1 Vorläufig löschen (Papierkorb)
+- **Durch den Eigentümer:** `delete_material(id)` setzt `status='deleted'`, `deleted_at=now()`, `deleted_by=auth.uid()`.
+  - Sichtbar bleibt es nur für Eigentümer und Admin („Papierkorb“ im eigenen Material-Bereich).
+- **Durch den Admin:** zusätzlich `deleted_by_admin=true`, **Grund Pflicht**, Eintrag im Audit-Log.
+- **Folgen:**
+  - **Stimmen und Speicherungen** bleiben erhalten (sie wirken nicht, weil das Material unsichtbar ist).
+  - Gespeichertes zeigt „nicht mehr verfügbar“.
+  - **Ausstehende Push-Zustellungen** zu diesem Material werden storniert (`push_deliveries.status='cancelled'`).
+  - **In-App-Benachrichtigungen** bleiben; ein Klick zeigt „Material nicht mehr verfügbar“.
+
+### 5.2 Wiederherstellen
+- **Frist:** **30 Tage** ab `deleted_at`.
+- **Wer:**
+  - Eigentümer (nur, wenn er selbst gelöscht hat, `deleted_by_admin=false`);
+  - Admin (immer; Eintrag im Audit-Log).
+- **Ergebnis:** Status wird `approved` oder, wenn vorher nicht freigegeben, `pending`. Stimmen und Speicherungen sind sofort wieder wirksam. Es gibt **keine** erneute „Neu“-Benachrichtigung.
+
+### 5.3 Endgültig löschen
+- **Wann:**
+  - automatisch nach 30 Tagen (Purge-Job);
+  - sofort durch den Admin („endgültig löschen“, mit Bestätigung);
+  - sofort beim Kontolöschen (Kaskade);
+  - sofort, wenn die Klasse gelöscht wird (letztes Mitglied).
+- **Was passiert:**
+  - Die `materials`-Zeile wird gelöscht. Stimmen, Speicherungen und Meldungen gehen per `on delete cascade` mit.
+  - Ein `AFTER DELETE`-Trigger auf `materials` legt **alle** Pfade (`file_path`, `image_paths`, `thumb_path`) in `storage_purge_queue`. Das gilt auch beim Kaskaden-Löschen über Konto oder Klasse, dadurch entstehen keine verwaisten Dateien.
+  - In-App-Benachrichtigungen mit `data.material_id` werden gelöscht. Push-Zustellungen dazu sind bereits storniert.
+  - Eintrag im Audit-Log (Akteur: Admin oder „Job“).
+
+### 5.4 Purge-Job und Schutz vor verwaisten Dateien
+- Ein **pg_cron**-Job läuft täglich nachts **[PRÜFEN: pg_cron im Free-Projekt aktivierbar]** und ruft per `pg_net` die Function `materials` mit der Aktion `purge` auf (mit einem geheimen Job-Token, siehe 8.1).
+- Die Function arbeitet in dieser Reihenfolge:
+  1. `purge_due()` liefert Materialien, die länger als 30 Tage gelöscht sind, und solche, die länger als 24 h `uploading` stehen, und löscht deren Zeilen (Trigger füllt die Queue).
+  2. Dateien aus `storage_purge_queue` löschen (service_role). Bei Erfolg wird die Queue-Zeile entfernt, bei Fehler `attempts+1`; ab 5 Versuchen entsteht ein Admin-Ereignis.
+  3. Quarantäne-Ordner: Objekte, die älter als 24 h sind, löschen.
+  4. **Wöchentlicher Abgleich:** Objekte im Bucket ohne passende Zeile, älter als 24 h, kommen in die Queue.
+- **Ohne pg_cron:** Im Admin gibt es den Knopf „Aufräumen jetzt“, der dieselbe Aktion auslöst.
+
+### 5.5 Versionshistorie
+- **Phase 1: keine Datei-Ersetzung.** Änderbar sind nur Titel, Beschreibung und Fach (`update_material_meta`, `updated_at`).
+- Eine neue Datei bedeutet: neues Material hochladen, das alte löschen.
+- Wer gespeichert hat, bekommt ab Phase 2 optional eine Nachricht bei Metadaten-Änderungen.
+- **Später möglich:** `material_versions` (Datei-Historie). Nicht Teil dieses Plans.
+
+---
+
+## 6. Moderation (ab Phase 1)
+
+### 6.1 Einstellungen und Statuswerte
+- **Einstellung `moderation_settings`:**
+  - Standard für `material`: `erste` mit `first_n = 2`: Die ersten 2 **freigegebenen** Materialien einer Person müssen geprüft werden, danach geht alles sofort live.
+  - Die Börse (`zettel`) bleibt wie bisher (erste 3), wird aber auf dieselbe Tabelle umgestellt.
+  - Umstellbar im Admin.
+- **Status und Übergänge:**
+
+| Status | bedeutet | sichtbar für andere |
+|---|---|---|
+| `pending` | ausstehend | nein |
+| `approved` | freigegeben | ja |
+| `rejected` | abgelehnt, mit Grund (der Eigentümer sieht den Grund) | nein |
+| `recheck` | erneute Prüfung erforderlich (z. B. 3 Meldungen oder durch den Admin gesetzt) | nein |
+| `deleted` | gelöscht (siehe 5) | nein |
+
+### 6.2 Admin-Oberfläche in Phase 1
+- Die bestehende Admin-Ansicht (Profil → Admin) wird um den Abschnitt **„Material (Klassen)“** erweitert:
+  - Tabs Ausstehend, Gemeldet/Erneut prüfen, Abgelehnt.
+  - Pro Eintrag: Klasse, Fach, Kategorie, Titel, Uploader-Name, Datum, Meldegründe.
+  - **Ansehen:** PDF-Viewer oder Bilder; der Admin darf per `can_read_material` jede Klasse lesen.
+  - **Aktionen:** Freigeben, Ablehnen (Grund **Pflicht**, Auswahl oder Freitext), Erneut prüfen, Entfernen, Wiederherstellen.
+  - Jede Aktion schreibt das Audit-Log.
+- Der Eigentümer sieht seinen Status mit Grund am Material („Abgelehnt: …“).
+- **Admin-Hinweis in Phase 1 ohne Push:** Die Zahl offener Moderationsaufgaben steht als Kachel im Admin und als Punkt am Profil-Reiter (nur für Admins, per RPC `admin_open_count()`).
+
+**Phase 3** erweitert das um Börse + Material in **einer** Warteschlange, Nutzer-Meldungen, Ereignisse, Benutzerliste und Filter.
+
+---
+
+## 7. Benachrichtigungen: In-App-Center und Erinnerungen (Phase 2)
+
+### 7.1 Tabellen (`benachrichtigungen.sql`)
 ```sql
-admin_events(id bigserial, kind text, severity text check in ('info','wichtig','kritisch'),
-  subject_type text, subject_id text, data jsonb (keine E-Mails/Inhalte), created_at, handled_at, handled_by)
-moderation_settings(content_type text pk check in ('material','zettel','klasse','profilbild'), mode text check in ('aus','erste','alle'), first_n int default 2)
-moderation_log(id bigserial, admin uuid, action text check in ('approve','reject','recheck','remove','ban','unban','restore'),
-  target_type text, target_id text, reason text ≤ 300, created_at)
-user_reports(reported uuid, reporter uuid, reason text ≤ 200, created_at, unique(reported, reporter))
-client_errors(id, user_id, kind text, detail text ≤ 300, created_at)  -- z. B. Upload-Fehler; RPC mit Ratenlimit
+notifications (
+  id uuid pk default gen_random_uuid(),           -- eindeutige Ereignis-ID
+  user_id uuid not null references auth.users on delete cascade,
+  category text not null check (category in ('lernen','pruefung','motivation','klasse','system')),
+  type text not null check (char_length(type) <= 40),
+  title text not null check (char_length(title) <= 120), body text check (char_length(body) <= 300),
+  link text check (char_length(link) <= 200),      -- app-interner Hash-Link, z. B. '#material=<id>'
+  data jsonb not null default '{}',               -- z. B. {material_id, subject_id}
+  dedupe_key text not null,                        -- z. B. 'material:<id>', 'exam:<entry>:d1', 'bundle:<class>:lernzettel:<datum>'
+  group_count int not null default 1,
+  created_at timestamptz default now(), updated_at timestamptz default now(), read_at timestamptz,
+  unique (user_id, dedupe_key)
+);
+notification_settings (
+  user_id uuid pk references auth.users on delete cascade,
+  push_enabled boolean not null default false,
+  cats jsonb not null default '{"lernen":true,"pruefung":true,"motivation":true,"mitschrift":true,"lernzettel":true,"karteikarten":true,"quiz":true,"gespeichert":true}',
+  remind_at time not null default '17:00', quiet_from time default '21:30', quiet_to time default '07:00',
+  tz text not null default 'Europe/Berlin' check (tz in ('Europe/Berlin')),   -- erweiterbar
+  updated_at timestamptz default now()
+);
 ```
-
-**Ereignisquellen (Trigger und Funktionen):**
-- `handle_new_user` → `user_signed_up` (info).
-- Häufung von mehr als 10 Registrierungen pro Stunde → `signups_burst` (wichtig).
-- `create_class` → `class_created` (info).
-- Neues Material oder neuer Börse-Zettel mit Moderation → `needs_review` (wichtig).
-- 3 Meldungen → `reported_hidden` (wichtig).
-- Mehr als 20 Uploads einer Person in 10 min → `upload_burst` (wichtig).
-- `too_many_attempts` beim Klassen-Code → `join_bruteforce` (wichtig).
-- Upload-Fehler aus der App → `upload_error` (info; kritisch ab 10 pro Stunde).
-- Fehler in der Edge Function → `tech_error` (kritisch).
 
 **Rechte:**
-- Alle `admin_*`-Funktionen prüfen `require_admin()` serverseitig, das gibt es schon. Normale Nutzer bekommen auf `admin_events`, `moderation_log` und die Einstellungen **keinen** Zugriff: `revoke all`, nur RPCs.
-- Jede Moderations-RPC schreibt in `moderation_log`, in derselben Transaktion.
+- Lesen, `read_at` setzen und löschen nur für eigene Zeilen (RPCs `mark_read(ids)`, `mark_all_read()`, `delete_notifications(ids)`).
+- **Einfügen nur über die security-definer-Funktion `notify(...)`**, kein Insert-Grant für Clients.
+- Einstellungen: nur eigene Zeile (RPCs `get_/save_notification_settings`).
+
+### 7.2 Erzeugung
+- **`notify(user, category, type, title, body, link, data, dedupe_key)`:**
+  - Prüft die Kategorie-Einstellung.
+  - `insert … on conflict (user_id, dedupe_key) do update set group_count = group_count + 1, title = …, read_at = null, updated_at = now()`. Das ist gleichzeitig **Dedupe und Bündelung**.
+- **Neues Material** (Trigger beim Übergang zu `approved`, auch nach Moderation):
+  - Empfänger: alle `class_members` derselben `class_id` **außer** `owner`, mit Einstellung für die Kategorie.
+  - Dedupe/Bündel-Schlüssel `bundle:<class_id>:<category>:<subject_id>:<YYYY-MM-DD>`.
+  - Text: Eine Nachricht nennt Titel, Fach und Kategorie; bei mehreren: „3 neue Lernzettel in Mathe“, Link auf die gefilterte Material-Liste.
+  - Fremde Klassen sind ausgeschlossen, weil die Empfänger nur aus `class_members where class_id = materials.class_id` kommen (pglite-Test).
+- **Gespeichertes geändert** (`update_material_meta`): Nachricht an Speichernde mit Einstellung `gespeichert`, Schlüssel `saved-update:<id>:<datum>`.
+- **Erinnerungen** (`run_reminders()`, pg_cron **stündlich**, security definer):
+  - **Prüfung:** Klausuren aus `user_state.state.planner.entries` (`kind='exam'`, Datum) **und** übernommene Klassentermine. 3 Tage, 1 Tag und am Tag selbst, jeweils zur `remind_at`-Stunde in `Europe/Berlin`. Schlüssel `exam:<entry_id>:d3|d1|d0`.
+  - **Lernen:** zur `remind_at`-Stunde, wenn heute noch keine XP im Log stehen. Schlüssel `learn:<datum>`.
+  - **Wochenrückblick** (Phase 5): Schlüssel `week:<ISO-Woche>`.
+  - Zeit immer mit `now() at time zone tz`; der Sommerzeit-Wechsel ist getestet.
+- **Motivation** (Serie, Level, Abzeichen): entsteht im Gerät bei der Aktion (Toast wie heute) und wird per RPC `notify_self(type, key)` mit festem Schlüssel eingetragen (z. B. `level:7`, `streak:14`). Eine Positivliste der Typen, höchstens 10 pro Tag.
+- **System:** Admin-RPC `admin_broadcast(title, body)` an alle; im Audit-Log.
+
+### 7.3 Oberfläche
+- **Glocke** im Kopf (`Header.js`) mit Zähler (`unread_count()`). Beim App-Start, beim Zurückkehren in den Vordergrund und alle 60 s im Vordergrund.
+- Optional live über Realtime `postgres_changes` auf `notifications` (eigene Zeilen) **[PRÜFEN: Realtime-Publikation und RLS für die Tabelle]**.
+- **Center** als Overlay:
+  - Filter-Chips nach Kategorie.
+  - Ungelesene hervorgehoben; Datum und Uhrzeit (deutsch, Berliner Zeit).
+  - Als gelesen markieren, alle gelesen, löschen.
+  - Ein Klick öffnet den Hash-Link: Material, Thema, Planer oder Klasse.
+- **Einstellungen:** Profil → Profil → „Benachrichtigungen“, Felder wie oben; Push-Schalter ab Phase 4.
 
 ---
 
-## 5. Server-Logik außerhalb von Postgres (Supabase Edge Functions, Deno)
+## 8. Push: Infrastruktur, VAPID, zuverlässige Zustellung (Phase 4)
 
-| Function | Aufgabe | Sicherheit |
+### 8.1 Einrichtung (einmalig, Betreiber, mit Klick-Anleitung)
+1. **Erweiterungen:** Supabase → Database → Extensions: `pg_cron` und `pg_net` einschalten **[PRÜFEN: im Free-Projekt verfügbar]**.
+2. **Edge Functions anlegen:** Supabase → Edge Functions → „Deploy a new function“ → Code aus `supabase/functions/<name>/index.ts` einfügen; einmal für `materials` (Phase 1) und `push` (Phase 4) **[PRÜFEN: Erstellen/Deployen über den Dashboard-Editor verfügbar; sonst Supabase CLI auf dem PC]**.
+3. **Job-Token:**
+   - In Vault ein zufälliges Token anlegen (SQL im Editor: `select vault.create_secret(gen_random_uuid()::text, 'job_token')`).
+   - Die Functions lesen es per Service-RPC und prüfen den Header `x-job-token` bei Cron-Aufrufen.
+   - **[PRÜFEN: Supabase Vault im Projekt aktiv]**
+4. **VAPID-Schlüssel erzeugen:**
+   - Im Admin-Bereich auf „Push einrichten“ tippen. Das ruft die Function `push` mit der Aktion `setup` auf (**nur mit Admin-JWT**, serverseitig `is_admin()`).
+   - Die Function erzeugt **serverseitig** ein ECDSA-P-256-Schlüsselpaar (WebCrypto in Deno) und speichert den **privaten Schlüssel in Vault** (`vault.create_secret(…, 'vapid_private')`). Den **öffentlichen Schlüssel** und den Kontakt (`mailto:` der öffentlichen Feedback-Adresse) speichert sie in der Tabelle `push_config` (lesbar über die RPC `push_public_key()`).
+   - Der private Schlüssel verlässt den Server nie: kein Frontend, kein Chat, kein Commit. Im Audit-Log steht nur „Push-Schlüssel erzeugt“ ohne Wert.
+   - **Ausweichweg**, falls Vault oder Schlüsselerzeugung in der Function nicht geht: Der Betreiber erzeugt das Paar **auf dem PC** (`npx web-push generate-vapid-keys`) und trägt es unter Edge Functions → **Secrets** als `VAPID_PRIVATE_KEY`/`VAPID_PUBLIC_KEY` ein; den öffentlichen Schlüssel liest die App dann über die Function.
+
+**Wartung:**
+- **Schlüssel rotieren:** „Push-Schlüssel erneuern“ im Admin (bestätigen). Ein neues Paar entsteht, alle bestehenden Abos werden ungültig.
+  - Die App erkennt den neuen öffentlichen Schlüssel (`push_public_key()` ≠ der im Abo gemerkte) und meldet sich beim nächsten Öffnen still neu an, wenn Push eingeschaltet ist und die Erlaubnis besteht.
+  - Eintrag im Audit-Log.
+- **Monitoring:**
+  - Admin-Kachel „Push“: letzter erfolgreicher Versand, Fehlerquote 24 h, tote Abos.
+  - Admin-Ereignis bei einer Fehlerquote > 50 % in 1 h oder wenn der Cron 2 h lang nicht lief.
+- **Kontakt-Adresse** im VAPID-`sub`: öffentliche Feedback-Adresse aus `src/config.js` (keine private E-Mail).
+
+### 8.2 Tabellen (`push.sql`)
+```sql
+push_config (id int pk check (id = 1), public_key text not null, subject text not null, created_at, rotated_at);  -- privater Schlüssel: Vault
+push_subscriptions (
+  id uuid pk, user_id uuid not null references auth.users on delete cascade,
+  endpoint text not null unique, p256dh text not null, auth text not null,
+  key_version int not null,                       -- passt zu push_config (Rotation)
+  is_admin_channel boolean not null default false,
+  user_agent text check (char_length(user_agent) <= 200),
+  created_at, last_success_at, failure_count int not null default 0, disabled_at timestamptz
+);
+push_deliveries (                                  -- Outbox: getrennt von notifications
+  id uuid pk default gen_random_uuid(),
+  source text not null check (source in ('notification','admin_event')),
+  source_id text not null,                         -- notifications.id bzw. admin_events.id
+  subscription_id uuid not null references push_subscriptions on delete cascade,
+  status text not null default 'queued' check (status in ('queued','sending','sent','failed','dead','cancelled')),
+  attempts int not null default 0, next_attempt_at timestamptz not null default now(),
+  locked_until timestamptz, last_status int, last_error text check (char_length(last_error) <= 300),
+  created_at, sent_at,
+  unique (source, source_id, subscription_id)      -- ein Versand pro Ereignis und Gerät
+);
+```
+**Rechte:**
+- Abos: Die eigene Zeile anlegen und löschen geht nur über RPCs (`save_push_subscription`, `remove_push_subscription`); die Endpoint-Länge wird geprüft.
+- `push_deliveries`/`push_config`: kein Client-Zugriff; der öffentliche Schlüssel kommt über die RPC.
+
+### 8.3 Ablauf: Nachricht ≠ Zustellung
+1. **Nachricht entsteht** (`notify`, `admin_event`): Die DB-Transaktion legt die Nachricht an, **und im selben Commit** per Trigger je aktivem Abo eine `push_deliveries`-Zeile.
+   - Nur wenn `push_enabled` gilt und die Kategorie für Push erlaubt ist.
+   - `next_attempt_at` wird auf das Ende der Ruhezeit gesetzt, falls die Nachricht in die Ruhezeit fällt.
+   - Bei Bündelung (Update statt Insert): **keine** zweite Zustellung, wenn die erste noch `queued` ist (sie wird bei Versand mit dem aktuellen Text gesendet). Ist sie schon `sent`, entsteht höchstens **eine** weitere Zustellung pro Bündel und Stunde.
+2. **Dispatcher** (Function `push`, Aktion `dispatch`):
+   - **Auslöser:**
+     - sofort per `pg_net`-Aufruf aus dem Trigger (nach Commit, asynchron);
+     - **plus** ein Cron alle **5 Minuten** als Sicherheitsnetz für Wiederholungen und verlorene Auslöser.
+   - **Abholen:**
+     `update push_deliveries set status='sending', locked_until=now()+interval '2 min', attempts=attempts+1 where id in (select id from push_deliveries where status in ('queued','failed') and next_attempt_at <= now() and (locked_until is null or locked_until < now()) order by next_attempt_at limit 100 for update skip locked) returning …`
+     Das ist sicher gegen parallele Läufe.
+   - **Senden** per Web-Push (VAPID, Verschlüsselung `aes128gcm`) **[PRÜFEN: Deno-taugliche, gepflegte Web-Push-Bibliothek, z. B. über `jsr:`/`npm:`; Entscheidung in Phase 4 vor dem Bau]**.
+     - Header: `TTL` (Klasse/Lernen 12 h, Prüfung 24 h, Admin 6 h), `Urgency` (normal/high), **`Topic`** = gekürzte Ereignis-ID (der Push-Dienst ersetzt eine noch nicht zugestellte Nachricht mit gleichem Topic).
+     - Payload: `{id, title, body, link, tag}` ohne personenbezogene Daten.
+   - **Ergebnis:**
+
+| Antwort | Folge |
+|---|---|
+| 201/202 | `sent`, `sent_at`, Abo `last_success_at`, `failure_count=0` |
+| 404/410 | Abo ungültig: `disabled_at=now()`, Zustellung `dead`, alle offenen Zustellungen dieses Abos `cancelled` |
+| 413 | Payload zu groß: `dead` + Admin-Ereignis (Programmfehler) |
+| 429/5xx/Netzwerkfehler | `failed`, `next_attempt_at` per Backoff: 1 min, 5 min, 30 min, 2 h, 6 h; nach **5 Versuchen** `dead` |
+
+3. **Absturz** während des Sendens: Die Sperre `locked_until` läuft nach 2 min ab, der nächste Lauf versucht erneut.
+   - Das ergibt **höchstens-einmal pro Ereignis und Gerät** in der Datenbank. Beim Push-Dienst ist im seltenen Absturzfall eine **zweite Zustellung** möglich (at-least-once).
+   - Gegenmittel: **`Topic`-Header** (Ersetzen beim Push-Dienst) und im Service Worker **`tag` = Ereignis-ID** mit `renotify:false`. Ein Doppel ersetzt die angezeigte Benachrichtigung, statt eine zweite zu zeigen.
+   - Der Service Worker merkt sich zusätzlich die letzten 50 IDs (Cache Storage) und verwirft Doppelte.
+4. **Abbestellen:** Push aus → RPC `remove_push_subscription` plus `pushManager.unsubscribe()`; offene Zustellungen werden `cancelled`.
+
+### 8.4 Service Worker (`sw.js`, neue Datei auf GitHub Pages neben `index.html`)
+- `push`: Payload lesen, Dedupe (letzte IDs), `showNotification(title, {body, icon:'icon-192.png', badge, tag:id, data:{link}})`.
+- `notificationclick`: offenes Paukbar-Fenster fokussieren und den Link setzen, sonst `clients.openWindow('./' + link)`.
+- `pushsubscriptionchange`: neu abonnieren und die RPC aufrufen, wenn möglich.
+- **Kein** Offline-Cache, damit der bestehende Update-Mechanismus (Update-Banner, `paukbar-build`) unverändert bleibt.
+- **iPhone:** Push nur, wenn die App auf dem Home-Bildschirm installiert ist (iOS ab 16.4). Die App zeigt das beim Push-Schalter an und verlinkt die vorhandene Install-Anleitung.
+- **Erlaubnis** wird nur nach Tipp auf „Push aktivieren“ angefragt.
+
+### 8.5 Admin-Push
+- Eigener Schalter in den Admin-Einstellungen; Abo mit `is_admin_channel=true` (nur, wenn `is_admin()` beim Speichern).
+- Admin-Ereignisse der Schwere `wichtig`/`kritisch` erzeugen Zustellungen an Admin-Abos.
+- Texte ohne personenbezogene Daten („Neuer Inhalt wartet auf Freigabe“, „3 Meldungen zu einem Material“).
+- Bündelung: höchstens 1 Admin-Push pro Ereignisart und 15 Minuten.
+
+---
+
+## 9. Admin-Ereignisse und Protokoll
+
+### 9.1 `admin_events` (ab Phase 3; Phase 1 zeigt offene Moderationsaufgaben über `admin_open_count()`)
+```sql
+admin_events (id uuid pk, kind text not null, severity text not null check (severity in ('info','wichtig','kritisch')),
+              subject_type text, subject_id text, data jsonb not null default '{}',   -- keine E-Mails/Inhalte
+              dedupe_key text unique, created_at, handled_at, handled_by uuid)
+```
+
+| Ereignis | Quelle | Schwere |
 |---|---|---|
-| `material-upload` | Nimmt Datei und Metadaten (multipart) entgegen. Prüft: angemeldet, nicht gesperrt, in einer Klasse; Größe ≤ 10 MB; **echtes Format** über die ersten Bytes (`%PDF-`, JPEG `FF D8 FF`); PDF öffnen und Seiten zählen (≤ 40, nicht verschlüsselt) mit `pdf-lib`. Speichert mit der Service-Rolle unter `<class_id>/<id>.pdf` und legt die Zeile an. Status nach Moderations-Einstellung. Fehler gehen in `admin_events`. | Der JWT der Person wird geprüft. Der Service-Schlüssel existiert nur als Secret in der Function. Der Client kann den Bucket nicht direkt beschreiben, weil die Insert-Policy fehlt. |
-| `push-dispatch` | Ein Cron-Aufruf jede Minute über `pg_net` (oder ein DB-Webhook beim Einfügen): holt Nachrichten mit `pushed_at is null`, die außerhalb der Ruhezeit liegen und für die Push eingeschaltet ist. Sendet per **Web-Push (VAPID)** an alle Abos der Person, setzt `pushed_at`, zählt Fehler und löscht tote Abos (HTTP 404/410). Admin-Push läuft gleich, aus `admin_events` an Admin-Abos. | Der Push-Text enthält nur Titel und kurzen Text, **keine E-Mails oder Inhalte**. Die Admin-Payload sagt z. B. „Neuer Inhalt wartet auf Freigabe“. Der VAPID-Privatschlüssel ist nur ein Function-Secret. |
+| `user_signed_up` | Trigger `handle_new_user` (Daten: nur Benutzer-ID) | info |
+| `signups_burst` (> 10 in 1 h) | Trigger mit Zählung | wichtig |
+| `class_created` | `create_class` | info |
+| `content_pending` (Material/Börse) | Statuswechsel zu `pending` | wichtig |
+| `content_reported` (3 Meldungen → `recheck`) | Trigger | wichtig |
+| `user_reported` | `report_user` | wichtig |
+| `upload_burst` (Ratenlimit erreicht) | `begin_material_upload` | wichtig |
+| `join_bruteforce` (`too_many_attempts`) | `join_class` | wichtig |
+| `upload_error` (Prüfung fehlgeschlagen, Häufung) | Function `materials` | info / kritisch ab 10 pro Stunde |
+| `purge_failed`, `push_failing`, `cron_stale` | Functions/Jobs | kritisch |
+| `admin_flag_changed` | Trigger `profiles_guard` | kritisch |
 
-**Warum Edge Functions?**
-- Postgres kann weder in Storage-Dateien hineinschauen noch Web-Push verschlüsseln.
-- Der Bucket-MIME-Check von Supabase prüft nur den vom Client gesendeten Typ, also nicht den echten Inhalt.
-
-**Kosten:** Der Gratis-Plan enthält 500 000 Function-Aufrufe pro Monat. Paukbar braucht etwa 45 000 (1 Cron pro Minute) plus Uploads.
-
----
-
-## 6. Browser und App
-
-- **Service Worker `sw.js`** (neue Datei in `dist/site/`, im selben Ordner wie `index.html` auf GitHub Pages):
-  - empfängt `push`, zeigt eine Benachrichtigung (Icon `icon-192.png`, `tag` = group_key, so werden mehrere Nachrichten zusammengefasst);
-  - bei `notificationclick` öffnet oder fokussiert er die App mit dem Link (`/#material=…`, `/#notifications`).
-  - Kein Offline-Cache, damit sich der Update-Mechanismus nicht ändert.
-- **Push aktivieren:** erst nach Tipp in den Einstellungen. Ablauf: `Notification.requestPermission()`, dann `pushManager.subscribe(VAPID public key)`, dann RPC `save_push_subscription`.
-  - **iPhone:** Hinweis „Nur wenn Paukbar auf dem Home-Bildschirm liegt (iOS 16.4+)“; die vorhandene Install-Anleitung im Profil wird verlinkt.
-- **PDF-Ansicht:** `pdf.js` (`pdfjs-dist`, gepinnt) wird **erst beim Öffnen eines PDFs** nachgeladen, als eigene Dateien `dist/site/pdf/pdf.min.mjs` und `pdf.worker.min.mjs`. Die Haupt-App bleibt so klein wie heute.
-  - Viewer: Seiten als Canvas (Lazy, nur sichtbare Seiten), Zoom, Herunterladen (Blob aus signierter URL), Teilen.
-  - Upload-Vorschau: Seiten zählen und alle Seiten zeigen, bevor man veröffentlicht; Vorschau der 1. Seite als JPEG, wird mit hochgeladen.
-  - **Claude-Version:** Dort gibt es keine Klassen-Materialien, also kein pdf.js.
-- **Upload-Fortschritt:** `XMLHttpRequest` mit `upload.onprogress` zur Edge Function (fetch kann keinen Upload-Fortschritt).
-- **Deep-Links:** `#material=<id>`, `#notifications`, `#topic=<id>`, `#exam=<entryId>`. Das passt zum vorhandenen Muster `#duel=<id>` in `src/app.js`.
-- **Realtime (optional):** Neue Nachricht erhöht die Glocken-Zahl live über `postgres_changes` auf `notifications` (eigene Zeilen, RLS). Ohne Realtime prüft die App beim Öffnen und alle 60 s im Vordergrund.
+### 9.2 `audit_log` (ab Phase 1, siehe 3.1)
+- **Nur Einfügen:** Es gibt keine RPC zum Ändern oder Löschen, die Tabelle ist für alle Clients gesperrt.
+- **Lesen:** Admin über `admin_audit_log(filter)`.
 
 ---
 
-## 7. Betroffene und neue Dateien
+## 10. Konsistenzprüfung
 
-**Neu:**
-- **SQL:** `supabase/material.sql`, `supabase/benachrichtigungen.sql`, `supabase/admin.sql`
-- **Edge Functions:** `supabase/functions/material-upload/index.ts`, `supabase/functions/push-dispatch/index.ts`
-- **Logik:** `src/logic/materials.js` (Filter, Sortierung, Formatierung), `src/logic/notify.js` (Gruppierung, Ruhezeit, Textbausteine), `src/logic/pdf.js` (lädt pdf.js nach; Vorschau, Seitenzahl)
-- **UI:** `src/ui/Materials.js` (Liste, Karte, Upload-Erweiterung), `src/ui/PdfViewer.js`, `src/ui/Notifications.js` (Center, Glocke), `src/ui/NotifySettings.js`, `src/ui/AdminModeration.js` (Moderation, Ereignisse, Nutzer, Protokoll, Einstellungen), `src/sw.js`
-- **Tests:** `tests/unit/material-schema.test.js`, `notify-schema.test.js`, `admin-events-schema.test.js`, `materials.test.js`, `notify.test.js`, `server-materials.test.js`; e2e `materials.test.mjs`, `notifications.test.mjs`, `admin-moderation.test.mjs`, `push.test.mjs` (Playwright mit Push-Mock und Service Worker)
-
-**Geändert:**
-- `src/server/supabase.js` und `src/server/fake.js` (neue Funktionen, Fake spiegelt alle Regeln samt Bündelung)
-- `src/app.js` (Overlays, Deep-Links, Glocken-Zähler)
-- `src/ui/Header.js` (Glocke)
-- `src/ui/KlasseTab.js` (Reiter „Material“)
-- `src/ui/ZettelTab.js` (UploadSheet: PDF, Kategorie, Beschreibung, Fortschritt; Gespeichert: zweiter Abschnitt)
-- `src/ui/ProfileTab.js` (Einstellungen-Eintrag)
-- `src/ui/Admin.js` (Unterreiter)
-- `src/ui/Privacy.js` (Texte zu Materialien, Push, Admin-Protokoll)
-- `build.mjs` (kopiert `sw.js` und pdf.js-Dateien nach `dist/site`)
-- `tests/unit/support/supabase-stub.sql` (Stub für pg_cron/pg_net-Aufrufe; Storage-Stub erweitern)
-- `docs/server-setup.md` (neue Abschnitte mit Klick-Wegen)
-- `CLAUDE.md`, `PROJECT_STATUS.md`, `SESSION_NOTES.md`
-
-**Neue Abhängigkeiten** (exakt gepinnt, nur Website):
-- `pdfjs-dist` (Anzeige und Vorschau).
-- In den Edge Functions per Deno-Import: `pdf-lib` (Seiten zählen) und eine Web-Push-Bibliothek. Die genaue Bibliothek wird vor dem Einbau geprüft: Sie muss in Deno laufen und gepflegt sein.
-
-**Keine neuen kostenpflichtigen Dienste.**
+| Prüfpunkt | Ergebnis / Regel |
+|---|---|
+| **Eine Lesefunktion** | `can_read_material()` wird von Tabellen-RLS, Storage-Policy, `list_materials`, `my_saved_materials`, Vote-/Save-Policies und dem Moderations-Viewer genutzt; keine zweite Wahrheit. |
+| **Schreibwege** | `materials`: nur RPCs/Function. Stimmen/Speichern: eigene Zeilen + Lesbarkeit. `notifications`: nur `notify()`. `push_deliveries`: nur Trigger + Dispatcher. `audit_log`/`admin_events`: nur Funktionen. Kein Client-Grant auf diese Tabellen. |
+| **Fremdschlüssel / Kaskaden** | `materials.class_id → classes` (cascade) und `owner → auth.users` (cascade) mit Purge-Queue-Trigger. Votes/Saves/Reports → `materials` (cascade). `notifications`/`settings`/`subscriptions` → `auth.users` (cascade). `push_deliveries.subscription_id` → cascade. Benachrichtigungen zu Material: Aufräumen per `data->>'material_id'` beim endgültigen Löschen (kein FK, weil es mehrere Quellentypen gibt). |
+| **Eindeutigkeit** | votes/saves/reports per Primärschlüssel (eine pro Person). `notifications (user_id, dedupe_key)`. `push_deliveries (source, source_id, subscription_id)`. `push_subscriptions.endpoint`. `materials.file_path`. `admin_events.dedupe_key`. |
+| **Klassenwechsel** | `class_members.user_id` ist unique → `my_class_id()` liefert immer genau eine Klasse; beim Wechsel greifen alle Policies sofort neu. Eigene Materialien bleiben in der alten Klasse (gehören der Klasse); der Eigentümer sieht sie weiter in „Meine Uploads“ (Eigentümer-Regel) und kann sie löschen. |
+| **Admin** | überall `is_admin()`/`require_admin()`; Admin-Lesen fremder Klassen nur in Moderations-RPCs und über `can_read_material` (Admin-Zweig). Es gibt keine Admin-RPC, die `user_state` einzeln liefert. |
+| **Service-Rolle** | nur in Edge Functions; Service-RPCs (`finish_*`, `purge_due`, `push_*_service`) sind `revoke all from public, anon, authenticated` + `grant to service_role`. |
+| **Cron-Aufrufe** | Die Functions prüfen das Job-Token aus Vault; Nutzer-Aktionen brauchen ein gültiges Nutzer-JWT; `setup`/`rotate` brauchen Admin. |
+| **Zeitzonen** | Server rechnet mit `Europe/Berlin` und speichert `timestamptz`; das Gerät zeigt deutsch an. |
+| **Börse vs. Material** | getrennte Tabellen und Buckets (öffentlich vs. privat); gemeinsame `moderation_settings` und gemeinsames `audit_log`; die vorhandenen Börsen-RPCs bekommen das Audit-Log nachgerüstet (Phase 1). |
+| **Claude-Version** | Kein Server, alle neuen Funktionen sind dort aus (wie bei Duellen), der Build-Stub für `supabase.js` bleibt. |
 
 ---
 
-## 8. Probleme, Risiken, Kosten
+## 11. Betriebskosten
 
-| Thema | Risiko | Gegenmaßnahme |
+Hinweis: **Keine festen Preise.** Kontingente und Preise legt Supabase fest und ändert sie gelegentlich. Vor Phase 1 und Phase 4 werden die aktuellen Werte auf der Supabase-Preisseite und im Projekt unter „Usage“ geprüft. Zahlen unten sind **Stand meines Wissens** und nur zur Größenordnung.
+
+| Baustein | Einordnung | Bemerkung |
 |---|---|---|
-| **iPhone-Push** | Nur als Home-Bildschirm-App ab iOS 16.4; im normalen Safari kein Push | Klarer Hinweis, Install-Anleitung; das In-App-Center funktioniert überall. |
-| **Gratis-Projekt pausiert** | Supabase pausiert nach 7 Tagen ohne Nutzung, dann laufen kein Cron und kein Push | Bei aktiver Klasse kein Problem; im Admin Hinweis „letzter Cron-Lauf“. |
-| **Speicher 1 GB** | Viele große Scans füllen ihn | 10 MB pro PDF, Admin-Kachel „Speicher belegt“, später Upgrade-Entscheidung des Betreibers. |
-| **Datenverkehr 5 GB/Monat** | PDFs werden oft geöffnet | Vorschaubilder statt Volldatei in der Liste; die Datei lädt erst beim Öffnen; signierte URLs mit Browser-Cache. |
-| **Manipulierte Uploads** | Gefälschter Typ, präparierte PDFs | Server-Check der ersten Bytes, Parsen mit pdf-lib, Grenzen; Anzeige nur über pdf.js (kein `<embed>`, kein Ausführen von PDF-JavaScript); Content-Type `application/pdf` mit Download-Header. |
-| **Urheberrecht / Datenschutz** | Fremde Arbeitsblätter, Namen und Gesichter in Mitschriften | Pflicht-Bestätigung, Melden, Moderation, nur klassenintern sichtbar; Datenschutz-Text wird ergänzt. |
-| **Doppelte Nachrichten** | Cron läuft doppelt, mehrere Geräte | `unique(user_id, dedupe_key)`, `pushed_at`, Push-`tag`. |
-| **Spam** | Viele Uploads auf einmal | Bündelung über `group_key`, Ratenlimit für Uploads (20 pro 10 min) mit Admin-Ereignis. |
-| **Zeitzonen / Sommerzeit** | Erinnerung zur falschen Stunde | Alles serverseitig mit `timezone(tz, now())`; Tests für den Umstellungstag. |
-| **Admin-Sicherheit** | Normale Nutzer sehen Admin-Daten | Nur RPCs mit `require_admin()`, `revoke all` auf Tabellen, pglite-Tests „Nicht-Admin bekommt nichts“; keine E-Mails in Push-Texten. |
-| **Betreiber-Aufwand** | Edge Functions und Secrets im Dashboard sind neu für ihn | Schritt-für-Schritt-Anleitung mit Klick-Wegen; Admin-Seite „Einrichtung prüfen“ (Funktionen erreichbar? Cron aktiv? Schlüssel gesetzt?). |
-| **Single-File-Build** | `sw.js` und pdf.js sind zusätzliche Dateien | Der Betreiber lädt künftig 3 bis 5 Dateien statt einer hoch; Anleitung und eine Datei-Liste beim Ausliefern. |
-| **Laufende Kosten** | – | **0 €** (Supabase Free, Browser-Push-Dienste gratis, GitHub Pages gratis). Erst bei viel Wachstum: Supabase Pro etwa 25 $/Monat. |
+| Service Worker, Web-Push-Versand über die Push-Dienste der Browser | **Ohne zusätzliche Kosten** | Die Push-Dienste (Google, Mozilla, Apple) berechnen Absendern nach meinem Wissen nichts; kein Konto nötig. |
+| pdf.js, pdf-lib, Web-Push-Bibliothek | **Ohne zusätzliche Kosten** | Open Source, gepinnt. |
+| GitHub Pages (Website-Dateien) | **Ohne zusätzliche Kosten** (im üblichen Rahmen) | Nutzungsregeln von GitHub beachten. |
+| Gmail-SMTP für Codes | **Ohne zusätzliche Kosten**, mit Versandlimit | unverändert |
+| Supabase Datenbank (Tabellen, Benachrichtigungen, Logs) | **Im Gratis-Tarif, abhängig von Limits** | DB-Größe begrenzt (Stand: einige Hundert MB). Die Größe wächst mit `notifications`; Gegenmittel: gelesene Nachrichten nach 90 Tagen löschen (Purge-Job). |
+| Supabase Storage (PDFs, Vorschaubilder) | **Im Gratis-Tarif, abhängig von Limits** | Speicher begrenzt (Stand: ca. 1 GB). Größter Verbraucher. 10 MB/PDF-Grenze; Admin-Kachel „Speicher“. |
+| Datenverkehr (Downloads) | **Im Gratis-Tarif, abhängig von Limits** | Monatliches Kontingent. Vorschaubilder statt PDFs in Listen; PDF erst beim Öffnen. |
+| Edge Functions | **Im Gratis-Tarif, abhängig von Limits** | Aufrufe pro Monat begrenzt. Schätzung: Upload 2 Aufrufe, Purge 1/Tag, Dispatch: Trigger + Cron alle 5 min (≈ 8 600/Monat), also deutlich unter dem Kontingent, das ich kenne (Stand: Hunderttausende). |
+| pg_cron, pg_net, Vault | **Im Gratis-Tarif, abhängig von Limits** (Rechenzeit der DB) | Verfügbarkeit **[PRÜFEN]**. |
+| Pausieren inaktiver Gratis-Projekte | **Im Gratis-Tarif, abhängig von Limits** | Nach längerer Inaktivität (Stand: 7 Tage) pausiert das Projekt; dann laufen keine Jobs und kein Push. Bei aktiver Klasse unkritisch. |
+| Überschreiten der Kontingente | **Potenziell kostenpflichtig** | Im Free-Plan wird nach meinem Wissen nicht automatisch abgerechnet, sondern eingeschränkt. Zahlen würde man erst nach bewusstem Wechsel auf einen bezahlten Plan. |
+| Wachstum (viele Klassen/PDFs) | **Erst bei größerer Nutzung kostenpflichtig** | Dann Entscheidung des Betreibers für einen bezahlten Supabase-Plan oder eine Speicher-Begrenzung. |
+| OCR über externe Dienste | **Potenziell kostenpflichtig**, daher **nicht** vorgesehen | Später nur kostenlos im Gerät (Tesseract.js) oder gar nicht. |
+| Native App (Apple/Google-Store, APNs/FCM) | **Potenziell kostenpflichtig** (Entwicklerkonten) | Nicht Teil dieses Plans. |
+
+**Fazit Kosten:** Mit den eingebauten Grenzen ist der Betrieb für eine Klasse bis einige Klassen **voraussichtlich** im Gratis-Rahmen möglich. **Garantiert ist das nicht**; die Speicher- und Datenverkehrs-Kacheln im Admin machen es früh sichtbar.
 
 ---
 
-## 9. Phasen und Reihenfolge
+## 12. Sicherheitsbewertung
 
-Jede Phase ist ein eigener Plan in `docs/superpowers/plans/` mit TDD, frischem Review am Ende und eigener Auslieferung.
+| Risiko | Maßnahme | Rest-Risiko |
+|---|---|---|
+| Fremde sehen Klassen-PDFs | privater Bucket, Storage-RLS mit `can_read_material`, kurze signierte URLs, keine öffentlichen Links | ≤ 60 s nach Entzug für bereits erzeugte Links; heruntergeladene Dateien nicht rückholbar |
+| Manipulierte Dateien | Quarantäne, Magic Bytes, PDF-Parsen, Grenzen, Anzeige nur über pdf.js (kein Skript), kein `<embed>` | Unbekannte Schwachstellen in pdf.js; Gegenmittel: gepinnte, aktuelle Version |
+| Selbst-Admin | Spalten-Grant nur `newsletter`, Trigger `profiles_guard`, Audit + kritisches Ereignis | Wer Zugang zum Supabase-Dashboard hat, ist faktisch Admin (Betreiber-Konto schützen: starkes Passwort, 2FA) |
+| Admin-Daten-Leck | nur RPCs mit `require_admin()`, `revoke all` auf Admin-Tabellen, pglite-Tests „Nicht-Admin bekommt nichts“ | – |
+| Datenschutz Lernstände | Admin sieht keine Einzel-Lernstände (Datenkatalog 2.3) | – |
+| Spam / Missbrauch | Ratenlimits (Upload, Melden, `notify_self`), Bündelung, Moderation „erste N“, Sperre | Gezielter Missbrauch durch Klassenmitglieder; Gegenmittel: Melden + Admin |
+| Push-Inhalte | keine personenbezogenen Daten in Payloads; Topic/Tag ohne Klartext | Sperrbildschirm zeigt Titel (z. B. „Neuer Lernzettel in Mathe“) |
+| Geheimnisse | Service-Key nur in Functions; VAPID privat in Vault; Job-Token in Vault; nichts in Code/Chat/Commits | Betreiber-Dashboard-Zugang |
+| Verwaiste Dateien | Purge-Queue per Trigger, täglicher Job, wöchentlicher Abgleich | Bis zu 1 Tag Verzögerung |
+| Doppelte Push | Outbox mit Unique, Sperre, Topic + Tag + SW-Dedupe | Sehr selten doppelte Anzeige nach Absturz (meist ersetzt) |
+| Urheberrecht / Personen in Mitschriften | Pflicht-Bestätigung, nur klassenintern, Melden, Moderation; Datenschutz-Text ergänzt | Verantwortung des Uploaders bleibt |
 
-### Phase 1 – Klassen-Materialien mit PDF (größter Nutzen, zuerst)
+---
 
+## 13. Phasen (überarbeitet)
+
+### Phase 1 – Klassen-Materialien, vollständig abgesichert
 **Inhalt:**
-- `material.sql`: Tabellen, privater Bucket, RLS, Sterne, Lesezeichen, Meldungen, `my_saved_materials()`.
-- Edge Function `material-upload`.
+- `material.sql` (3.1): Tabellen, `can_read_material`, RLS, privater Bucket + Policies, Stimmen, Speichern, Melden, Ratenlimit, Löschen/Wiederherstellen/Papierkorb, Purge-Queue, `moderation_settings`, `audit_log`, `profiles_guard`.
+- Edge Function `materials` (`start`, `finish`, `purge`).
 - Fake und Supabase-Anbindung.
-- UI: Klasse → Material (Filter, Sortierung, Karten), Upload mit PDF-Vorschau, Fortschritt und Fehlermeldungen, PDF-Viewer mit Download, Gespeichert-Abschnitt.
-- Moderations-Basis: Status und die Einstellung „erste N“ (nur DB-Seite, die Admin-Ansicht dafür kommt in Phase 3; bis dahin nutzt der Admin die vorhandene Freigabe-Liste, die um Materialien erweitert wird).
+- UI:
+  - Klasse → **Material** (Filter, Sortierung, Karten, Papierkorb);
+  - Upload mit PDF-Vorschau, Fortschritt und Fehlertexten;
+  - PDF-Viewer + Download;
+  - Gespeichert-Abschnitt;
+  - **Admin-Moderation für Material** (6.2);
+  - Börsen-Moderation bekommt Audit-Log.
+- Täglicher Purge (pg_cron) oder Admin-Knopf.
 
-**Betreiber:** SQL ausführen, eine Edge Function anlegen, Secret (Service-Key) ist in Supabase-Functions automatisch verfügbar.
-**Aufwand:** groß (1 Session).
+**Zuerst prüfen:** die [PRÜFEN]-Punkte zu signierten Upload-URLs, `createSignedUrl` + RLS, Function-Limits, pg_cron, Vault und Dashboard-Deploy.
 
-### Phase 2 – Benachrichtigungscenter (In-App), Einstellungen, Erinnerungen
+**Betreiber:**
+- `material.sql` ausführen;
+- Function `materials` anlegen;
+- `pg_cron` einschalten (optional);
+- Website-Dateien hochladen: jetzt mehrere (`index.html` + `pdf/…`).
 
-**Inhalt:**
-- `benachrichtigungen.sql`: Tabellen, `notify()`, Bündelung, Trigger für neue Materialien, `run_reminders()` und pg_cron-Job.
-- Glocke, Center, Einstellungen, Deep-Links, Motivation-Einträge.
+### Phase 2 – In-App-Benachrichtigungen, Einstellungen, Erinnerungen
+**Inhalt:** `benachrichtigungen.sql` (7.1/7.2), `notify`, Trigger für Material, `run_reminders` (stündlich), Glocke, Center, Einstellungen, Deep-Links, `notify_self`, `admin_broadcast`.
+**Betreiber:** SQL, `pg_cron`.
 
-**Betreiber:** SQL, Erweiterung `pg_cron` einschalten.
-**Aufwand:** mittel.
-
-### Phase 3 – Admin-Ereignisse und Moderation
-
-**Inhalt:**
-- `admin.sql`: Ereignisse, Moderations-Einstellungen, Protokoll, Nutzer-Meldungen, Fehler-Log.
-- Admin-Unterreiter (Moderation, Ereignisse, Nutzer, Protokoll, Einstellungen), Ablehnen mit Grund, „erneut prüfen“.
-
+### Phase 3 – Admin-Ereignisse, gemeinsame Warteschlange, Benutzerverwaltung
+**Inhalt:** `admin.sql` (`admin_events`, `user_reports`, Benutzerliste nach Datenkatalog, Sperren mit Audit), gemeinsame Moderations-Warteschlange (Börse + Material), Ereignisliste, Protokoll-Ansicht.
 **Betreiber:** SQL.
-**Aufwand:** mittel.
 
-### Phase 4 – Web-Push (Nutzer und Admin)
+### Phase 4 – Push (Nutzer und Admin)
+**Inhalt:** `push.sql`, Function `push` (`setup`, `rotate`, `dispatch`), Vault-Schlüssel, Outbox, Service Worker, Abo-Verwaltung, Ruhezeiten, Admin-Push, Monitoring.
+**Zuerst prüfen:** Web-Push-Bibliothek für Deno.
+**Betreiber:** `pg_net`, Function `push`, „Push einrichten“ im Admin antippen, Website-Dateien inkl. `sw.js`.
 
-**Inhalt:**
-- `sw.js`, Abo-Verwaltung, Edge Function `push-dispatch`, VAPID-Schlüssel-Seite im Admin (Erzeugung im Gerät), Ruhezeiten, Admin-Push-Auswahl.
-- Build kopiert die Zusatzdateien.
-
-**Betreiber:** Erweiterung `pg_net`, zweite Function, 2 Secrets (VAPID), künftig mehrere Dateien hochladen.
-**Aufwand:** mittel bis groß.
-
-### Phase 5 – Erweiterungen (nach Bedarf)
-
-- Wochenrückblick.
-- „Beliebt in deiner Klasse“.
-- Geteilte Karteikarten und Quizze der Klasse samt Benachrichtigungen (E5).
-- Optional: Material zusätzlich in die öffentliche Börse.
-- **OCR-Vorbereitung:** Spalte `materials.text` (leer); später entweder Texterkennung im Gerät (Tesseract.js, gratis, langsam) oder in einer Edge Function. Danach Volltextsuche (`tsvector`, deutsch).
-- **Native App später:** `notifications` bleibt die Quelle; der Push-Versand bekommt einen zweiten Kanal (FCM/APNs) neben Web-Push. `push_subscriptions` erhält eine Spalte `platform`.
+### Phase 5 – Erweiterungen
+Wochenrückblick, „Beliebt in deiner Klasse“, geteilte Karteikarten/Quizze der Klasse (+ Benachrichtigungstypen), Material optional in die öffentliche Börse, OCR (im Gerät, kostenlos) + Volltextsuche, Datei-Versionen, Vorbereitung native App (`push_subscriptions.platform`, FCM/APNs als zweiter Versandkanal).
 
 **Warum diese Reihenfolge:**
-- Materialien sind die Basis für „neue Mitschriften/Lernzettel“-Nachrichten und für Moderation.
-- Das In-App-Center funktioniert ohne Einrichtungsaufwand und auf jedem Gerät.
-- Push kommt zuletzt, weil es den meisten Einrichtungsaufwand braucht und auf Center und Einstellungen aufbaut.
+- Phase 1 bringt den größten Nutzen und enthält **alle** Sicherheitsmechanismen, die Materialien brauchen: Zugriff, Prüfung, Moderation, Protokoll, Löschen.
+- Phase 2 baut auf Materialien auf (Nachrichten zu neuen Uploads) und braucht keinen Push.
+- Phase 3 erweitert die in Phase 1 schon funktionierende Moderation.
+- Phase 4 hat den meisten Einrichtungsaufwand und nutzt Nachrichten (2) und Ereignisse (3).
 
 ---
 
-## 10. Tests und Qualität (pro Phase)
+## 14. Offene Entscheidungen (Betreiber)
 
-- **SQL (pglite):**
-  - Fremde Klasse sieht nichts (Material, Datei-Policy, Stimme, Speichern).
-  - Eine Stimme pro Person, Zurücknehmen geht.
-  - Gelöscht oder verlassen ergibt „nicht verfügbar“.
-  - Bündelung und Dedupe; Uploader bekommt keine Nachricht.
-  - Ruhezeit und Zeitzone.
-  - Nicht-Admin bekommt keine Admin-Daten; jede Moderation landet im Protokoll.
-- **Fake-Server** spiegelt alle Regeln. e2e mit Fake: Upload mit Vorschau und Fortschritt, Viewer, Stern, Lesezeichen, Center, Einstellungen, Admin-Ablauf, Push mit simuliertem Service Worker.
-- **Edge Functions:** Deno-Tests für die Format-, Größen- und Seitenprüfung und den Push-Versand (mit Mock), soweit lokal möglich. Gegen die echte Instanz prüft Claude die Endpunkte nach dem Einrichten (Umgebung „Paukbar-Code“ darf den Supabase-Host erreichen), mit einem Testkonto des Betreibers.
-- **Abschluss jeder Phase:** 360 px hell und dunkel per Screenshot, frischer Review, Doku-Update (`CLAUDE.md`, `PROJECT_STATUS.md`, `SESSION_NOTES.md`, `docs/server-setup.md`).
+| # | Frage | Vorschlag |
+|---|---|---|
+| E1 | Börse öffentlich lassen, Material neu und privat pro Klasse? | ja |
+| E2 | Grenzen pro Datei | 10 MB, 40 Seiten, Fotos: 6 pro Material |
+| E3 | Moderation Material | „erste 2“ (einstellbar) |
+| E4 | Papierkorb-Frist | 30 Tage |
+| E5 | Signierte PDF-Links | 60 s (Vorschau 10 min) |
+| E6 | Push-Schlüssel | serverseitig + Vault (Ausweichweg: Secrets im Dashboard mit Schlüssel vom PC) |
+| E7 | Admin sieht | Kontodaten + Moderationsinhalte, keine Lernstände (2.3) |
+| E8 | Karteikarten/Quizze der Klasse | Phase 5 |
+| E9 | Profilfotos | weiterhin keine (nur Avatare) |
+| E10 | Speichern gelesener Nachrichten | 90 Tage, dann automatisch löschen |
+| E11 | Website-Upload | ab Phase 1 mehrere Dateien statt einer (Liste kommt bei jeder Auslieferung) |
 
 ---
 
-## 11. Was nach dem GO als Erstes passiert
+## 15. Tests, Doku, Auslieferung (jede Phase)
 
-1. Entscheidungen E1–E7 bestätigen oder ändern (eine Nachricht reicht).
-2. Phase 1 als eigenen Plan schreiben (`docs/superpowers/plans/…-material.md`), dann mit TDD bauen.
-3. Nach Phase 1: Auslieferung (SQL, Function-Anleitung, Website-Dateien) und kurzer Test mit der Klasse, bevor Phase 2 startet.
+### Tests
+- **SQL (pglite)** mit Stubs für `storage`, `realtime`, `vault`, `cron`/`net` (Aufrufe werden protokolliert statt ausgeführt).
+- **Was die Tests abdecken:**
+  - Fremde Klasse: nichts lesbar (Tabelle + Storage-Policy).
+  - Eine Stimme pro Person.
+  - Gelöscht oder verlassen: „nicht verfügbar“.
+  - Kaskade füllt die Purge-Queue.
+  - Moderation: unsichtbar bis zur Freigabe; Audit-Einträge.
+  - Kein Selbst-Admin.
+  - Bündelung und Dedupe; Uploader bekommt nichts.
+  - Ruhezeit und Sommerzeit.
+  - Outbox: Sperre, Backoff, 410 → Abo aus.
+- **Fake-Server** spiegelt die Regeln.
+- **e2e:** Upload mit Vorschau und Fortschritt, Fehlerfälle, Viewer, Stern, Lesezeichen, Papierkorb, Admin-Freigabe, Center, Einstellungen, Push mit simuliertem Service Worker.
+- **Echte Instanz:** Nach Einrichtung prüft Claude die Endpunkte mit einem Testkonto. Die Umgebung „Paukbar-Code“ darf den Supabase-Host erreichen; es werden keine Daten verändert außer Testmaterial, das danach gelöscht wird.
+
+### Review und Doku
+- Abschluss jeder Phase: 360 px hell/dunkel, frischer Review.
+- Doku aktualisieren:
+  - `docs/server-setup.md` (Klick-Wege);
+  - `CLAUDE.md` (neue Regeln: Datenkatalog Admin, Material-Zugriff, Push-Geheimnisse);
+  - `PROJECT_STATUS.md`, `SESSION_NOTES.md`.
+
+### Auslieferung
+Reihenfolge immer:
+1. SQL;
+2. Functions;
+3. Website-Dateien;
+4. kurzer Test mit der Klasse.
+
+---
+
+**Empfehlung:** Mit **Phase 1** beginnen, nach Bestätigung der Entscheidungen E1–E5 und E7. Davor als erster Arbeitsschritt die [PRÜFEN]-Punkte von Phase 1 gegen die echte Instanz klären; nur lesend, keine Änderungen ohne GO.
