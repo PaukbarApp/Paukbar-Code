@@ -3,6 +3,7 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { buildFunction } from './tools/build-function.mjs';
 
 // The Claude page never talks to the Paukbar server, so supabase-js is swapped for a stub there.
 const stubSupabase = {
@@ -51,4 +52,7 @@ writeFileSync('dist/site/manifest.webmanifest', JSON.stringify({
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
 }, null, 2));
 for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'og-image.png']) copyFileSync(`src/assets/${f}`, `dist/site/${f}`);
+// Edge Function "materials" as one file for the Supabase editor.
+mkdirSync('dist/functions/materials', { recursive: true });
+writeFileSync('dist/functions/materials/index.ts', await buildFunction());
 console.log(`dist/index.html ${(page.length / 1024).toFixed(1)} KB`);
